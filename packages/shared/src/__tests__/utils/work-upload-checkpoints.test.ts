@@ -167,27 +167,29 @@ describe("durable upload checkpoints", () => {
     expect(mocks.file).not.toHaveBeenCalled();
     expect(mocks.json).not.toHaveBeenCalled();
   });
-  it("records how many files to expect, audio included, before the first one uploads", async () => {
+  it("records the files to expect, audio and identical ones included, before one uploads", async () => {
     const saved: WorkUploadCheckpoint[] = [];
     mocks.file.mockImplementation(async (file: File) => ({ cid: `cid-${file.name}` }));
     const audio = new File(["note"], "note.webm", { type: "audio/webm" });
-    await encodeWorkData(draft([image("one"), image("two")], [audio]), 11155111, {
+    await encodeWorkData(draft([image("one"), image("one"), image("two")], [audio]), 11155111, {
       onCheckpoint: async (value) => {
         saved.push(value);
       },
     });
-    expect(saved[0]).toMatchObject({ expectedFiles: 3, files: {} });
-    expect(saved.at(-1)?.expectedFiles).toBe(3);
-    expect(Object.keys(saved.at(-1)!.files)).toHaveLength(3);
+    const { expectedHashes, files } = saved.find((value) => value.expectedHashes)!;
+    expect(files).toEqual({});
+    expect(expectedHashes).toHaveLength(4);
+    expect(saved.at(-1)?.expectedHashes).toEqual(expectedHashes);
+    expect(Object.keys(saved.at(-1)!.files).sort()).toEqual([...new Set(expectedHashes)].sort());
   });
-  it("resumes a checkpoint stored without the expected count, and records it", async () => {
+  it("resumes a checkpoint stored without the files to expect, and records them", async () => {
     let saved: WorkUploadCheckpoint | undefined;
     const save = async (value: WorkUploadCheckpoint) => {
       saved = value;
     };
     mocks.file.mockResolvedValue({ cid: "photo" });
     await encodeWorkData(draft([image("photo")]), 11155111, { onCheckpoint: save });
-    const { expectedFiles: _expected, ...stored } = saved!;
+    const { expectedHashes: _expected, ...stored } = saved!;
     mocks.file.mockClear();
     mocks.json.mockClear();
 
@@ -197,7 +199,7 @@ describe("durable upload checkpoints", () => {
     });
     expect(mocks.file).not.toHaveBeenCalled();
     expect(mocks.json).not.toHaveBeenCalled();
-    expect(saved).toEqual({ ...stored, expectedFiles: 1 });
+    expect(saved).toEqual({ ...stored, expectedHashes: Object.keys(stored.files) });
   });
   it("never uploads a HEIC photo that has not converted, and waits instead of failing", async () => {
     const heic = new File(["heic"], "garden.heic", { type: "image/heic" });

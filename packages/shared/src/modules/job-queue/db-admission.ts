@@ -85,10 +85,11 @@ export async function admitStoredJob<T = unknown>(
     jobData.attachments = describeAttachments(imageRows);
     const payload = jobData.payload as WorkJobPayload;
     const checkpoint = payload.uploadCheckpoint;
-    if (checkpoint?.expectedFiles !== undefined && checkpoint.expectedFiles !== imageRows.length) {
-      // Edits can add or remove attachments. Reuse cached files, but wait for the next
-      // encoding pass to report a total for this submission.
-      const { expectedFiles: _previousTotal, ...retained } = checkpoint;
+    const queuedHashes = imageRows.map((row) => row.contentHash).join();
+    if (checkpoint?.expectedHashes && checkpoint.expectedHashes.join() !== queuedHashes) {
+      // Edits can add, remove or replace attachments. Reuse cached files, but wait for the
+      // next encoding pass to report progress for this submission.
+      const { expectedHashes: _previous, ...retained } = checkpoint;
       payload.uploadCheckpoint = retained;
     }
   }

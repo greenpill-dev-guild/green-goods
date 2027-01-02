@@ -32,6 +32,14 @@ export function createCheckpointedUploads(
     return write;
   };
 
+  /** Records the files the work publishes, before any of them uploads, for its progress. */
+  const expectFiles = async (files: File[]) => {
+    const hashes: string[] = [];
+    for (const file of files) hashes.push((await identifyWorkFile(file)).contentHash);
+    checkpoint.expectedHashes = hashes;
+    await save();
+  };
+
   const send = async (file: File, contentHash: string, id: string, context: FileUploadContext) => {
     // The last save failed: the work may have changed hands, or storage may be full. Saving
     // again first keeps what did upload, and stops here when it still cannot be recorded.
@@ -58,5 +66,5 @@ export function createCheckpointedUploads(
     return sending;
   };
 
-  return { save, upload };
+  return { save, expectFiles, upload };
 }

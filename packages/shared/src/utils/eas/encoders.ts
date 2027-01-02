@@ -120,11 +120,11 @@ export async function encodeWorkData(
   const { gardenAddress, authMode, attemptId, uploadBatchId: batchId } = options;
   const uploadTracking = { gardenAddress, authMode, attemptId };
   const checkpoint = options.checkpoint ?? { submittedAt: new Date().toISOString(), files: {} };
-  checkpoint.expectedFiles = data.media.length + (data.audioNotes?.length ?? 0);
-  const { save: persistCheckpoint, upload: uploadCachedFile } = createCheckpointedUploads(
-    checkpoint,
-    options.onCheckpoint
-  );
+  const {
+    save: persistCheckpoint,
+    expectFiles,
+    upload: uploadCachedFile,
+  } = createCheckpointedUploads(checkpoint, options.onCheckpoint);
   await persistCheckpoint();
   const startTime = Date.now();
   const easConfig = getEASConfig(chainId);
@@ -208,6 +208,7 @@ export async function encodeWorkData(
   // only one photo's bytes are read into memory at once.
   const publishedFiles: File[] = [];
   for (const file of normalizedFiles) publishedFiles.push(await publishableWorkFile(file));
+  await expectFiles([...publishedFiles, ...(data.audioNotes ?? [])]);
 
   // Upload files with adaptive concurrency based on connection quality.
   // On slow connections (2g/3g), limits parallel uploads to avoid overwhelming bandwidth.
