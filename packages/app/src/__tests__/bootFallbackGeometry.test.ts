@@ -627,6 +627,18 @@ describe("boot skeleton geometry parity", () => {
     expect(rule(".boot-hero-button")).toContain("min-height: 48px; /* --gg-button-block-lg */");
     expect(rule(".boot-hero-button")).toContain("padding: 11px 20px;");
     expect(rule(".boot-hero-button")).toContain("font-weight: 600;");
+    // Until Inter arrives the labels take Inter's semibold width from a local face, so a row of
+    // two actions does not wrap, and raise the card, when Inter swaps in.
+    expect(rule(".boot-hero-button")).toContain(
+      'font-family: Inter, "Inter Fallback Semibold", "Inter Fallback", system-ui'
+    );
+    const buttonFace = BOOT_CSS.match(
+      /@font-face \{\s*font-family: "Inter Fallback Semibold";([^}]*)\}/
+    )?.[1];
+    expect(buttonFace).toContain("font-weight: 600;");
+    expect(buttonFace).toContain('local("Arial Bold")');
+    expect(buttonFace).toContain("size-adjust: 99.5%;");
+    expect(buttonFace).not.toContain("url(");
     expect(rule('.boot-hero-button[data-size="md"]')).toContain(
       "min-height: 44px; /* --gg-button-block-md */"
     );
