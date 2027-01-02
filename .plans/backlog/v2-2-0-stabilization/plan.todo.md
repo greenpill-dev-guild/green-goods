@@ -91,7 +91,7 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 | Agent, website and help | 15 | 11 | 9 | 3 | 6 |
 | Total | 48 | 19 | 17 | 17 | 18 |
 
-The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. With PWA-147 [deferred](#deferred-two-garden-cases), 47 cases are required for this release: 42 P0 and 5 P1, 19 production-only and 28 run on beta first, 16 with a read-only spec, 17 with a guarded-write spec and 18 with neither. ADM-084 also has a lane C payout review spec, `payout-reviews.lane-c.ts`. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-016's steps need a signed-in device.
+The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. With PWA-147 [deferred](#deferred-two-garden-cases), 47 cases are required for this release: 42 P0 and 5 P1, 19 production-only and 28 run on beta first, 16 with a read-only spec, 17 with a guarded-write spec and 18 with neither. ADM-084 also has a lane C payout review spec, `payout-reviews.lane-c.ts`. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-040's steps (DOCS-016 until 1 January) need a signed-in device.
 
 **QA results baseline.** Not read yet. `bun run qa status` needs the QA store's read token from the primary checkout's root env file, which agent sessions cannot read. Next action: the lead runs `bun run qa status` there, which prints only case IDs and aggregate counts, and shares the output. Until then a failed sign-in cannot be told apart from a runner or fixture failure in the stored results.
 
@@ -130,6 +130,13 @@ The lead decided on 23 December that the maintainer runs v2.2.0 alone: engineeri
 2. Before promotion, name the previous compatible builds (App, Hub and Docs `dddcf3352`, v2.1.3, and the Agent's Fly release before the cut) and write down how to restore each, so recovery needs no second person.
 3. During the watch the automated checks stand in for a backup: the Hermes production alert job and the external Agent health check notify the lead, who is the [alert runbook's](https://linear.app/green-goods/document/observability-runbooks-the-first-five-alerts-080cbac0ad1b) only recipient. The lead checks at set times on days 9, 10 and 11 and records those times.
 4. If the lead expects to be away for more than four hours in the first 24 hours after the cut, the cut moves. Any failed required check still holds the release.
+
+### Endow amount in USD or WETH: no catalog case while deposits are paused
+
+Checked in source on 1 January 2027 for PRD-1616. The Endow card on `/fund` can show a WETH amount in USD or WETH (PRD-519), but no visitor can open that card. `ENDOWMENT_DEPOSITS_ENABLED` is false, so garden rows show only Donate, and `Fund.tsx` ignores an endow request. The [catalog](../../../scripts/data/qa-test-catalog.json) therefore gets no case for it: an active case would describe a screen nobody can reach.
+
+- **Still covered.** PUB-035 keeps its ID and meaning, the donation with its own USD and token switch. PUB-030 is the read-only walk of the existing endowment totals and the Manage Endowments view. On `/fund` those amounts are in each vault's own token, never USD.
+- **When deposits reopen.** The change that sets the flag to true adds a read-only case with a new ID. It opens Endow on a garden with a WETH vault, picks WETH and switches **Enter amount in** between USD and WETH. Each unit keeps its own entry, the estimate appears in the other unit, and the walk stops before signing. PUB-015 stays the case for the deposit itself.
 
 ### Deferred two-garden cases
 

@@ -8,9 +8,11 @@
 // the order of the steps. The docs site follows production, so production runs are the ones the catalog asks for
 // (requiresProduction); a beta run shows the drift the next release will bring.
 //
-// DOCS-016's steps need state on a signed-in device (work still on the phone, one upload that failed). That state
+// DOCS-040's steps need state on a signed-in device (work still on the phone, one upload that failed). That state
 // lives only on a device, so its walk runs on injected device rows (tests/fixtures/qa-injection-device.ts,
 // GREEN_GOODS_QA_INJECT=1); without them its labels and images are still judged, and its steps are Blocked.
+// The walk stays offline, so it is a supporting check with its own name, QA-GUIDE-UNSENT-WORK: its receipt is
+// never a DOCS-040 verdict, which needs a person to reconnect and upload.
 import type { Locator, Page } from "@playwright/test";
 import { activeInjection } from "../fixtures/qa-injection";
 import {
@@ -57,7 +59,7 @@ const GUIDES: Guide[] = [
   },
   { id: "DOCS-015", name: "Submit Work", path: "/community/gardener-guide/uploading-your-work" },
   {
-    id: "DOCS-016",
+    id: "DOCS-040",
     name: "Recover Unsent Work",
     path: "/community/gardener-guide/recovery-and-sync",
     walk: "gardener",
@@ -90,8 +92,8 @@ const GUIDES: Guide[] = [
     path: "/community/steward-guide/creating-impact-certificates",
   },
   {
-    id: "DOCS-023",
-    name: "Funding and Governance",
+    id: "DOCS-036",
+    name: "Manage Garden Funding",
     path: "/community/steward-guide/funding-and-governance",
   },
 ];
@@ -559,8 +561,8 @@ async function walkJoin(qa: QaCase, path: string, drift: string[]): Promise<void
     drift.push(`${path}: a garden the gardener belongs to is not in My gardens`);
 }
 
-const WAITING_TITLE = "SYNTHETIC QA ONLY - DOCS-016 saved work";
-const FAILED_TITLE = "SYNTHETIC QA ONLY - DOCS-016 failed upload";
+const WAITING_TITLE = "SYNTHETIC QA ONLY - DOCS-040 saved work";
+const FAILED_TITLE = "SYNTHETIC QA ONLY - DOCS-040 failed upload";
 
 /** The labels the guide says an item in Your Work → Pending can carry. */
 const PENDING_LABELS = [
@@ -573,11 +575,12 @@ const PENDING_LABELS = [
 ];
 
 /**
- * DOCS-016's steps on a device that holds unsent Work: work saved and not uploaded, and one upload
+ * DOCS-040's steps on a device that holds unsent Work: work saved and not uploaded, and one upload
  * that failed after its five tries. Step 1 reads Your Work → Pending and each item's label; step 3
  * opens the failed item, reads its notice and its bar, and takes Discard as far as Keep, then
  * through. Nothing here sends: Upload all, Upload now and Try Again are read, never pressed, and
- * Discard only removes the item from this device.
+ * Discard only removes the item from this device. A person walks the rest of DOCS-040: reconnecting,
+ * reading that the saved Work still waits, and sending it. The run lists that as a step not run.
  *
  * The device is offline from before the rows are written to the end, as the guide allows ("Looking
  * at what is waiting works offline"). Online, the App prepares saved work in the background, and a
@@ -600,6 +603,10 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
     notRun("steps 1 and 3", reason);
     return;
   }
+  notRun(
+    "DOCS-040's reconnect and manual upload",
+    "this walk stays offline and sends nothing, so a person must check that saved Work still waits after reconnecting and goes only with Upload all or Upload now"
+  );
   const off = (step: string, what: string) => drift.push(`${path}: ${step}: ${what}`);
 
   const home = new URL("/home", app.url()).href;
@@ -688,7 +695,7 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
   });
   await test
     .info()
-    .attach("DOCS-016 step 1, Your Work Pending (guide: client-work-recovery-rich.png)", {
+    .attach("DOCS-040 step 1, Your Work Pending (guide: client-work-recovery-rich.png)", {
       body: await app.screenshot(),
       contentType: "image/png",
     });
@@ -712,7 +719,7 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
     type: "failed item, page",
     description: (await app.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 400),
   });
-  await test.info().attach("DOCS-016 step 3, the failed item", {
+  await test.info().attach("DOCS-040 step 3, the failed item", {
     body: await app.screenshot(),
     contentType: "image/png",
   });
@@ -722,7 +729,7 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
   // A destructive confirmation is announced as an alertdialog (ConfirmDialog).
   const confirm = app.getByRole("alertdialog").filter({ hasText: "Discard this work?" });
   await expect(confirm, 'Discard asks "Discard this work?"').toBeVisible({ timeout: 15_000 });
-  await test.info().attach("DOCS-016 step 3, Discard this work? (guide: client-work-discard.png)", {
+  await test.info().attach("DOCS-040 step 3, Discard this work? (guide: client-work-discard.png)", {
     body: await app.screenshot(),
     contentType: "image/png",
   });
@@ -740,7 +747,7 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
 
 test.describe("guide walks", () => {
   const joining = GUIDES.find((guide) => guide.id === "DOCS-014")!;
-  const unsent = GUIDES.find((guide) => guide.id === "DOCS-016")!;
+  const unsent = GUIDES.find((guide) => guide.id === "DOCS-040")!;
   const assessment = GUIDES.find((guide) => guide.id === "DOCS-020")!;
   test.describe("as a gardener", () => {
     test.use({ identity: "gardener" });
@@ -752,7 +759,8 @@ test.describe("guide walks", () => {
       await walkJoin(qa, joining.path, drift);
       judge(joining.path, drift);
     });
-    test(`${unsent.id} ${unsent.name} guide walks true: its labels ship, its images load and its steps hold on a device with unsent work`, async ({
+    // Named as a supporting check, like those in docs-work-dashboard.spec.ts: a pass is not DOCS-040's.
+    test(`QA-GUIDE-UNSENT-WORK DOCS-040 ${unsent.name} guide offline: its labels ship, its images load and its offline steps hold on a device with unsent work`, async ({
       qa,
     }) => {
       test.setTimeout(360_000);

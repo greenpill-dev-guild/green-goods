@@ -80,7 +80,7 @@ async function checkTabImage(
 }
 
 // Supporting checks have their own names so the recorder cannot credit a partial guide walk.
-test("QA-GUIDE-RECOVERY DOCS-016 open Pending and inspect the pictured upload queue", async ({
+test("QA-GUIDE-RECOVERY DOCS-040 open Pending and inspect the pictured upload queue", async ({
   qa,
 }) => {
   const { guide, sheet } = await openWork(qa, "recovery-and-sync");

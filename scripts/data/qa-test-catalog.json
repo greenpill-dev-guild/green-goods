@@ -645,8 +645,37 @@
       "role": "none",
       "tags": ["locale-quality"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required the site to have no language switcher. The footer now has a Language control. The successor checks that control with the browser language, translation and persistence.",
+      "replacedBy": ["PUB-065"],
       "source": "qa-session-2026-08-29"
+    },
+    {
+      "id": "PUB-065",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P1",
+      "kind": "content",
+      "area": "Site-wide",
+      "scenario": "The site follows the browser language or the footer's Language choice, fully translated",
+      "preconditions": [
+        "Public URL available",
+        "No language chosen yet on the site or in the app in this browser"
+      ],
+      "steps": [
+        "Set the browser language to pt and load /, /gardens, a garden page, /fund, and /impact",
+        "Repeat in es",
+        "Choose another language from the Language control in the footer",
+        "Reload and open a deep link"
+      ],
+      "expected": "The site follows the browser language until one is chosen; the footer's Language control offers English, Español and Português and sets the same language as the app's language setting; every page renders fully translated with no mixed-language strings, and the language holds across reloads and deep links",
+      "evidence": "Screenshot per locale, and of the footer control after choosing a language",
+      "role": "none",
+      "tags": ["locale-quality"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "PUB-032",
@@ -1059,8 +1088,32 @@
       "role": "none",
       "tags": ["garden-records"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required external certificate links and steward avatars with truncated addresses. The garden page now shows certificates without a link and stewards as text with a role label. The successor checks those.",
+      "replacedBy": ["PUB-064"],
       "source": "qa-session-2026-08-29"
+    },
+    {
+      "id": "PUB-064",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P2",
+      "kind": "journey",
+      "area": "Gardens",
+      "scenario": "Garden page certificates carry no link, and stewards show as text",
+      "preconditions": ["Garden with certificates + stewards"],
+      "steps": [
+        "Read each row in the Impact Certificates section",
+        "Read each steward in the Stewards section, including one with no published name where the garden has one"
+      ],
+      "expected": "Each certificate row shows its title, its work scopes where set, and its source record count, with no external link; stewards are text only, with no avatar: a name where one resolves (ENS, for example) and Garden steward where none does, never a visible address",
+      "evidence": "Screenshot of both sections",
+      "role": "none",
+      "tags": ["garden-records"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "PUB-034",
@@ -1077,8 +1130,33 @@
       "role": "none",
       "tags": ["identity"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required an avatar beside the gardener's ENS name. Website garden records now show people as text only. The successor checks the name, the missing avatar and the label used when no name resolves.",
+      "replacedBy": ["PUB-066"],
       "source": "qa-runs-catalog-split-2026-09-07"
+    },
+    {
+      "id": "PUB-066",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P2",
+      "kind": "data-integrity",
+      "area": "Gardens",
+      "scenario": "Website garden records show a gardener's ENS name as text",
+      "preconditions": ["Gardener with ENS set and public work records"],
+      "steps": [
+        "Open a garden's records on the website",
+        "Find the gardener's work",
+        "Where the garden has one, find work by a gardener with no published name"
+      ],
+      "expected": "The ENS name resolves on the record as text, with no avatar; a gardener with no published name reads Garden participant; no address is visible on the record",
+      "evidence": "Screenshot of the record",
+      "role": "none",
+      "tags": ["identity"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "PUB-046",
@@ -1406,7 +1484,7 @@
         "Read eligibility/cooldown/paused states",
         "Claim on an eligible jar and watch the balance afterward"
       ],
-      "expected": "Connect gate per card; ineligible/paused/cooldown states explain themselves with a countdown; a valid claim toasts and the jar balance visibly updates afterward",
+      "expected": "Connect gate per card; ineligible, paused and cooldown states explain themselves, and a cooldown names the date and time the next claim window opens rather than counting down; a valid claim toasts and the jar balance visibly updates afterward",
       "evidence": "Screenshot of claim toast + balance",
       "role": "funder",
       "tags": ["cookies", "tx"],
@@ -1424,7 +1502,7 @@
       "scenario": "Deposit into a campaign cookie jar",
       "preconditions": ["Wallet holding the jar asset"],
       "steps": [
-        "Open /cookies, press Explore Cookie Jars, and connect",
+        "Open /cookies, find a jar in the list, and connect from its card or the sign-in above the list",
         "Enter a deposit amount on a jar and press Deposit",
         "Approve then deposit at the wallet"
       ],
@@ -10831,8 +10909,37 @@
       "role": "gardener",
       "tags": ["docs", "guide-truth"],
       "requiresProduction": true,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required the guide to match an offline queue that sends saved Work by itself on reconnect (PWA-IOS-006). Saved Work now waits for Upload all or Upload now. The successor checks the guide and the app against that.",
+      "replacedBy": ["DOCS-040"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "DOCS-040",
+      "tab": "Docs",
+      "platform": "Any",
+      "priority": "P0",
+      "kind": "content",
+      "area": "Gardener Guide",
+      "scenario": "Recover Unsent Work guide page walks true, and saved Work waits for a manual upload",
+      "preconditions": [
+        "The gardener-guide/recovery-and-sync page open beside the live product",
+        "Work saved on this device and not uploaded"
+      ],
+      "steps": [
+        "Follow every step in the app, including the offline queue",
+        "With saved Work waiting, go offline and reconnect, and read its label before tapping anything",
+        "Send it with Upload all, or open it and tap Upload now",
+        "Compare each label and screenshot with the app"
+      ],
+      "expected": "Every step, label, and screenshot matches the shipping upload queue, draft recovery (PWA-136) and queued promise acts (PWA-120); saved Work does not send itself on reconnect, even once the app has prepared it, and goes only when Upload all or Upload now is tapped, as the guide says; drift is listed with the page path",
+      "evidence": "List of drifted steps with the page path, and a screenshot of the saved Work still waiting after the reconnect",
+      "role": "gardener",
+      "tags": ["docs", "guide-truth"],
+      "requiresProduction": true,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "DOCS-017",
@@ -10968,8 +11075,56 @@
       "role": "steward",
       "tags": ["docs", "guide-truth"],
       "requiresProduction": true,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required the guide to match live coordination controls, which are off in the Hub. Split in two: the funding steps that can be walked, and the statement that community voting is off.",
+      "replacedBy": ["DOCS-036", "DOCS-037"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "DOCS-036",
+      "tab": "Docs",
+      "platform": "Any",
+      "priority": "P0",
+      "kind": "content",
+      "area": "Steward Guide",
+      "scenario": "Manage Garden Funding guide page walks true against the live product",
+      "preconditions": [
+        "The steward-guide/funding-and-governance page open beside the live product"
+      ],
+      "steps": ["Follow every step in the Hub", "Compare each label and screenshot"],
+      "expected": "Every step, label, and screenshot matches the shipping endowment and payouts surfaces (ADM-066 to ADM-074); drift is listed with the page path",
+      "evidence": "List of drifted steps with the page path",
+      "role": "steward",
+      "tags": ["docs", "guide-truth"],
+      "requiresProduction": true,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
+    },
+    {
+      "id": "DOCS-037",
+      "tab": "Docs",
+      "platform": "Any",
+      "priority": "P1",
+      "kind": "content",
+      "area": "Steward Guide",
+      "scenario": "Manage Garden Funding guide says community voting is off, and the Hub agrees",
+      "preconditions": [
+        "Governance is switched off in the build under test; once it is on, this case no longer applies and ADM-090 to ADM-093 do",
+        "The steward-guide/funding-and-governance page open beside the live product"
+      ],
+      "steps": [
+        "Read what the page says about community voting",
+        "Open /community/coordination and look for strategy and signal pool controls",
+        "Open /community/coordination/strategies and /community/coordination/signal-pool/hypercert"
+      ],
+      "expected": "The page says community voting is switched off; Coordination shows no strategy or signal pool controls; both routes redirect to /community/coordination",
+      "evidence": "Screenshots of the statement in the guide and of Coordination after each redirect",
+      "role": "steward",
+      "tags": ["docs", "guide-truth"],
+      "requiresProduction": true,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "DOCS-024",
@@ -11180,8 +11335,32 @@
       "role": "none",
       "tags": ["docs", "reference"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required a product history page that covers the latest releases. That page is no longer published. The successor checks the FAQ and that both old URLs reach GitHub Releases.",
+      "replacedBy": ["DOCS-038"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "DOCS-038",
+      "tab": "Docs",
+      "platform": "Any",
+      "priority": "P2",
+      "kind": "content",
+      "area": "Reference",
+      "scenario": "FAQ is current, and the old history URLs reach GitHub Releases",
+      "preconditions": [],
+      "steps": [
+        "Read each FAQ answer against the product",
+        "Open /reference/changelog and /reference/product-history and read where each lands"
+      ],
+      "expected": "FAQ answers describe current behavior; both old URLs redirect to GitHub Releases, which covers the latest releases",
+      "evidence": "List of stale answers, missing releases, or an old URL that lands elsewhere",
+      "role": "none",
+      "tags": ["docs", "reference"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "DOCS-031",
@@ -11201,8 +11380,33 @@
       "role": "none",
       "tags": ["docs", "reference"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required a published Honest Claims page. That page is no longer published. The successor checks its redirect and keeps the ontology and glossary comparison.",
+      "replacedBy": ["DOCS-039"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "DOCS-039",
+      "tab": "Docs",
+      "platform": "Any",
+      "priority": "P2",
+      "kind": "content",
+      "area": "Reference",
+      "scenario": "Generated ontology and glossary pages render and agree",
+      "preconditions": [],
+      "steps": [
+        "Open the generated ontology and glossary pages",
+        "Open /community/green-goods-claims and read where it lands",
+        "Compare the docs glossary with the site's glossary page and the app's vocabulary"
+      ],
+      "expected": "The generated pages render without broken blocks; the Honest Claims page is not published and its old URL lands on How It Works; every term both glossaries define agrees between them and with the product, and each difference is listed as drift; a garden can have no vault, so a definition that gives every garden one is drift",
+      "evidence": "Screenshots of any broken block or mismatched term",
+      "role": "none",
+      "tags": ["docs", "reference"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "DOCS-007",
