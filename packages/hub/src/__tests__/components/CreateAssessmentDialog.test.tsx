@@ -257,6 +257,68 @@ describe("CreateAssessment dialog", () => {
     expect(screen.queryByText("app.garden.admin.notFound")).not.toBeInTheDocument();
   });
 
+  // Automated typing queues keys back to back, so React never goes idle between two of them. An
+  // effect that set state on every keystroke then reached React's limit of 50 nested updates,
+  // and the key that crossed it was dropped: six letters of this 349-character text (PRD-1775).
+  it.each([
+    "Title",
+    "Location",
+    "Description",
+  ])("keeps every character of a long %s typed faster than React goes idle", async (name) => {
+    renderCreateAssessment();
+    const field = (await screen.findByRole("textbox", { name })) as
+      | HTMLInputElement
+      | HTMLTextAreaElement;
+    const text = "Ten people met at the Peace plot to carry one bucket of water per bed. "
+      .repeat(5)
+      .slice(0, 349);
+    const prototype = Object.getPrototypeOf(field) as typeof field;
+    const setValue = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+
+    // `act` would settle every update between two keys, which is what a burst does not do.
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+    try {
+      for (const character of text) {
+        setValue?.call(field, field.value + character);
+        field.dispatchEvent(new InputEvent("input", { bubbles: true, data: character }));
+      }
+    } finally {
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    }
+
+    expect(field).toHaveValue(text);
+    const key = name.toLowerCase() as "title" | "location" | "description";
+    expect(useCreateAssessmentStore.getState().form[key]).toBe(text);
+  });
+
+  it("checks the answers as they stand on every Next, also after Back", async () => {
+    const { setField } = useCreateAssessmentStore.getState();
+    setField("domain", Domain.SOLAR);
+    setField("title", ANSWERS.title);
+    setField("location", ANSWERS.location);
+    renderCreateAssessment();
+    const description = await screen.findByRole("textbox", { name: "Description" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Description is required")).toBeVisible();
+    expect(useCreateAssessmentStore.getState().currentStep).toBe(0);
+
+    fireEvent.change(description, { target: { value: ANSWERS.description } });
+    expect(screen.queryByText("Description is required")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("heading", { name: "Challenge & Goals" })).toBeInTheDocument();
+
+    // Back keeps the answers and shows no error; one cleared since the last pass is refused again.
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    const reopened = await screen.findByRole("textbox", { name: "Description" });
+    expect(reopened).toHaveValue(ANSWERS.description);
+    expect(screen.queryByText("Description is required")).not.toBeInTheDocument();
+    fireEvent.change(reopened, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Description is required")).toBeVisible();
+    expect(useCreateAssessmentStore.getState().currentStep).toBe(0);
+  });
+
   it("keeps the reporting-period calendars interactive above the assessment dialog", async () => {
     // An empty DatePicker opens on the runtime's current month, so the fixed
     // July 2026 days below only exist with the clock pinned. Only Date is faked
