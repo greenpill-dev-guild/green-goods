@@ -117,6 +117,13 @@ describe("ImpactTab", () => {
     ).toHaveTextContent("—");
   });
 
+  it("says so in the Hypercerts section too, where the panel lists them all", () => {
+    renderImpact({ section: "hypercerts", hypercertsError: new Error("indexer unavailable") });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Failed to load hypercerts");
+    expect(screen.queryByText("No hypercerts yet")).not.toBeInTheDocument();
+  });
+
   it("says a failed hypercerts read failed, rather than reading as an empty list", () => {
     renderImpact({ hypercertsError: new Error("indexer unavailable") });
 

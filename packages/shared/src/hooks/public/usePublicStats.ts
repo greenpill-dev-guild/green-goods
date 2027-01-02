@@ -11,12 +11,17 @@
  * shows, and entries count approved work only. Hands at work are the
  * gardeners and stewards of those gardens, each address once.
  *
- * No auth path. Every source is best-effort, so one outage doesn't blank the
- * page: gardens and assessments settle side by side, then the listed gardens'
- * approved work is read. A count that cannot be established is
- * `null`, never zero: a failed read, or a decision that could not be read,
- * leaves the number unknown. Without the garden list no count can be scoped
- * to listed gardens, so every count is `null`.
+ * No auth path. Gardens and assessments settle side by side, then the listed
+ * gardens' approved work is read. Every count depends on which gardens have
+ * approved work, so without the garden list or that work a first read fails and
+ * the page shows each count as unknown. Assessments are best-effort: a first
+ * read without them leaves that one count `null`, never zero.
+ *
+ * A refresh that cannot read the works or the assessments fails too, and counts
+ * the last ones read as far as they are still public (`publicRefresh`): a garden
+ * hidden since, a record excluded since and a work turned down since leave every
+ * count. When the garden list, the approvals or the exclusions cannot be read,
+ * no held count is shown.
  *
  * ### Indexer-scope gaps surfaced here
  *
@@ -52,15 +57,19 @@ import { createPublicReportingRead } from "../../modules/commitment-pooling/publ
 import { getPublicGardenAssessments } from "./publicReportingRecords";
 import { getGardens } from "../../modules/data/greengoods";
 import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
-import { fetchListedApprovedWorks } from "./listedApprovedWorks";
+import { confirmLastApprovedWorks, fetchListedApprovedWorks } from "./listedApprovedWorks";
+import { PublicRefreshError, publicData, publicPlaceholder, publicRead } from "./publicRefresh";
+import type { Address } from "../../types/domain";
 import { publicGardenHelpers } from "./usePublicGardens";
 
-/** Each count is `null` when it could not be established; see the file header. */
+/** `attestationCount` is `null` when it could not be established; see the file header. */
 export interface PublicStats {
-  gardenCount: number | null;
-  contributorCount: number | null;
-  fieldNoteCount: number | null;
+  gardenCount: number;
+  contributorCount: number;
+  fieldNoteCount: number;
   attestationCount: number | null;
+  /** The assessments behind `attestationCount`, so a later read can check them again. */
+  assessments?: readonly { id: string; gardenAddress: Address }[];
 
   // These remain `undefined` in v1; see file header for the data-source
   // requirements that would unlock each metric.
@@ -72,9 +81,10 @@ export interface PublicStats {
 
 export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
   const queryClient = useQueryClient();
-  return useQuery({
-    queryKey: publicKeys.stats(chainId),
-    queryFn: async ({ signal }): Promise<PublicStats> => {
+  const queryKey = publicKeys.stats(chainId);
+  const query = useQuery({
+    queryKey,
+    queryFn: publicRead<PublicStats>(queryClient, queryKey, async ({ signal }) => {
       const reporting = createPublicReportingRead(chainId);
       const [gardensResult, assessmentsResult] = await Promise.allSettled([
         getGardens(cancellableReader(greenGoodsIndexer, signal)),
@@ -83,61 +93,62 @@ export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
 
       if (gardensResult.status === "rejected") {
         logger.warn("[usePublicStats] gardens fetch failed", { error: gardensResult.reason });
+        throw gardensResult.reason;
       }
       if (assessmentsResult.status === "rejected") {
         logger.warn("[usePublicStats] assessments fetch failed", {
           error: assessmentsResult.reason,
         });
       }
-
-      if (gardensResult.status === "rejected") {
-        return {
-          gardenCount: null,
-          contributorCount: null,
-          fieldNoteCount: null,
-          attestationCount: null,
-        };
-      }
+      const held = queryClient.getQueryData<PublicStats>(queryKey);
 
       // Same predicate the archive and the evidence ledger use, so no headline
       // count can include a garden a visitor cannot browse, or its people and records.
       const visibleGardens = gardensResult.value.filter(isGardenPubliclyVisible);
       // The listed gardens' approved work, through the read the page's other
-      // aggregates share. A read that fails or comes back partial is unknown.
-      const approved = await fetchListedApprovedWorks(
-        queryClient,
-        visibleGardens.map((garden) => garden.id),
-        chainId,
-        reporting
-      );
-      // Every count now depends on establishing which gardens have approved work.
+      // aggregates share.
+      const gardenIds = visibleGardens.map((garden) => garden.id);
+      const read = await fetchListedApprovedWorks(queryClient, gardenIds, chainId, reporting);
+      const approved =
+        held && read.error
+          ? await confirmLastApprovedWorks(queryClient, gardenIds, chainId, reporting)
+          : read;
+      // Every count depends on establishing which gardens have approved work.
       if (approved.partial) {
-        return {
-          gardenCount: null,
-          contributorCount: null,
-          fieldNoteCount: null,
-          attestationCount: null,
-        };
+        throw new Error("Public garden work could not be fully loaded", { cause: read.error });
       }
       const listedGardens = filterGardensWithApprovedWork(visibleGardens, approved.works);
       const listed = new Set(listedGardens.map((garden) => garden.id.toLowerCase()));
       const inListedGarden = (gardenAddress: string) => listed.has(gardenAddress.toLowerCase());
       const gardeners = new Set(listedGardens.flatMap(publicGardenHelpers.gardenerAddresses));
 
-      return {
+      const lostAssessments =
+        assessmentsResult.status === "rejected" && held && held.attestationCount !== null;
+      let assessments: PublicStats["assessments"];
+      if (assessmentsResult.status === "fulfilled") {
+        assessments = assessmentsResult.value;
+      } else if (lostAssessments) {
+        const { assessmentUIDs } = await reporting.links();
+        assessments = held.assessments?.filter(({ id }) => !assessmentUIDs.has(id.toLowerCase()));
+      }
+      const counted = assessments
+        ?.filter((assessment) => inListedGarden(assessment.gardenAddress))
+        .map(({ id, gardenAddress }) => ({ id, gardenAddress }));
+
+      const stats: PublicStats = {
         gardenCount: listedGardens.length,
         contributorCount: gardeners.size,
         fieldNoteCount: approved.works.filter((work) => inListedGarden(work.gardenAddress)).length,
-        attestationCount:
-          assessmentsResult.status === "fulfilled"
-            ? assessmentsResult.value.filter((assessment) =>
-                inListedGarden(assessment.gardenAddress)
-              ).length
-            : null,
+        attestationCount: counted?.length ?? null,
+        assessments: counted,
         // Oracle-derived metrics intentionally left undefined — see header.
       };
-    },
+      const lost = read.error ?? (lostAssessments ? assessmentsResult.reason : undefined);
+      if (lost) throw new PublicRefreshError(stats, lost);
+      return stats;
+    }),
     staleTime: STALE_TIME_RARE,
-    placeholderData: (previousData) => previousData ?? undefined,
+    placeholderData: publicPlaceholder,
   });
+  return { ...query, data: publicData(query) };
 }

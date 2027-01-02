@@ -1,3 +1,5 @@
+import { Alert } from "@green-goods/shared/components/Alert";
+import { Button } from "@green-goods/shared/components/Button";
 import { ItemRow, ItemRowSkeleton } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { DOMAIN_CONFIG } from "@green-goods/shared/config/domain";
@@ -9,7 +11,14 @@ import { forwardRef, memo } from "react";
 import { useIntl } from "react-intl";
 import { useNavigate } from "react-router-dom";
 
-interface GardenAssessmentsProps {
+/** How a list that could not be read is read again. */
+interface AssessmentsRetryProps {
+  onRetry: () => void;
+  /** A read is running, so a retry is already under way. */
+  isRefreshing: boolean;
+}
+
+interface GardenAssessmentsProps extends AssessmentsRetryProps {
   /**
    * The garden's id as its route names it. A row opens the assessment's page under the garden's
    * own path, so it lands there from the garden's page and from the Insights sheet over Home,
@@ -18,13 +27,40 @@ interface GardenAssessmentsProps {
   gardenId: string;
   records: GardenAssessmentRecord[];
   assessmentFetchStatus: "pending" | "success" | "error";
+  /** The records are from an earlier read, because the last refresh failed. */
+  refreshFailed: boolean;
   description?: string | null;
 }
 
-interface AssessmentListProps {
-  gardenId: string;
-  records: GardenAssessmentRecord[];
-  assessmentFetchStatus: "pending" | "success" | "error";
+type AssessmentListProps = Omit<GardenAssessmentsProps, "description">;
+
+function RetryButton({ onRetry, isRefreshing }: AssessmentsRetryProps) {
+  const { formatMessage } = useIntl();
+  return (
+    <Button
+      type="button"
+      emphasis="secondary"
+      size="compact"
+      loading={isRefreshing}
+      onClick={onRetry}
+    >
+      {formatMessage({ id: "app.common.tryAgain" })}
+    </Button>
+  );
+}
+
+/** The garden's assessments could not be read, which is not a garden that has none. */
+export function AssessmentsLoadError(retry: AssessmentsRetryProps) {
+  const { formatMessage } = useIntl();
+  return (
+    <EmptyState
+      tone="error"
+      icon={<RiErrorWarningLine />}
+      title={formatMessage({ id: "app.garden.assessments.loadError.title" })}
+      description={formatMessage({ id: "app.garden.assessments.loadError.description" })}
+      action={<RetryButton {...retry} />}
+    />
+  );
 }
 
 /**
@@ -61,7 +97,13 @@ const AssessmentRow = memo(function AssessmentRow({
   );
 });
 
-const AssessmentList = ({ gardenId, records, assessmentFetchStatus }: AssessmentListProps) => {
+const AssessmentList = ({
+  gardenId,
+  records,
+  assessmentFetchStatus,
+  refreshFailed,
+  ...retry
+}: AssessmentListProps) => {
   const intl = useIntl();
   switch (assessmentFetchStatus) {
     case "pending":
@@ -74,13 +116,24 @@ const AssessmentList = ({ gardenId, records, assessmentFetchStatus }: Assessment
       );
     case "success":
       return records.length ? (
-        <ul className="flex flex-col gap-(--gg-list-gap)">
-          {records.map((record) => (
-            <li key={record.summary.id}>
-              <AssessmentRow gardenId={gardenId} record={record} />
-            </li>
-          ))}
-        </ul>
+        <>
+          {refreshFailed ? (
+            <Alert
+              variant="info"
+              title={intl.formatMessage({ id: "app.garden.assessments.refreshFailed.title" })}
+              action={<RetryButton {...retry} />}
+            >
+              {intl.formatMessage({ id: "app.garden.assessments.refreshFailed.description" })}
+            </Alert>
+          ) : null}
+          <ul className="flex flex-col gap-(--gg-list-gap)">
+            {records.map((record) => (
+              <li key={record.summary.id}>
+                <AssessmentRow gardenId={gardenId} record={record} />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <EmptyState
           icon={<RiFileTextLine />}
@@ -88,19 +141,12 @@ const AssessmentList = ({ gardenId, records, assessmentFetchStatus }: Assessment
         />
       );
     case "error":
-      return (
-        <EmptyState
-          tone="error"
-          icon={<RiErrorWarningLine />}
-          title={intl.formatMessage({ id: "app.garden.assessments.loadError.title" })}
-          description={intl.formatMessage({ id: "app.garden.assessments.loadError.description" })}
-        />
-      );
+      return <AssessmentsLoadError {...retry} />;
   }
 };
 
 export const GardenAssessments = forwardRef<HTMLDivElement, GardenAssessmentsProps>(
-  ({ gardenId, records, assessmentFetchStatus, description }, ref) => {
+  ({ description, ...list }, ref) => {
     const intl = useIntl();
     const hasDescription = Boolean(description && description.trim().length > 0);
 
@@ -121,11 +167,7 @@ export const GardenAssessments = forwardRef<HTMLDivElement, GardenAssessmentsPro
           <h2 className="text-base font-semibold text-text-strong-950">
             {intl.formatMessage({ id: "app.garden.assessments.listTitle" })}
           </h2>
-          <AssessmentList
-            gardenId={gardenId}
-            records={records}
-            assessmentFetchStatus={assessmentFetchStatus}
-          />
+          <AssessmentList {...list} />
         </section>
       </div>
     );

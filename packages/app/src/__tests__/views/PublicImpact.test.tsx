@@ -402,6 +402,26 @@ describe("ImpactPage", () => {
     expect(screen.getByText("Evidence is temporarily unavailable.")).toBeInTheDocument();
   });
 
+  it("keeps the records it has when a refresh fails, and fails without any", () => {
+    mockUsePublicImpactEvidence.mockReturnValue({
+      data: mockSliceReady,
+      isLoading: false,
+      isError: true,
+    });
+    const { unmount } = renderView();
+    expect(screen.queryByText("Evidence is temporarily unavailable.")).not.toBeInTheDocument();
+    expect(screen.getByText(mockSliceReady.records[0].title)).toBeInTheDocument();
+    unmount();
+
+    mockUsePublicImpactEvidence.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    });
+    renderView();
+    expect(screen.getByText("Evidence is temporarily unavailable.")).toBeInTheDocument();
+  });
+
   it("surfaces partialData and sourceLimitReached banners", () => {
     mockUsePublicImpactEvidence.mockReturnValue({
       data: {

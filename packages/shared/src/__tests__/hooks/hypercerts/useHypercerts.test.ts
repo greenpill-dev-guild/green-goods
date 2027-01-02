@@ -378,7 +378,7 @@ describe("useHypercerts", () => {
       });
 
       expect(result.current.hypercert?.id).toBe("hc-detail");
-      expect(mockGetHypercertById).toHaveBeenCalledWith("hc-detail");
+      expect(mockGetHypercertById.mock.calls.map(([id]) => id)).toEqual(["hc-detail"]);
     });
 
     it("falls back to SDK API when Envio returns null", async () => {

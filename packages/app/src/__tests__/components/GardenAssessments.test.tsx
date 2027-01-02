@@ -1,8 +1,9 @@
 import type { GardenAssessmentRecord } from "@green-goods/shared/hooks/assessment/useGardenAssessmentRecords";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GardenAssessments } from "../../components/Features/Garden/Assessments";
 
@@ -42,11 +43,15 @@ const loaded: GardenAssessmentRecord = {
 };
 
 const messages = {
+  "app.common.tryAgain": "Try Again",
   "app.garden.assessments.dateNotSet": "Date not set",
   "app.garden.assessments.listTitle": "Assessments",
   "app.garden.assessments.loadError.description": "Check your connection and try again.",
   "app.garden.assessments.loadError.title": "Assessments could not be loaded",
   "app.garden.assessments.noAssesment": "No assessments yet for this garden.",
+  "app.garden.assessments.refreshFailed.description":
+    "This is the last read, so newer assessments may be missing.",
+  "app.garden.assessments.refreshFailed.title": "These assessments could not be refreshed",
   "app.domain.tab.education": "Education",
 };
 
@@ -56,7 +61,10 @@ const messages = {
 const renderAssessments = (
   records: GardenAssessmentRecord[],
   assessmentFetchStatus: "pending" | "success" | "error" = "success",
-  at: "/home/garden-1" | "/home" = "/home/garden-1"
+  at: "/home/garden-1" | "/home" = "/home/garden-1",
+  read: Partial<
+    Pick<ComponentProps<typeof GardenAssessments>, "refreshFailed" | "isRefreshing" | "onRetry">
+  > = {}
 ) =>
   render(
     <MemoryRouter initialEntries={[at]}>
@@ -69,6 +77,10 @@ const renderAssessments = (
                 gardenId="garden-1"
                 records={records}
                 assessmentFetchStatus={assessmentFetchStatus}
+                refreshFailed={false}
+                isRefreshing={false}
+                onRetry={() => {}}
+                {...read}
                 description={null}
               />
             }
@@ -123,5 +135,35 @@ describe("GardenAssessments", () => {
     renderAssessments([], status);
 
     expect(screen.getByText(message)).toBeInTheDocument();
+  });
+
+  it("offers the read again when the list could not be read", () => {
+    const onRetry = vi.fn();
+    renderAssessments([], "error", "/home/garden-1", { onRetry });
+
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the last read's rows when a refresh fails, says so, and offers it again", () => {
+    const onRetry = vi.fn();
+    renderAssessments([loaded], "success", "/home/garden-1", { refreshFailed: true, onRetry });
+
+    expect(screen.getByRole("button", { name: /Soil workshops/ })).toBeInTheDocument();
+    expect(screen.getByText("These assessments could not be refreshed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes no second retry while one is running", () => {
+    const onRetry = vi.fn();
+    renderAssessments([loaded], "success", "/home/garden-1", {
+      refreshFailed: true,
+      isRefreshing: true,
+      onRetry,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Try Again/ }));
+    expect(onRetry).not.toHaveBeenCalled();
   });
 });

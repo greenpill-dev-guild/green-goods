@@ -16,6 +16,14 @@
  * that cannot be read counts as a failed works read: its work stays off the
  * page, and the page cannot claim the notes it shows are all there are.
  *
+ * A first read that lost a source is shown as it is and read once more a second
+ * later, the wait the query client gives a timed-out read. A refresh that lost a
+ * source this garden's record already has fails instead, and `isError` says the
+ * record is not current. Of that source it keeps what is still public
+ * (`publicRefresh`): notes still approved and not excluded, assessments not
+ * excluded. When that cannot be checked the source is unavailable, and when the
+ * garden list cannot be read nothing held is shown.
+ *
  * No auth path. The slug parameter accepts either a derived slug ("pacific-
  * northwest-conservatory") or a raw garden address (fallback when the slug
  * collides or hasn't been registered yet).
@@ -35,8 +43,7 @@
  */
 
 import { workToFieldNote } from "./fieldNote";
-import { useQuery } from "@tanstack/react-query";
-
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getEASConfig } from "../../config/blockchain";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { isGardenPubliclyReachable, isGardenUnlisted } from "../../config/garden-visibility";
@@ -55,7 +62,10 @@ import {
 } from "../../modules/data/graphql-client";
 import type { Address, Garden } from "../../types/domain";
 import { isZeroBytes32 } from "../../utils/blockchain/bytes";
+import { lostRefresh, PublicRefreshError, rejectRefresh } from "./publicRefresh";
 import { publicGardenHelpers } from "./usePublicGardens";
+
+export { PublicRefreshError };
 
 export interface PublicFieldNote {
   id: string;
@@ -96,6 +106,8 @@ export interface PublicGardenDetail {
   gardenerCount: number;
   /** Count of evaluator attestations published for this garden (EAS). */
   assessmentCount: number;
+  /** The assessments behind `assessmentCount`, so a later read can check them again. */
+  assessmentUIDs?: readonly string[];
   /** Total field-note count. Equal to `fieldNotes.length`; kept for callers that render "N of M". */
   totalFieldNotes: number;
   /** True when either EAS read failed. Same name and meaning as `usePublicImpactEvidence`. */
@@ -108,6 +120,24 @@ export interface PublicGardenDetail {
   unlisted: boolean;
 }
 
+/**
+ * `publicData` for this page's record alone. Its garden's address becomes the share link the
+ * browser stores, and code scanning reads a selector shared with the certificate query as
+ * certificates stored in clear text. Only the failures go through the shared rule.
+ */
+function detailToShow(query: {
+  data: PublicGardenDetail | undefined;
+  error: unknown;
+  failureReason: unknown;
+}): PublicGardenDetail | undefined {
+  const lost = lostRefresh<PublicGardenDetail>(query);
+  if (lost) return lost.confirmed;
+  return query.error ? undefined : query.data;
+}
+
+/** How soon a first read that lost a source is read again: the query client's first retry delay. */
+const PARTIAL_REREAD_MS = 1_000;
+
 export interface UsePublicGardenDetailOptions {
   chainId?: number;
 }
@@ -118,17 +148,21 @@ export function usePublicGardenDetail(
 ) {
   const chainId = options.chainId ?? DEFAULT_CHAIN_ID;
   const lookup = slugOrAddress?.trim().toLowerCase() ?? "";
+  const queryClient = useQueryClient();
+  const queryKey = publicKeys.gardenDetail(lookup || "none", chainId);
 
-  return useQuery({
-    queryKey: publicKeys.gardenDetail(lookup || "none", chainId),
+  const query = useQuery({
+    queryKey,
     enabled: lookup.length > 0,
     queryFn: async ({ signal }): Promise<PublicGardenDetail> => {
       // Resolve against the reachable set. A garden hidden everywhere has no
       // page at all; one kept off the lists still opens by its own link, and
       // says it is unlisted (decision § 1 row 36 of the pooling QA plan).
-      const gardens = (await getGardens(cancellableReader(greenGoodsIndexer, signal))).filter(
-        isGardenPubliclyReachable
-      );
+      const gardens = (
+        await getGardens(cancellableReader(greenGoodsIndexer, signal)).catch(
+          rejectRefresh(queryClient, queryKey)
+        )
+      ).filter(isGardenPubliclyReachable);
       // Names are steward-editable, so a slug can collide. A listed garden
       // keeps its slug; an unlisted one answers to it only when no listed
       // garden does and no other unlisted one shares it.
@@ -168,8 +202,11 @@ export function usePublicGardenDetail(
         getPublicGardenAssessments(matched.id, chainId, reporting),
       ]);
 
-      const publicWorks = worksResult.status === "fulfilled" ? worksResult.value.works : [];
-      const assessments = assessmentsResult.status === "fulfilled" ? assessmentsResult.value : [];
+      let publicWorks = worksResult.status === "fulfilled" ? worksResult.value.works : [];
+      let assessmentUIDs =
+        assessmentsResult.status === "fulfilled"
+          ? assessmentsResult.value.map((assessment) => assessment.id)
+          : [];
 
       // A rejected read is not the only way to not-know. A work whose decision
       // could not be read is left out (`partial`), and both readers return a
@@ -200,23 +237,62 @@ export function usePublicGardenDetail(
         });
       }
 
+      // A name can move to another garden between reads, and the record held under
+      // it then belongs to the old one.
+      const previous = queryClient.getQueryData<PublicGardenDetail>(queryKey);
+      const held = previous?.garden?.id === matched.id ? previous : undefined;
+      let lost: unknown;
+      if (held && assessmentsResult.status === "rejected" && !held.unavailableSources.assessments) {
+        lost = assessmentsResult.reason;
+        const excluded = await reporting.links().then(
+          (links) => links.assessmentUIDs,
+          () => undefined
+        );
+        const kept =
+          excluded && held.assessmentUIDs?.filter((id) => !excluded.has(id.toLowerCase()));
+        assessmentUIDs = kept ?? [];
+        unavailableSources.assessments = kept === undefined;
+      }
+      if (held && unavailableSources.works && !held.unavailableSources.works) {
+        if (worksResult.status === "rejected") {
+          lost = worksResult.reason;
+          // The contracts never let a work be revoked, so only its approval and exclusion can change.
+          const kept = await readPublicApprovedWorks(held.fieldNotes, chainId, reporting).catch(
+            () => undefined
+          );
+          publicWorks = kept?.works ?? [];
+          unavailableSources.works = kept?.partial ?? true;
+        } else {
+          lost = new Error("Some of the garden's approval decisions could not be read");
+        }
+      }
+
       // Sort newest first. No cap: the query key carries no page size, so a
       // caller that wanted more than a hook-side slice could never get it
       // without a second fetch. The full set is already in memory here.
       const sortedWorks = [...publicWorks].sort((a, b) => b.createdAt - a.createdAt);
       const fieldNotes = sortedWorks.map(workToFieldNote);
 
-      return {
+      const detail: PublicGardenDetail = {
         garden: matched,
         fieldNotes,
         gardenerCount: publicGardenHelpers.gardenerAddresses(matched).length,
-        assessmentCount: assessments.length,
+        assessmentCount: assessmentUIDs.length,
+        assessmentUIDs,
         totalFieldNotes: fieldNotes.length,
         partialData: unavailableSources.works || unavailableSources.assessments,
         unavailableSources,
         unlisted: isGardenUnlisted(matched),
       };
+      if (lost) throw new PublicRefreshError(detail, lost);
+      return detail;
     },
     staleTime: STALE_TIME_RARE,
+    // Once: after this read answers the count is two, and after it fails the status is an error.
+    refetchInterval: ({ state }) =>
+      state.data?.partialData && state.dataUpdateCount === 1 && state.status === "success"
+        ? PARTIAL_REREAD_MS
+        : false,
   });
+  return { ...query, data: detailToShow(query) };
 }

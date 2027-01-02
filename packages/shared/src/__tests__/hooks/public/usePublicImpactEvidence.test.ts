@@ -132,7 +132,7 @@ describe("usePublicImpactEvidence", () => {
           failedWorkUIDs: ["work"],
         }),
     ],
-  ])("says the ledger is partial when %s", async (_case, fail) => {
+  ])("fails rather than publish an empty ledger when %s", async (_case, fail) => {
     const garden = createMockGarden({ id: "0x1111111111111111111111111111111111111111" });
     mockGetGardens.mockResolvedValue([garden]);
     mockGetWorks.mockResolvedValue([
@@ -141,10 +141,9 @@ describe("usePublicImpactEvidence", () => {
     fail();
 
     const { result } = renderHookWithQueryClient(() => usePublicImpactEvidence(), { queryClient });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.isError).toBe(true));
 
-    expect(result.current.data?.records).toEqual([]);
-    expect(result.current.data?.partialData).toBe(true);
+    expect(result.current.data).toBeUndefined();
   });
 
   // A certificate total read short would undercount /impact's proof row, so it is unknown:

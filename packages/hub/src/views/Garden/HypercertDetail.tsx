@@ -25,7 +25,6 @@ import { useState } from "react";
 import { useIntl } from "react-intl";
 import { useLocation, useParams } from "react-router-dom";
 import { formatEther } from "viem";
-import { EnsAddressText } from "@/components/EnsAddressText";
 import { CreateListingDialog } from "@/components/Hypercerts/CreateListingDialog";
 import { MarketplaceApprovalGate } from "@/components/Hypercerts/MarketplaceApprovalGate";
 import { TradeHistoryTable } from "@/components/Hypercerts/TradeHistoryTable";
@@ -35,6 +34,8 @@ import {
   CanvasRouteFrame,
   CanvasRouteHeader,
 } from "@/components/Layout/CanvasRouteFrame";
+import { RetryAlert } from "@/components/RetryAlert";
+import { HypercertClaims } from "./HypercertClaims";
 
 const HYPERCERTS_APP_BASE_URL = "https://app.hypercerts.org/hypercerts";
 
@@ -101,12 +102,23 @@ export default function HypercertDetail({
   const locationState = location.state as { optimisticData?: OptimisticHypercertData } | null;
   const optimisticData = locationState?.optimisticData;
 
-  const { hypercert, isLoading, evidenceLoading, hasError, syncStatus } = useHypercerts({
+  const {
+    hypercert,
+    hypercertUnread,
+    isLoading,
+    isFetching,
+    evidenceLoading,
+    evidenceUnread,
+    syncStatus,
+    refetch,
+  } = useHypercerts({
     hypercertId,
     gardenId: garden?.id,
     optimisticData,
   });
   const explorer = getNetworkConfig(garden?.chainId ?? DEFAULT_CHAIN_ID).blockExplorer;
+
+  const retry = { isRetrying: isFetching, onRetry: () => void refetch() };
 
   // Show sync indicator only when we came from minting flow (have optimistic data)
   const showSyncStatus = Boolean(optimisticData);
@@ -160,12 +172,29 @@ export default function HypercertDetail({
         </div>
       )}
 
-      {!isLoading && !hypercert && (
-        <Alert variant="error">{formatMessage({ id: "app.hypercerts.detail.missing" })}</Alert>
-      )}
+      {!isLoading &&
+        !hypercert &&
+        (hypercertUnread ? (
+          <RetryAlert variant="error" {...retry}>
+            {formatMessage({ id: "app.hypercerts.detail.loadError" })}
+          </RetryAlert>
+        ) : (
+          <Alert variant="error">{formatMessage({ id: "app.hypercerts.detail.missing" })}</Alert>
+        ))}
 
       {!isLoading && hypercert && (
         <div className="space-y-6">
+          {/* One just minted has no earlier read to keep: its own banner speaks for it. */}
+          {hypercertUnread && syncStatus === "synced" && (
+            <RetryAlert
+              variant="info"
+              title={formatMessage({ id: "app.hypercerts.detail.refreshFailed.title" })}
+              {...retry}
+            >
+              {formatMessage({ id: "app.hypercerts.detail.refreshFailed.description" })}
+            </RetryAlert>
+          )}
+
           {/* Sync status banner for newly minted hypercerts */}
           {showSyncStatus && syncStatus !== "synced" && (
             <div className="rounded-lg border border-info-light bg-info-lighter p-4">
@@ -236,7 +265,7 @@ export default function HypercertDetail({
                 <span className="font-medium text-text-strong">
                   {formatMessage({ id: "app.hypercerts.detail.attestations" })}:
                 </span>{" "}
-                {hypercert.attestationCount}
+                {hypercert.attestationCount ?? "—"}
               </div>
               <div>
                 <span className="font-medium text-text-strong">
@@ -285,45 +314,11 @@ export default function HypercertDetail({
           <HypercertEvidence
             attestations={hypercert.attestations}
             isLoading={evidenceLoading}
-            hasError={hasError}
+            hasError={evidenceUnread}
+            {...retry}
           />
 
-          {hypercert.allowlistEntries && hypercert.allowlistEntries.length > 0 && (
-            <section className="surface-inset p-6">
-              <h3 className="type-body font-semibold text-text-strong">
-                {formatMessage({ id: "app.hypercerts.detail.claims" })}
-              </h3>
-              <div className="mt-3 overflow-hidden rounded-md border border-stroke-soft">
-                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 border-b border-stroke-soft bg-bg-weak px-4 py-2 type-meta-sm font-medium text-text-sub">
-                  <span>{formatMessage({ id: "app.hypercerts.detail.claims.claimer" })}</span>
-                  <span>{formatMessage({ id: "app.hypercerts.detail.claims.units" })}</span>
-                  <span>{formatMessage({ id: "app.hypercerts.detail.claims.date" })}</span>
-                </div>
-                <div className="divide-y divide-stroke-soft">
-                  {hypercert.allowlistEntries.map((claim) => (
-                    <div
-                      key={claim.id}
-                      className="grid grid-cols-[2fr_1fr_1fr] gap-2 px-4 py-3 type-meta text-text-sub"
-                    >
-                      <EnsAddressText address={claim.claimant} className="text-text-strong" />
-                      <span>{claim.units.toLocaleString()}</span>
-                      <span>
-                        {claim.claimedAt
-                          ? formatDate(claim.claimedAt * 1000, { locale, dateStyle: "medium" })
-                          : formatMessage({ id: "app.hypercerts.detail.dateUnknown" })}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-
-          {!hypercert.allowlistEntries?.length && (
-            <section className="surface-inset p-6 type-body text-text-sub">
-              {formatMessage({ id: "app.hypercerts.detail.noClaims" })}
-            </section>
-          )}
+          <HypercertClaims claims={hypercert.allowlistEntries} {...retry} />
         </div>
       )}
     </>

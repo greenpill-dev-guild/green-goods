@@ -159,8 +159,9 @@ export default function ImpactPage() {
   }, [slice?.records, kindFilter, domainFilter, gardenFilter, page]);
   const evidenceState = selectPublicSurfaceState({
     isLoading: evidence.isLoading,
-    // A read that rejected has no slice to carry a status, and is still a failed read.
-    isError: evidence.isError || slice?.status === "error",
+    // A first read that rejected has no slice to carry a status. A refresh that rejected leaves
+    // the slice from the last good read, and its records stay.
+    isError: slice ? slice.status === "error" : evidence.isError,
     itemCount: filteredRecords.length,
   });
 

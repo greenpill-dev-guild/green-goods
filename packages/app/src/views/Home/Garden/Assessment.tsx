@@ -5,11 +5,12 @@ import { useGardenAssessmentRecords } from "@green-goods/shared/hooks/assessment
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { resolveIPFSUrl } from "@green-goods/shared/modules/data/ipfs/resolve";
 import { formatReportingPeriod } from "@green-goods/shared/utils/time";
-import { RiErrorWarningLine, RiSearchLine } from "@remixicon/react";
+import { RiSearchLine } from "@remixicon/react";
 import type { FC } from "react";
 import { useIntl } from "react-intl";
 import { useParams } from "react-router-dom";
 import { Badge } from "@/components/Communication";
+import { AssessmentsLoadError } from "@/components/Features/Garden/Assessments";
 import {
   CYNEFIN_LABEL_IDS,
   domainLabelId,
@@ -25,7 +26,7 @@ export const GardenAssessment: FC<GardenAssessmentProps> = () => {
   const { data: gardens = [], isLoading: gardensLoading } = useGardens(DEFAULT_CHAIN_ID);
   // Addresses arrive in either case: the list is checksummed and a link may be typed.
   const garden = gardens.find((candidate) => candidate.id.toLowerCase() === id?.toLowerCase());
-  const { records, status, refreshFailed } = useGardenAssessmentRecords(
+  const { records, status, refreshFailed, isFetching, refetch } = useGardenAssessmentRecords(
     garden?.id,
     DEFAULT_CHAIN_ID
   );
@@ -45,14 +46,7 @@ export const GardenAssessment: FC<GardenAssessmentProps> = () => {
           {looking ? (
             <WorkViewSkeleton showMedia={false} showActions={false} numDetails={2} />
           ) : unread ? (
-            <EmptyState
-              tone="error"
-              icon={<RiErrorWarningLine />}
-              title={intl.formatMessage({ id: "app.garden.assessments.loadError.title" })}
-              description={intl.formatMessage({
-                id: "app.garden.assessments.loadError.description",
-              })}
-            />
+            <AssessmentsLoadError onRetry={() => void refetch()} isRefreshing={isFetching} />
           ) : (
             <EmptyState
               icon={<RiSearchLine />}

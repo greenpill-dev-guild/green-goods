@@ -16,6 +16,13 @@
  * kind during the slice step) so a single Garden with many records doesn't
  * starve the rest. Each source is fetched in parallel with `allSettled`, and
  * failures degrade to `partialData: true` rather than failing the whole page.
+ *
+ * Two failures are the query's own: no work read at all, which would otherwise
+ * publish an empty ledger, and a refresh that lost a source, which would
+ * otherwise take records off the page. Of the ledger already held, the records
+ * still public stay (`publicRefresh`): a garden hidden since, a record excluded
+ * since and a work turned down since leave it. When the garden list, the
+ * approvals or the exclusions cannot be read, no held record is shown.
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,11 +34,20 @@ import {
 import { publicKeys } from "../../config/query-keys/public";
 import { STALE_TIME_RARE } from "../../config/query-keys/constants";
 import { logger } from "../../modules/app/logger";
-import { createPublicReportingRead } from "../../modules/commitment-pooling/public-record-exclusions";
-import { getPublicGardenAssessments, getPublicGardenHypercerts } from "./publicReportingRecords";
+import {
+  createPublicReportingRead,
+  type PublicReportingRead,
+} from "../../modules/commitment-pooling/public-record-exclusions";
+import {
+  certificateBundle,
+  getPublicGardenAssessments,
+  getPublicGardenHypercerts,
+  isBundlePublic,
+} from "./publicReportingRecords";
 import { getActions, getGardens } from "../../modules/data/greengoods";
 import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
-import { fetchListedApprovedWorks } from "./listedApprovedWorks";
+import { confirmLastApprovedWorks, fetchListedApprovedWorks } from "./listedApprovedWorks";
+import { PublicRefreshError, publicData, publicPlaceholder, publicRead } from "./publicRefresh";
 import {
   createPublicImpactSlice,
   PUBLIC_IMPACT_CERTIFICATE_FETCH_CAP,
@@ -48,15 +64,57 @@ export interface UsePublicImpactEvidenceOptions {
   chainId?: number;
 }
 
+/**
+ * The held ledger without the records that are no longer public. `listed` and `works` are the
+ * gardens and the approved work of this refresh, and `reread` the ids it read, by kind and garden.
+ * A record this refresh could not read again stays only while nothing has excluded it.
+ */
+function keepPublicRecords(
+  held: PublicImpactSlice,
+  listed: readonly { id: string }[],
+  works: readonly { id: string }[],
+  links: Awaited<ReturnType<PublicReportingRead["links"]>>,
+  reread: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+): PublicImpactSlice {
+  const gardenIds = new Set(listed.map((garden) => garden.id.toLowerCase()));
+  const workIds = new Set(works.map((work) => `work:${work.id}`));
+
+  const records = held.records.filter((record) => {
+    const garden = record.gardenId.toLowerCase();
+    if (!gardenIds.has(garden)) return false;
+    if (record.kind === "work") return workIds.has(record.id);
+    const read = reread.get(`${record.kind}:${garden}`);
+    if (read) return read.has(record.id);
+    return record.kind === "certificate"
+      ? isBundlePublic(record.bundle, links)
+      : !links.assessmentUIDs.has((record.easUid ?? "").toLowerCase());
+  });
+  const certificates = (list: readonly PublicImpactEvidenceRecord[]) =>
+    list.filter((record) => record.kind === "certificate").length;
+  const removed = held.records.length - records.length;
+
+  return {
+    ...held,
+    records,
+    totalFetchedRecords: held.totalFetchedRecords - removed,
+    // Certificates past the record cap are counted but not held, so they cannot be checked.
+    certificateCount:
+      held.certificateCount === certificates(held.records) ? certificates(records) : null,
+    partialData: held.partialData || removed > 0,
+    status: records.length === 0 ? "error" : removed > 0 ? "partial" : held.status,
+  };
+}
+
 export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions = {}) {
   const chainId = options.chainId ?? DEFAULT_CHAIN_ID;
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.max(1, options.pageSize ?? PUBLIC_IMPACT_DEFAULT_PAGE_SIZE);
   const queryClient = useQueryClient();
+  const queryKey = publicKeys.impactEvidence(chainId, page, pageSize);
 
-  return useQuery({
-    queryKey: publicKeys.impactEvidence(chainId, page, pageSize),
-    queryFn: async ({ signal }): Promise<PublicImpactSlice> => {
+  const query = useQuery({
+    queryKey,
+    queryFn: publicRead<PublicImpactSlice>(queryClient, queryKey, async ({ signal }) => {
       const reporting = createPublicReportingRead(chainId);
       const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
       // Same predicate the archive and the proof counters use. A garden hidden
@@ -67,12 +125,24 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
       // aggregates share, to determine recency-ordered Garden caps. Work that
       // cannot be read, or whose decision cannot, is missing evidence, so the
       // ledger says it is partial.
-      const { works, partial: worksPartial } = await fetchListedApprovedWorks(
-        queryClient,
-        visibleGardens.map((garden) => garden.id),
-        chainId,
-        reporting
-      );
+      const gardenIds = visibleGardens.map((garden) => garden.id);
+      const read = await fetchListedApprovedWorks(queryClient, gardenIds, chainId, reporting);
+      const held = queryClient.getQueryData<PublicImpactSlice>(queryKey);
+      const holdsRecords = held !== undefined && held.status !== "error" && held.records.length > 0;
+      const { works } =
+        holdsRecords && read.error
+          ? await confirmLastApprovedWorks(queryClient, gardenIds, chainId, reporting)
+          : read;
+      if (read.partial && works.length === 0) {
+        throw new Error("Public garden work could not be fully loaded", { cause: read.error });
+      }
+      const listedGardens = filterGardensWithApprovedWork(visibleGardens, works);
+      if (read.partial && holdsRecords) {
+        throw new PublicRefreshError(
+          keepPublicRecords(held, listedGardens, works, await reporting.links()),
+          read.error ?? new Error("Some approval decisions could not be read")
+        );
+      }
 
       const latestWorkByGarden = new Map<string, number>();
       for (const work of works) {
@@ -80,7 +150,7 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
         latestWorkByGarden.set(key, Math.max(latestWorkByGarden.get(key) ?? 0, work.createdAt));
       }
 
-      const gardenSources = filterGardensWithApprovedWork(visibleGardens, works).map((garden) => ({
+      const gardenSources = listedGardens.map((garden) => ({
         id: garden.id,
         address: garden.id,
         name: garden.name,
@@ -143,6 +213,29 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
       }
       if (certFailed) {
         logger.warn("[usePublicImpactEvidence] one or more Hypercert reads failed");
+      }
+      if (holdsRecords) {
+        const lost = [...assessmentResults, ...hypercertResults].find(
+          (result) => result.status === "rejected"
+        );
+        if (lost) {
+          const reread = new Map<string, Set<string>>();
+          cappedGardenSources.forEach((garden, index) => {
+            const reads = {
+              assessment: assessmentResults[index],
+              certificate: hypercertResults[index],
+            };
+            for (const [kind, result] of Object.entries(reads)) {
+              if (result?.status !== "fulfilled") continue;
+              const ids = result.value.map(({ id }) => `${kind}:${id}`);
+              reread.set(`${kind}:${garden.id.toLowerCase()}`, new Set(ids));
+            }
+          });
+          throw new PublicRefreshError(
+            keepPublicRecords(held, listedGardens, works, await reporting.links(), reread),
+            lost.reason
+          );
+        }
       }
 
       const records: PublicImpactEvidenceRecord[] = [];
@@ -211,6 +304,7 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
             summary: cert.description ?? undefined,
             media: cert.imageUri ? [cert.imageUri] : undefined,
             hypercertId: cert.id,
+            bundle: certificateBundle(cert),
             sourceAvailable: Boolean(cert.metadataUri),
             createdAt: cert.mintedAt,
           });
@@ -227,10 +321,11 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
         easFailed,
         certificatesFailed: certFailed,
         certificatesCapped: certCapped,
-        partialData: easFailed || certFailed || worksPartial,
+        partialData: easFailed || certFailed || read.partial,
       });
-    },
+    }),
     staleTime: STALE_TIME_RARE,
-    placeholderData: (previousData) => previousData ?? undefined,
+    placeholderData: publicPlaceholder,
   });
+  return { ...query, data: publicData(query) };
 }

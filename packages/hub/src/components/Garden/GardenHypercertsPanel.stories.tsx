@@ -2,6 +2,7 @@ import { HypercertEvidence } from "@/views/Garden/HypercertEvidence";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { HypercertRecord } from "@green-goods/shared/types/hypercerts";
 import type { Meta, StoryObj } from "@storybook/react";
+import { fn } from "storybook/test";
 import { withAdminIdentity, withRouter } from "../../../../shared/.storybook/decorators";
 import { GardenHypercertsPanel } from "./GardenHypercertsPanel";
 
@@ -47,6 +48,7 @@ const meta: Meta<typeof GardenHypercertsPanel> = {
   args: {
     gardenId: GARDEN_ADDRESS,
     gardenAddress: GARDEN_ADDRESS,
+    unread: false,
   },
 };
 
@@ -77,6 +79,16 @@ export const Empty: Story = {
   },
 };
 
+/** The list could not be read, which is not the same as having none. */
+export const Unread: Story = {
+  args: {
+    hypercerts: [],
+    isLoading: false,
+    unread: true,
+    canManage: false,
+  },
+};
+
 export const WithManageAccess: Story = {
   args: {
     hypercerts: HYPERCERTS,
@@ -91,7 +103,13 @@ export const EvidenceUnavailable: Story = {
   render: (args) => (
     <div className="space-y-6">
       <GardenHypercertsPanel {...args} />
-      <HypercertEvidence attestations={[]} isLoading={false} hasError />
+      <HypercertEvidence
+        attestations={[]}
+        isLoading={false}
+        hasError
+        isRetrying={false}
+        onRetry={fn()}
+      />
     </div>
   ),
 };
@@ -101,7 +119,13 @@ export const EvidenceLoading: Story = {
   render: (args) => (
     <div className="space-y-6">
       <GardenHypercertsPanel {...args} />
-      <HypercertEvidence attestations={[]} isLoading hasError={false} />
+      <HypercertEvidence
+        attestations={[]}
+        isLoading
+        hasError={false}
+        isRetrying={false}
+        onRetry={fn()}
+      />
     </div>
   ),
 };

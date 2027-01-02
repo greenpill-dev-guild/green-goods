@@ -26,6 +26,8 @@ export type PublicImpactEvidenceRecord = {
   media?: readonly string[];
   easUid?: string;
   hypercertId?: string;
+  /** What a certificate bundles, so a later read can check that none of it has been excluded. */
+  bundle?: readonly string[];
   sourceAvailable: boolean;
   createdAt: number;
 };

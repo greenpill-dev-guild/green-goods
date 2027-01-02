@@ -7,7 +7,7 @@ import { type Action, Domain } from "@green-goods/shared/types/domain";
 import { instructionTemplates } from "@green-goods/shared/utils/action/templates";
 import type { Meta, StoryObj } from "@storybook/react";
 import { IntlProvider } from "react-intl";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { withSeededQueryClient } from "../../../../shared/.storybook/decorators";
 import { FieldNotesSection } from "./GardenDetailFieldNotes";
 
@@ -85,7 +85,15 @@ const meta = {
       [queryKeys.actions.atWork(CHAIN_ID, note.actionUID, note.id), action],
     ]),
   ],
-  args: { notes: [note], total: 1, loading: false, unavailable: false, chainId: CHAIN_ID },
+  args: {
+    notes: [note],
+    total: 1,
+    loading: false,
+    unavailable: false,
+    onRetry: fn(),
+    retrying: false,
+    chainId: CHAIN_ID,
+  },
 } satisfies Meta<typeof FieldNotesSection>;
 
 export default meta;

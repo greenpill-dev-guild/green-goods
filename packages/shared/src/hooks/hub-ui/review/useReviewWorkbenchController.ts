@@ -32,6 +32,7 @@ import {
   buildActionTitleMap,
   buildReviewStageModel,
   buildReviewWorkspaceState,
+  getReviewRefreshFailures,
   getReviewResultCount,
   hasReviewStageDataError,
   normalizeReviewSearch,
@@ -139,7 +140,6 @@ export function useReviewWorkbenchController() {
     assessments,
     fetchingAssessments,
     assessmentsFetching,
-    assessmentsError,
     refreshAssessments,
     error,
     hypercerts,
@@ -396,8 +396,6 @@ export function useReviewWorkbenchController() {
     [formatEventAge, lastRefreshAt]
   );
   const hasDataError = hasReviewStageDataError(stage, gardenRead);
-  // The tab keeps the assessments it has read, so it says when they are not current.
-  const assessmentsRefreshFailed = Boolean(assessmentsError) && assessments.length > 0;
 
   const sortOptions = useMemo(() => buildSortOptions(formatMessage), [formatMessage]);
 
@@ -434,12 +432,12 @@ export function useReviewWorkbenchController() {
     ...older,
     ...dayView,
     ...waitingView,
+    ...getReviewRefreshFailures(gardenRead),
     actionsMap,
     activeWorkDetailId,
     allocationsLoading,
     assessmentList,
     assessmentsFetching,
-    assessmentsRefreshFailed,
     canManage,
     canReview,
     chainId,
@@ -462,6 +460,7 @@ export function useReviewWorkbenchController() {
     hasDataError,
     reviewContext,
     hypercertList,
+    hypercertsFetching,
     hypercertsLoading,
     isSubmitRoute,
     normalizedSearch,

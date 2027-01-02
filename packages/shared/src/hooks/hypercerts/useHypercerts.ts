@@ -48,6 +48,10 @@ export interface UseHypercertsResult {
   isFetching: boolean;
   error: Error | null;
   hasError: boolean;
+  /** The one hypercert asked for could not be read; any shown is from an earlier read. */
+  hypercertUnread: boolean;
+  /** Its linked work could not be read, so none listed is not none recorded. */
+  evidenceUnread: boolean;
   /**
    * Sync status for newly minted hypercerts.
    * - "synced": Data is fully indexed and available
@@ -93,13 +97,22 @@ const POLL_INTERVAL_MS = 2000;
  * 1. Envio indexer (has garden-specific data like attestationUIDs)
  * 2. SDK API fallback (faster indexing, more reliable for basic data)
  *
- * Returns null only if both sources fail to find the hypercert.
+ * Returns null only if both sources answer that they have no such hypercert. A read that fails
+ * rejects when there is a held record to keep: the SDK API knows less, so its answer never
+ * replaces one. On a first read its answer is shown, with what it cannot say left out.
  */
-async function fetchHypercertWithFallback(hypercertId: string): Promise<HypercertRecord | null> {
+async function fetchHypercertWithFallback(
+  hypercertId: string,
+  held: HypercertRecord | null | undefined
+): Promise<HypercertRecord | null> {
   // Try Envio indexer first (has richer Green Goods data)
-  const envioResult = await getHypercertById(hypercertId);
-  if (envioResult) {
-    return envioResult;
+  let indexerFailure: unknown;
+  try {
+    const envioResult = await getHypercertById(hypercertId, held);
+    if (envioResult) return envioResult;
+  } catch (error) {
+    if (held) throw error;
+    indexerFailure = error;
   }
 
   // Fall back to SDK API (faster indexing for basic hypercert data)
@@ -119,15 +132,19 @@ async function fetchHypercertWithFallback(hypercertId: string): Promise<Hypercer
       txHash: sdkResult.txHash ?? ("0x" as `0x${string}`),
       totalUnits: sdkResult.totalUnits ?? 0n,
       claimedUnits: sdkResult.claimedUnits ?? 0n,
-      attestationCount: sdkResult.attestationCount ?? 0,
+      attestationCount: sdkResult.attestationCount,
       title: sdkResult.title,
       description: sdkResult.description,
       workScopes: sdkResult.workScopes,
       status: sdkResult.status ?? "active",
-      allowlistEntries: [],
+      // A hypercert the indexer has yet to list has no claims or evidence there. One it could not
+      // be asked about may have both.
+      attestations: indexerFailure ? undefined : [],
+      allowlistEntries: indexerFailure ? undefined : [],
     } satisfies HypercertRecord;
   }
 
+  if (indexerFailure) throw indexerFailure;
   return null;
 }
 
@@ -300,11 +317,15 @@ export function useHypercerts(params: UseHypercertsParams = {}): UseHypercertsRe
   // Should poll: have optimistic data, haven't found real data yet, haven't exceeded attempts
   const shouldPoll = Boolean(optimisticData) && !hasFoundData && pollAttempts < MAX_POLL_ATTEMPTS;
 
+  const detailKey = hypercertsKeys.detail(hypercertId);
   const detailQuery = useQuery({
-    queryKey: hypercertsKeys.detail(hypercertId),
+    queryKey: detailKey,
     queryFn: () => {
       if (!hypercertId) return Promise.resolve(null);
-      return fetchHypercertWithFallback(hypercertId);
+      return fetchHypercertWithFallback(
+        hypercertId,
+        queryClient.getQueryData<HypercertRecord | null>(detailKey)
+      );
     },
     enabled: Boolean(hypercertId),
     staleTime: STALE_TIME_MEDIUM,
@@ -385,6 +406,11 @@ export function useHypercerts(params: UseHypercertsParams = {}): UseHypercertsRe
 
   const isLoading = listQuery.isLoading || detailQuery.isLoading;
   const evidenceLoading = Boolean(hypercertId) && !visibility.isReady && visibility.isLoading;
+  const readRecord = detailQuery.data;
+  const evidenceUnread =
+    Boolean(hypercertId) &&
+    ((!visibility.isReady && !visibility.isLoading) ||
+      Boolean(readRecord && !readRecord.attestations && readRecord.attestationUIDs?.length !== 0));
   const error =
     (listQuery.error as Error) ??
     (detailQuery.error as Error) ??
@@ -409,16 +435,15 @@ export function useHypercerts(params: UseHypercertsParams = {}): UseHypercertsRe
 
   const refetch = useCallback(async () => {
     if (hypercertId) {
-      const refreshed = await refetchVisibility();
+      const [refreshed, result] = await Promise.all([refetchVisibility(), detailQuery.refetch()]);
       const snapshot = refreshed.data ?? visibilitySnapshot;
-      if (!snapshot) throw refreshed.error ?? new Error("Work visibility could not be read");
-      const result = await detailQuery.refetch();
       return result.data
         ? {
             ...result.data,
-            attestations: result.data.attestations?.filter((row) =>
-              isWorkVisible(row.workUid, snapshot)
-            ),
+            // Without the snapshot nothing says which linked work may be shown.
+            attestations: snapshot
+              ? result.data.attestations?.filter((row) => isWorkVisible(row.workUid, snapshot))
+              : undefined,
           }
         : null;
     }
@@ -431,8 +456,13 @@ export function useHypercerts(params: UseHypercertsParams = {}): UseHypercertsRe
     hypercert,
     evidenceLoading,
     isLoading: isLoading && !optimisticData, // Don't show loading if we have optimistic data
-    isFetching: listQuery.isFetching || detailQuery.isFetching,
+    isFetching:
+      listQuery.isFetching ||
+      detailQuery.isFetching ||
+      (Boolean(hypercertId) && visibility.isFetching),
     error,
+    hypercertUnread: detailQuery.isError,
+    evidenceUnread,
     hasError:
       Boolean(error) || (Boolean(hypercertId) && !visibility.isReady && !visibility.isLoading),
     syncStatus,

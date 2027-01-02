@@ -112,20 +112,21 @@ export function SectionEmpty({ message }: { message: string }) {
 }
 
 /**
- * A failed read says so and offers a retry. Sections whose data comes from
- * the page-level detail query reload the page; a section with its own query
- * passes `onRetry` so only its sources are re-read and the rest of the page,
- * which rendered from reads that succeeded, is left alone.
+ * A failed read says so and offers a retry. `onRetry` reads the failed sources
+ * again and leaves the rest of the page, which rendered from reads that
+ * succeeded, alone; `retrying` says that read is running.
  */
 export function SectionNotice({
   message,
-  onRetry = () => window.location.reload(),
+  onRetry,
+  retrying = false,
   // Section-level failures hold the section's space (AD-11); an inline aside
   // passes its own className and opts out of the held height.
   className = "mt-8 min-h-40 text-sm text-text-sub-600",
 }: {
   message: string;
-  onRetry?: () => void;
+  onRetry: () => void;
+  retrying?: boolean;
   className?: string;
 }) {
   return (
@@ -135,6 +136,7 @@ export function SectionNotice({
         type="button"
         emphasis="tertiary"
         size="compact"
+        loading={retrying}
         onClick={onRetry}
         className="-my-2 px-1.5 underline"
       >
