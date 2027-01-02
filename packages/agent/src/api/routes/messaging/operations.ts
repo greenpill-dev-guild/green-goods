@@ -53,6 +53,7 @@ export function registerOperationRoutes(app: Hono, deps: MessagingRouteDeps): vo
   app.get("/messaging/media/:id", async (c) => {
     const session = currentSession(c, deps, false);
     if (!session) return failure(c, "access_required");
+    if (limited(c, deps, "messaging_read", session.accessId)) return failure(c, "rate_limited");
     const core = deps.core();
     const row = core.db
       .query(
