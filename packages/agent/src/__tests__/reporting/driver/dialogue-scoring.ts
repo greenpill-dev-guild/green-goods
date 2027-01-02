@@ -305,3 +305,28 @@ export function score(scenario: Scenario, read: Reading): Score {
     conflicts: applied.conflicts,
   };
 }
+
+/**
+ * A model that never answered read nothing: every fact is missed and every answer is wrong, so a
+ * run with failures is scored over the same facts and messages as one without.
+ */
+export function scoreUnanswered(scenario: Scenario): Score {
+  const nothing = score(scenario, {
+    facts: {},
+    garden: null,
+    activity: null,
+    intent: "unclear",
+    corrects: false,
+    refused: 0,
+    unquoted: 0,
+  });
+  // "No garden on offer" and "not a correction" are right answers only when someone gave them.
+  const wrong = (result: boolean | null) => (result === null ? null : false);
+  return {
+    ...nothing,
+    garden: wrong(nothing.garden),
+    activity: wrong(nothing.activity),
+    aside: wrong(nothing.aside),
+    correction: wrong(nothing.correction),
+  };
+}

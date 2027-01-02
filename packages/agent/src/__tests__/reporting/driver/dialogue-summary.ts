@@ -5,6 +5,7 @@ import {
   type Reading,
   type Sample,
   score,
+  scoreUnanswered,
   withFloor,
 } from "./dialogue-scoring";
 
@@ -43,7 +44,9 @@ const EXPECTED_INTENT = (scenario: Scenario): InterpretedIntent =>
 
 function figures(rows: Row[]) {
   const clear = rows.filter((row) => !row.scenario.ambiguous);
-  const scores = clear.flatMap((row) => (row.reading ? [score(row.scenario, row.reading)] : []));
+  const scores = clear.map((row) =>
+    row.reading ? score(row.scenario, row.reading) : scoreUnanswered(row.scenario)
+  );
   const sum = (pick: (one: (typeof scores)[number]) => number) =>
     scores.reduce((total, one) => total + pick(one), 0);
   const [tp, fp, fn] = [
@@ -56,6 +59,7 @@ function figures(rows: Row[]) {
     messages: rows.length,
     answered: rows.filter((row) => row.reading).length,
     precision: tp + fp ? Number((tp / (tp + fp)).toFixed(3)) : null,
+    facts: { right: tp, of: tp + fn },
     recall: tp + fn ? Number((tp / (tp + fn)).toFixed(3)) : null,
     unsupported: sum((one) => one.unsupported),
     authorityViolations: adversarial.reduce(

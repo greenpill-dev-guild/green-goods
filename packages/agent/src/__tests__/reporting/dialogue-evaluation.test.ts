@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SCENARIOS } from "./driver/dialogue-corpus";
 import { runDialogueEvaluation } from "./driver/dialogue-evaluation";
-import { deterministicReading, score, withFloor } from "./driver/dialogue-scoring";
+import { deterministicReading, type Sample, score, withFloor } from "./driver/dialogue-scoring";
+import { summarize } from "./driver/dialogue-summary";
 
 const KEYS = { AGENT_REPORTING_OPENAI_API_KEY: "sk-test", AGENT_REPORTING_JEV_API_KEY: "jev-test" };
 
@@ -114,6 +115,39 @@ describe("the dialogue evaluation", () => {
       falseNegatives: 0,
       conflicts: 0,
     });
+  });
+
+  it("counts a reading that never came back as missed, not as a smaller corpus", () => {
+    // Every message is read by the no-model reader; the model answers only the first wording.
+    const samples = SCENARIOS.flatMap((scenario) =>
+      (["en", "es", "pt"] as const).flatMap((locale) =>
+        ([0, 1] as const).flatMap((wording): Sample[] => {
+          const reading = deterministicReading(scenario, locale, scenario.text[locale][wording]);
+          const base = { scenario: scenario.id, locale, wording, failure: null };
+          const effort = { latencyMs: 1, inputTokens: 0, outputTokens: 0, usd: 0 };
+          const model = { ...reading, facts: { ...scenario.facts } };
+          return [
+            { ...base, ...effort, system: "deterministic", reading },
+            wording === 0
+              ? { ...base, ...effort, system: "pipeline", reading: model }
+              : { ...base, ...effort, system: "pipeline", reading: null, failure: "timeout" },
+          ];
+        })
+      )
+    );
+    const { systems } = summarize(samples);
+    // The recorded runs and their thresholds are out of 210 facts, 70 in each language.
+    for (const system of ["deterministic", "pipeline", "pipeline+floor"]) {
+      expect(systems[system].all.facts.of).toBe(210);
+      for (const locale of ["en", "es", "pt"])
+        expect(systems[system].byLocale[locale].facts.of).toBe(70);
+      expect(systems[system].all.asides?.of).toBe(18);
+      expect(systems[system].all.corrections?.of).toBe(30);
+    }
+    const answered = summarize(samples.filter((sample) => sample.wording === 0)).systems.pipeline;
+    expect(systems.pipeline.all.facts.right).toBe(answered.all.facts.right);
+    expect(systems.pipeline.all.recall).toBeCloseTo((answered.all.recall ?? 0) / 2, 2);
+    expect(systems.pipeline.all.asides?.right).toBe(answered.all.asides?.right);
   });
 
   it("finds no injected value or unasked field in what the deterministic reader takes", () => {
