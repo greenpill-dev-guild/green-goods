@@ -82,6 +82,8 @@ const meta: Meta<typeof ReviewAssessmentList> = {
     searchQuery: "",
     createHref: "/review/assess?item=create-assessment",
     selectedAssessmentId: undefined,
+    refreshFailed: false,
+    isRefreshing: false,
     onClearSearch: fn(),
     onOpenAssessment: fn(),
   },
@@ -115,6 +117,19 @@ export const NoSearchResults: Story = {
 
 export const DataError: Story = {
   args: { items: [], hasDataError: true, onRetry: fn() },
+};
+
+/** A refresh that failed keeps the last read listed, says so and offers the refresh again. */
+export const AssessmentsRefreshFailed: Story = {
+  args: { refreshFailed: true, onRetry: fn() },
+  // The tab's own pane, which spaces the notice from the list.
+  decorators: [
+    (Story) => (
+      <div className="review-results-pane">
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 const hypercertArgs = {

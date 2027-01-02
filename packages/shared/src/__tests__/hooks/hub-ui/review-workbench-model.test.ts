@@ -72,19 +72,52 @@ describe("buildReviewStageModel stageCounts", () => {
 
 describe("hasReviewStageDataError", () => {
   const failed = new Error("read failed");
+  const held = [{}, {}];
   const read = {
-    gardenError: null,
+    error: null,
     worksError: null,
     assessmentsError: null,
-    assessmentCount: 0,
+    assessments: [],
+    fetchingAssessments: false,
     hypercertsError: null,
-    hypercertCount: 0,
+    hypercerts: [],
+    hypercertsLoading: false,
   };
 
   // A failed read is not an empty list, and each tab answers for its own read:
   // an outage in one source must not blank a tab whose records loaded.
   it.each([
-    ["a garden that could not be read marks every stage", "assess", { gardenError: failed }, true],
+    ["a garden that could not be read marks every stage", "assess", { error: failed }, true],
+    [
+      "a garden whose refresh failed keeps the assessments already read",
+      "assess",
+      { error: failed, assessments: held },
+      false,
+    ],
+    [
+      "a garden whose refresh failed keeps the hypercerts already read",
+      "certify",
+      { error: failed, hypercerts: held },
+      false,
+    ],
+    [
+      "a garden whose refresh failed waits for the first assessment read",
+      "assess",
+      { error: failed, fetchingAssessments: true },
+      false,
+    ],
+    [
+      "a garden whose refresh failed waits for the first hypercert read",
+      "certify",
+      { error: failed, hypercertsLoading: true },
+      false,
+    ],
+    [
+      "a garden that could not be read marks the Work tab whatever the record tabs hold",
+      "work",
+      { error: failed, assessments: held, hypercerts: held },
+      true,
+    ],
     ["a failed work read marks the Work tab", "work", { worksError: failed }, true],
     [
       "a failed work read leaves the Assessments tab alone",
@@ -107,7 +140,7 @@ describe("hasReviewStageDataError", () => {
     [
       "a failed refresh keeps the assessments already read",
       "assess",
-      { assessmentsError: failed, assessmentCount: 2 },
+      { assessmentsError: failed, assessments: held },
       false,
     ],
     [
@@ -125,7 +158,7 @@ describe("hasReviewStageDataError", () => {
     [
       "a failed refresh keeps the hypercerts already read",
       "certify",
-      { hypercertsError: failed, hypercertCount: 2 },
+      { hypercertsError: failed, hypercerts: held },
       false,
     ],
     [
