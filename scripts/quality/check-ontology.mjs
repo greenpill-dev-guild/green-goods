@@ -206,11 +206,12 @@ const GRAPHQL_COMMENT = /#.*/y;
 const GRAPHQL_BLOCK_STRING = /"""(?:\\"""|[^])*?"""/y;
 const QUOTED = /(["'])(?:\\(?:\r\n|[^])|(?!\1)[^\\\n\r])*\1/y;
 const PATTERN = /\/(?![*/])(?:\\.|\[(?:\\.|(?![\]\\]).)*\]|(?![/[\\]).)+\/[\w$]*/y;
+const NUMBER = /\d\w*\.?\w*/y;
 const WORD = /[#@]?(?:[\p{ID_Continue}$\u200c\u200d]|\\u(?:[\da-fA-F]{4}|\{[\da-fA-F]+\}))+/uy;
 const MARK = /=>|<<|\+\+|--|!==?|\.{3}|\?\.(?!\d)|[^]/uy;
-const TAG = /<\s*[\p{ID_Continue}$.:-]*/uy;
-const TYPE_ARGUMENTS = /<(?:=>|[^<>"'`{}]|<(?:=>|[^<>"'`{}])*>)*>/y;
-const CLOSING_TAG = /<\s*\/\s*[\p{ID_Continue}$.:-]*\s*>/uy;
+const TAG_WORD = /[\p{ID_Continue}$-]+/uy;
+// How TypeScript tells the type parameters of a function from a tag, in a file that can hold both.
+const TYPE_PARAMETERS = /<\s*(?:const\s+)?[\p{ID_Continue}$]+\s*(?:[,=]|extends\s|>\s*\()/uy;
 
 const CLOSED_BY = { "(": ")", "[": "]", "{": "}" };
 const TAKES_STATEMENT = new Set(["if", "while", "for", "with", "switch", "catch"]); // after its parentheses
@@ -238,14 +239,15 @@ function readSource(source, language) {
     return pattern.test(source) ? pattern.lastIndex : null;
   };
 
-  // Reads to the end of the file, or to the brace that closes a substitution or a JSX expression.
-  function readCode(from, nested) {
+  // Reads to the end of the file, or to what closes the code: the brace of a substitution or a JSX expression,
+  // or the `>` of a tag's type arguments, where every `<` opens a bracket too.
+  function readCode(from, closer = "") {
     const brackets = [];
     // What can come next: the start of a "statement", a "value", or an "operator" because a value just ended.
     // "either" is a value or an operator, and the tokens alone do not say which.
-    let next = nested ? "value" : "statement";
+    let next = closer === "" ? "statement" : "value";
     let previous = "";
-    let opensLine = !nested;
+    let opensLine = closer === "";
     let index = from;
     while (index < source.length) {
       const start = index;
@@ -258,17 +260,20 @@ function readSource(source, language) {
         continue;
       }
 
-      const literal = readLiteral(start, next, opensLine);
-      const element = literal === null && next !== "operator" ? readElement(start) : null;
+      // Whether a value has to start here, or only could: a type can end at its line without a semicolon.
+      const isDue = next === "value" || next === "statement";
+      const isPossible = isDue || next === "either" || opensLine;
+      const literal = readLiteral(start, isDue, isPossible);
+      const element = literal === null && isPossible ? readElement(start, isDue) : null;
       if (literal !== null || element !== null) {
         if (literal !== null) add("literal", start, literal, opensLine);
-        else if (next === "either") doubt(start);
+        else if (!isDue) doubt(start);
         index = literal ?? element;
         [next, previous, opensLine] = ["operator", "", false];
         continue;
       }
 
-      const word = after(WORD, start);
+      const word = after(NUMBER, start) ?? after(WORD, start);
       index = word ?? after(MARK, start);
       add("code", start, index, opensLine);
       const text = source.slice(start, index);
@@ -284,7 +289,8 @@ function readSource(source, language) {
         // `for await (` is still a `for`, and a property named `if` is no `if`.
         if (previous !== "for" || text !== "await") previous = isProperty ? "" : text;
       } else {
-        if (text in CLOSED_BY) {
+        const closedBy = text === "<" && closer === ">" ? ">" : CLOSED_BY[text];
+        if (closedBy !== undefined) {
           let then = "operator";
           if (text === "(" && TAKES_STATEMENT.has(previous)) then = "statement";
           if (text === "{") {
@@ -292,10 +298,10 @@ function readSource(source, language) {
             if (next === "statement" || previous === "=>") then = "statement";
             else if (next !== "value" || opensLine || /^[:\w]/.test(previous)) then = "either";
           }
-          brackets.push({ closedBy: CLOSED_BY[text], after: previous, then });
+          brackets.push({ closedBy, after: previous, then });
           next = text === "{" ? "statement" : "value";
-        } else if (")]}".includes(text)) {
-          if (nested && bracket === undefined && text === "}") return index;
+        } else if (")]}".includes(text) || (text === ">" && closer === ">")) {
+          if (bracket === undefined && text === closer) return index;
           if (bracket?.closedBy !== text) doubt(start);
           next = brackets.pop()?.then ?? "either";
         } else if (text === ";") next = bracket?.closedBy === ")" ? "value" : "statement";
@@ -309,12 +315,12 @@ function readSource(source, language) {
       }
       opensLine = false;
     }
-    if (nested || brackets.length > 0) doubt(source.length);
+    if (closer !== "" || brackets.length > 0) doubt(source.length);
     return source.length;
   }
 
   // Where the string, template or pattern at `start` ends, or null when there is none.
-  function readLiteral(start, next, opensLine) {
+  function readLiteral(start, isDue, isPossible) {
     const character = source[start];
     if (character === '"' || (character === "'" && language !== "graphql")) {
       const end = (language === "graphql" ? after(GRAPHQL_BLOCK_STRING, start) : null) ?? after(QUOTED, start);
@@ -325,14 +331,9 @@ function readSource(source, language) {
     if (character === "`") return readTemplate(start);
     if (character !== "/") return null;
     const end = after(PATTERN, start);
-    if (next === "value" || next === "statement") {
-      if (end === null) doubt(start);
-      return end;
-    }
-    // A slash that could open a pattern divides after a value, unless its line may start a new statement:
-    // a type can end without a semicolon.
-    if (end !== null && (next === "either" || opensLine)) doubt(start);
-    return null;
+    // A slash opens a pattern where a value is due, and divides where none is possible.
+    if (isDue ? end === null : isPossible && end !== null) doubt(start);
+    return isDue ? end : null;
   }
 
   // A template can hold code, and that code can hold another template. All of it is one literal.
@@ -341,7 +342,7 @@ function readSource(source, language) {
     let index = start + 1;
     while (index < source.length && source[index] !== "`") {
       if (source[index] === "\\") index += 2;
-      else if (source.startsWith("${", index)) index = readCode(index + 2, true);
+      else if (source.startsWith("${", index)) index = readCode(index + 2, "}");
       else index += 1;
     }
     tokens.length = before;
@@ -349,48 +350,85 @@ function readSource(source, language) {
     return Math.min(index + 1, source.length);
   }
 
-  // Where the JSX element at `start` ends, or null when there is none. What looks like a tag can also be a type
-  // parameter. That never reads as an element, because page text cannot hold the `>` or `}` that follows one.
-  function readElement(start) {
+  // Where the JSX element at `start` ends, or null when there is none. Type parameters look like a tag at first,
+  // but never read as an element, because page text cannot hold the `>` or `}` that follows them.
+  function readElement(start, isDue) {
     if (language !== "tsx" || source[start] !== "<") return null;
     const before = { length: tokens.length, unsure };
     const end = readTag(start);
-    if (end === null) [tokens.length, unsure] = [before.length, before.unsure];
-    return end;
+    if (end !== null) return end;
+    [tokens.length, unsure] = [before.length, before.unsure];
+    if (isDue && after(TYPE_PARAMETERS, start) === null) doubt(start);
+    return null;
   }
 
   function readTag(start) {
-    let index = after(TAG, start);
-    const name = source.slice(start + 1, index).trim();
-    add("code", start, index);
-    index = after(TYPE_ARGUMENTS, index) ?? index;
+    add("code", start, start + 1);
+    let [name, index] = readTagName(start + 1);
+    if (source[index] === "<") index = skipBlank(readCode(index + 1, ">"));
     while (source[index] !== ">") {
-      const from = index;
-      const comment = after(COMMENT, from);
       // An attribute has no escapes, and can run over several lines.
-      const quoted = after(/"[^"]*"|'[^']*'/y, from);
-      if (comment !== null) add("comment", from, comment);
-      if (quoted !== null) add("literal", from, quoted);
-      index = comment ?? quoted ?? after(/\s+|[\p{ID_Continue}$:-]+|=/uy, from);
-      if (source[from] === "{") index = readCode(from + 1, true);
-      else if (source[from] === "<") index = readTag(from);
-      else if (index === null) return after(/\/\s*>/y, from);
+      const quoted = after(/"[^"]*"|'[^']*'/y, index);
+      if (quoted !== null) add("literal", index, quoted);
+      if (source[index] === "/") {
+        index = skipBlank(index + 1);
+        return source[index] === ">" ? index + 1 : null;
+      }
+      if (source[index] === "{") index = readCode(index + 1, "}");
+      else if (source[index] === "<") index = readTag(index);
+      else index = quoted ?? after(/[\p{ID_Continue}$:-]+|=/uy, index);
       if (index === null) return null;
+      index = skipBlank(index);
     }
     index += 1;
     for (;;) {
       const text = after(/[^<>{}]+/y, index);
       if (text !== null) add("literal", index, text);
       index = text ?? index;
-      const closing = after(CLOSING_TAG, index);
-      if (closing !== null) return source.slice(index, closing).replace(/[\s</>]/g, "") === name ? closing : null;
-      if (source[index] === "{") index = readCode(index + 1, true);
-      else index = source[index] === "<" ? readTag(index) : null;
+      if (source[index] === "{") index = readCode(index + 1, "}");
+      else if (source[index] !== "<") return null;
+      else {
+        const before = tokens.length;
+        const slash = skipBlank(index + 1);
+        if (source[slash] === "/") {
+          // Babel takes `<//` for a comment after the `<`, and TypeScript for a comment after `</`.
+          if (source.startsWith("<//", index)) doubt(index);
+          const [closingName, end] = readTagName(slash + 1);
+          return closingName === name && source[end] === ">" ? end + 1 : null;
+        }
+        tokens.length = before;
+        index = readTag(index);
+      }
       if (index === null) return null;
     }
   }
 
-  readCode(0, false);
+  // A tag's name, and where the next thing in the tag starts. Spaces and comments can surround its dots.
+  function readTagName(start) {
+    let name = "";
+    let index = skipBlank(start);
+    let end = after(TAG_WORD, index);
+    while (end !== null) {
+      name += source.slice(index, end);
+      index = skipBlank(end);
+      end = after(/[.:]$/.test(name) ? TAG_WORD : /[.:]/y, index); // another word is an attribute
+    }
+    return [name, index];
+  }
+
+  // Passes the spaces and comments inside a tag.
+  function skipBlank(start) {
+    let index = start;
+    for (;;) {
+      const comment = after(COMMENT, index);
+      if (comment !== null) add("comment", index, comment);
+      const end = comment ?? after(/\s+/y, index);
+      if (end === null) return index;
+      index = end;
+    }
+  }
+
+  readCode(0);
   return { tokens, unsure };
 }
 

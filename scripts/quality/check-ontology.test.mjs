@@ -3067,6 +3067,7 @@ test("what comes before a slash decides whether it opens a pattern, so no sample
     `for (const part of ${CLOSES}[Symbol.split]("x")) part;`,
     `for (const of of ${CLOSES}[Symbol.split]("x")) of;`,
     `if (ok) ok; else ${CLOSES}.test("x");`,
+    `if (ok) 1.\nelse ${CLOSES}.test("x");`,
     `do ${CLOSES}.test("x"); while (ok)`,
     `do ok; while (ok) ${CLOSES}.test("x");`,
     `if (ok) {} ${CLOSES}.test("x");`,
@@ -3126,7 +3127,9 @@ test("page text and attributes are text, and a type parameter is not a page", ()
     ["const page = <p title='\\' lang='`'>// it's `</p>;", ...templated],
     ["const page = <>{ok && <b>`</b>}{/* ` */}</>;", ...templated],
     ["const page = <p // `", "  /* ` */ lang=<b>`</b>></p>;", ...templated],
-    ["const page = <List<Map<string, () => void>> lang={ok}>`</List>;", ...templated],
+    ["const page = <p><List<Map<'>', { a: () => void }>> lang={ok}>`</List></p>;", ...templated],
+    ["const page = <p>`</ /* ` */ p // `", ">;", ...templated],
+    ["const page = <a . b>`< /* ` */ /a.b>;", ...templated],
     ["const n = 4 <<b> `</b>`.length;", ...templated],
     ["const f = <T,>(a: T) => a;", "type F = <T>(a: T) => T;", "const end = '</T>';", ...templated],
     ["const f = <T extends 1>(a: T, b: '{') => a;", ...templated],
@@ -3135,6 +3138,11 @@ test("page text and attributes are text, and a type parameter is not a page", ()
     assert.ok(findsTest("y.test.tsx", source, "real"), lines[0]);
     assert.ok(!findsTest("y.test.tsx", source, "false sample"), lines[0]);
   }
+  // Here the tag could compare the line before it, Babel and TypeScript read `<//` differently, and these do not match.
+  for (const code of ["let a: A\n<b>it</b> // c", "const page = <b>it<//* c */\n/b>;", "const page = <b>it</p> // c"]) {
+    assert.match(ruleTestErrors("y.test.tsx", `${code}\nit("real", () => {});`, "real")[0] ?? "", /cannot tell code from text/, code);
+  }
+  assert.ok(findsTest("y.test.tsx", "const few = total\n  < 5;\nit('real', () => {});", "real"));
   // A .ts file has no pages, so this is a type and then a template.
   const cast = ["const a = <any>b, c = `</any>`;", "const d = <any>b, e = `</any>`;", ...templated, 'it("real", () => {});'].join("\n");
   assert.ok(findsTest("y.test.ts", cast, "real"));
