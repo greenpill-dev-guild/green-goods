@@ -403,6 +403,68 @@ export interface MockAttestation {
   decodedDataJson: string;
 }
 
+const ONE_PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR42mNk+M/wHwAF/gL+ZSkdJwAAAABJRU5ErkJggg==",
+  "base64"
+);
+
+/** A synthetic Work's files by CID: one photo, one voice note and the metadata that names it. */
+const MOCK_WORK_EVIDENCE = {
+  photo: `Qm${"a".repeat(44)}`,
+  audio: `Qm${"b".repeat(44)}`,
+  metadata: `Qm${"c".repeat(44)}`,
+};
+
+/** One pending Work with that evidence, by the mock gardener, in the given garden. */
+export function mockWorkWithEvidence(id: string, garden: string): MockAttestation {
+  return {
+    id,
+    schemaId: deployment.schemas.workSchemaUID,
+    attester: MOCK_CLIENT_USER_ADDRESS,
+    recipient: garden,
+    timeCreated: NOW_SECONDS - 3600,
+    decodedDataJson: JSON.stringify(
+      Object.entries({
+        actionUID: 1,
+        title: "CI planting evidence",
+        feedback: "Three trees planted",
+        metadata: MOCK_WORK_EVIDENCE.metadata,
+        media: [MOCK_WORK_EVIDENCE.photo],
+      }).map(([name, value]) => ({ name, value: { value } }))
+    ),
+  };
+}
+
+/** Answers every IPFS gateway read with the synthetic evidence; any other file is missing. */
+export async function mockWorkEvidence(page: Page) {
+  const files: Record<string, { contentType: string; body: string | Buffer }> = {
+    [MOCK_WORK_EVIDENCE.photo]: { contentType: "image/png", body: ONE_PIXEL_PNG },
+    [MOCK_WORK_EVIDENCE.audio]: { contentType: "audio/webm", body: "synthetic voice note" },
+    [MOCK_WORK_EVIDENCE.metadata]: {
+      contentType: "application/json",
+      body: JSON.stringify({
+        schemaVersion: "work_metadata_v2",
+        domain: 1,
+        actionSlug: MOCK_CLIENT_ACTION.slug,
+        timeSpentMinutes: 60,
+        details: {},
+        attachments: [{ cid: MOCK_WORK_EVIDENCE.photo, type: "image/png" }],
+        audioNoteCids: [MOCK_WORK_EVIDENCE.audio],
+        clientWorkId: "ci-work-evidence",
+        submittedAt: new Date((NOW_SECONDS - 3600) * 1000).toISOString(),
+      }),
+    },
+  };
+  // Gateway paths start with /ipfs/; the dev server's own modules only contain it.
+  const isGatewayRead = (url: URL) => url.pathname.startsWith("/ipfs/");
+  // The App's service worker fetches media itself, and only a context route sees its requests.
+  await page.context().route(isGatewayRead, (route) => {
+    const file = files[new URL(route.request().url()).pathname.slice("/ipfs/".length)];
+    const headers = { "access-control-allow-origin": "*" };
+    return file ? route.fulfill({ headers, ...file }) : route.fulfill({ status: 404, headers });
+  });
+}
+
 export interface MockClientBackendOptions {
   garden?: typeof MOCK_CLIENT_GARDEN;
   action?: typeof MOCK_CLIENT_ACTION;
