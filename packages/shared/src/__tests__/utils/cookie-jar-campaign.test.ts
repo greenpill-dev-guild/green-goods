@@ -46,6 +46,34 @@ it("retains the weekly roster policy on sync and counts each account once across
   ).toEqual([OPERATOR_A, OPERATOR_B]);
 });
 
+// 24 USDC (six decimals) every 604,800 seconds, last paid at 1,000,000.
+it.each([
+  { at: "first claim", last: 0n, now: 1_000_000, canClaimNow: true, nextClaimAt: null },
+  { at: "same second", now: 1_000_000, canClaimNow: false, nextClaimAt: 1_604_800 },
+  { at: "one second early", now: 1_604_799, canClaimNow: false, nextClaimAt: 1_604_800 },
+  { at: "exactly seven days", now: 1_604_800, canClaimNow: true, nextClaimAt: null },
+  { at: "a missed week", now: 2_209_600, canClaimNow: true, nextClaimAt: null },
+  { at: "off the roster", last: 0n, isEligible: false, canClaimNow: false, nextClaimAt: null },
+  { at: "one unit short", last: 0n, balance: 23_999_999n, canClaimNow: false, nextClaimAt: null },
+])("opens a weekly 24 USDC claim on the seven-day boundary: $at", (slot) => {
+  expect(
+    deriveCampaignCookieJarClaimState({
+      hasConnectedUser: true,
+      isEligible: slot.isEligible ?? true,
+      isPaused: false,
+      withdrawalType: "fixed",
+      fixedAmount: 24_000_000n,
+      maxWithdrawal: 24_000_000n,
+      balance: slot.balance ?? 24_000_000n,
+      oneTimeWithdrawal: false,
+      totalWithdrawn: slot.last === 0n ? 0n : 24_000_000n,
+      withdrawalInterval: 604_800n,
+      lastWithdrawalTime: slot.last ?? 1_000_000n,
+      now: slot.now ?? 1_000_000,
+    })
+  ).toEqual({ canClaimNow: slot.canClaimNow, nextClaimAt: slot.nextClaimAt });
+});
+
 function indexedJar(overrides: Partial<IndexedCampaignCookieJar> = {}): IndexedCampaignCookieJar {
   return {
     id: `11155111-${JAR.toLowerCase()}`,
