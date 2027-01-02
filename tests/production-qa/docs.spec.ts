@@ -90,8 +90,8 @@ const GUIDES: Guide[] = [
     path: "/community/steward-guide/creating-impact-certificates",
   },
   {
-    id: "DOCS-023",
-    name: "Funding and Governance",
+    id: "DOCS-036",
+    name: "Manage Garden Funding",
     path: "/community/steward-guide/funding-and-governance",
   },
 ];
