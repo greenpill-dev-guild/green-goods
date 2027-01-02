@@ -11,6 +11,7 @@ type BackLinkConfig = {
 
 type PageHeaderProps = {
   title: string;
+  titleIcon?: ReactNode;
   /**
    * Optional caps meta label (type-label-sm, 12px) rendered above the title (route
    * name, breadcrumb, stage context). Per Tier 2a of the admin design handoff —
@@ -39,6 +40,7 @@ type PageHeaderProps = {
 
 export function PageHeader({
   title,
+  titleIcon,
   eyebrow,
   description,
   metadata,
@@ -113,6 +115,11 @@ export function PageHeader({
             className="truncate type-title-md font-semibold text-text-strong"
             title={typeof title === "string" ? title : undefined}
           >
+            {titleIcon && (
+              <span aria-hidden="true" className="mr-2 inline-flex align-middle">
+                {titleIcon}
+              </span>
+            )}
             {title}
           </h1>
           {description ? (

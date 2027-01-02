@@ -1,5 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { useIntl } from "react-intl";
+import { CanvasRouteHeader } from "../Layout/CanvasRouteFrame";
 import groveSymbol from "./grove-symbol.svg";
 
 export interface GroveEntry {
@@ -39,21 +40,22 @@ export function GroveHeader({ onManage }: { onManage?: () => void }) {
   const { formatMessage } = useIntl();
   const manage = formatMessage({ id: "hub.grove.manage", defaultMessage: "Manage Grove" });
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="flex items-center gap-2 type-title-lg text-text-strong">
-        <img src={groveSymbol} alt="" width={32} height={32} />
-        {onManage ? "Grove" : manage}
-      </h1>
-      {onManage && (
-        <Button
-          type="button"
-          emphasis="secondary"
-          onClick={onManage}
-          leadingIcon={<GroveIcon selected size={17} />}
-        >
-          {manage}
-        </Button>
-      )}
-    </div>
+    <CanvasRouteHeader
+      variant="canvas"
+      title={onManage ? "Grove" : manage}
+      titleIcon={<img src={groveSymbol} alt="" width={32} height={32} />}
+      actions={
+        onManage && (
+          <Button
+            type="button"
+            emphasis="secondary"
+            onClick={onManage}
+            leadingIcon={<GroveIcon selected size={17} />}
+          >
+            {manage}
+          </Button>
+        )
+      }
+    />
   );
 }

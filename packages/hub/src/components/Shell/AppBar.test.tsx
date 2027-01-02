@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { IntlProvider } from "react-intl";
 import { describe, expect, it, vi } from "vitest";
 import { AppBar } from "./AppBar";
-import type { GroveEntry } from "./Grove";
+import { type GroveEntry, GroveHeader } from "./Grove";
 
 function bar(grove?: GroveEntry) {
   return (
@@ -15,6 +15,21 @@ function bar(grove?: GroveEntry) {
 }
 
 describe("Grove in the Hub header", () => {
+  it("keeps the Grove title and management action in the Hub route header", async () => {
+    const onManage = vi.fn();
+    render(
+      <IntlProvider locale="en" messages={en}>
+        <GroveHeader onManage={onManage} />
+      </IntlProvider>
+    );
+    const heading = screen.getByRole("heading", { name: "Grove" });
+    const action = screen.getByRole("button", { name: "Manage Grove" });
+    expect(heading.closest('[data-component="PageHeader"]')).toBeTruthy();
+    expect(action.closest('[data-region="route-header-actions"]')).toBeTruthy();
+    await userEvent.click(action);
+    expect(onManage).toHaveBeenCalledOnce();
+  });
+
   it("omits the entry when there is no destination", () => {
     render(bar());
     expect(screen.queryByRole("button", { name: /Grove/ })).toBeNull();

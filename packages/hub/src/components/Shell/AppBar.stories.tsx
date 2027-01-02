@@ -8,6 +8,7 @@ import {
 } from "@green-goods/shared/components/Canvas/RefreshActionContext";
 import { withCanvasFrame } from "../../../../shared/.storybook/decorators";
 import { FIXTURE_IMAGE_BANNER } from "../../../../shared/.storybook/fixtures";
+import { CanvasRouteFrame } from "../Layout/CanvasRouteFrame";
 import { AppBar } from "./AppBar";
 import { type GroveEntry, GroveHeader } from "./Grove";
 
@@ -140,9 +141,9 @@ function GroveNavigation({ grove, ...props }: ComponentProps<typeof AppBar>) {
         }
       />
       {page !== "inactive" && (
-        <div className="mx-auto max-w-3xl p-5">
+        <CanvasRouteFrame className="mx-auto max-w-3xl">
           <GroveHeader onManage={page === "grove" ? () => setPage("manage") : undefined} />
-        </div>
+        </CanvasRouteFrame>
       )}
     </>
   );

@@ -1,13 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { withCanvasFrame } from "../../../../shared/.storybook/decorators";
+import { CanvasRouteFrame } from "../Layout/CanvasRouteFrame";
 import { GroveHeader } from "./Grove";
 
 const meta = {
   title: "Admin/Shell/Grove",
   component: GroveHeader,
   tags: ["autodocs", "storybook-ci"],
-  decorators: [withCanvasFrame({ heightClassName: "min-h-[160px]", workspace: "review" })],
+  decorators: [
+    (Story) => (
+      <CanvasRouteFrame>
+        <Story />
+      </CanvasRouteFrame>
+    ),
+    withCanvasFrame({ heightClassName: "min-h-[160px]", workspace: "review" }),
+  ],
 } satisfies Meta<typeof GroveHeader>;
 
 export default meta;
