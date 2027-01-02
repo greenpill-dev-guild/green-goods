@@ -187,6 +187,51 @@ test("ADM-220 USDC precision and paying Safe (configured and unconfigured garden
   );
 });
 
+test("ADM-012 Evidence review, cancelled reason and one decision (fixture work)", () => {
+  verify(
+    hub,
+    "src/__tests__/components/ReviewForm.test.tsx",
+    "ADM-012",
+    "asks why before rejecting",
+    "signals a successful approval exactly once"
+  );
+  verify(
+    hub,
+    "src/__tests__/views/ReviewDetail.test.tsx",
+    "closes the route-backed inspector exactly once"
+  );
+  verify(
+    app,
+    "src/__tests__/views/WorkViewSection.test.tsx",
+    "shows the review's feedback on a decided work"
+  );
+});
+
+test("PWA-103 Decline reason, the requester's answer and the open promise (fixture ask)", () => {
+  verify(
+    app,
+    "src/__tests__/components/ClaimDecisionPanel.test.tsx",
+    "requires and trims a decline reason"
+  );
+  verify(app, "src/__tests__/components/CommitmentClaimPanel.test.tsx", "PWA-103");
+  verify(shared, "src/__tests__/hooks/app-ui/useGardenCommitmentController.test.tsx", "PWA-103");
+});
+
+test("PWA-077 Photo, audio note and the pending work (fixture media)", () => {
+  verify(app, "src/__tests__/views/Media.test.tsx", "calls setImages when files are added");
+  verify(
+    app,
+    "src/__tests__/views/Review.test.tsx",
+    "generates media URLs for photo files",
+    "renders audio note players"
+  );
+  verify(
+    app,
+    "src/__tests__/views/WorkDashboard.test.tsx",
+    "opens on Pending and shows offline-included submitted work"
+  );
+});
+
 test("PWA-163 Active garden scopes the drawer, badges and roles (controlled bookings)", () => {
   verify(app, "src/__tests__/views/CommitmentsSheet.test.tsx", "PWA-163");
 });
