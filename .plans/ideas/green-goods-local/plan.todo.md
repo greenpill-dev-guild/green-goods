@@ -425,6 +425,8 @@ Three things follow for the order of work:
 
 This lane runs on made-up records in its own workspace from slice 3 on. It is joined to the garden's record store once slices 1 to 5 pass, and it counts toward going live from then (D25). A model failure never blocks saving, manual review or delivery.
 
+[What the ontology can give these jobs](../ontology-in-use/local-ai.md), how big it is, and where it has no answer, is on one page. It rules on nothing here.
+
 - [ ] **A.1 The runtime.** One model artifact in the packaged extension, and Pi on lasting storage, so a task survives a closed tab. Every model is under an open license (D88), and a feature built into a phone may be used beside it (D89). (S0, P0)
 - [ ] **A.2 One download.** Model files are fetched once on the hub's computer and serve the Hub (D68). The screen that asks a steward to add Grove says the size, and the download then starts by itself (D186). No verified piece is fetched twice, and a ready check says when the computer can work offline. Models arrive by download, and no other route is built for now (D88).
 - [ ] **A.3 Drafting from a shared entry.** One bounded phase proposes work and knowledge drafts from a shared entry, each value with the words it was read from. A draft is a new revision and never edits the original, and a version structured at someone else's review leaves the garden on the garden's decision, with its author's name only by her choice (D35, D36, D49, D50, D91). (S16)
