@@ -2,7 +2,9 @@
 // The G0 rig: drives the built extension in Brave Beta over CDP and writes an observation sheet.
 //   node g0/run-g0.mjs [--fresh] [--only lifecycle,webmcp,model,pi,encoder,webrtc] [--headed] [--passes N]
 // The default runs the first four; `encoder` and `webrtc` run only when named. `--encoder-phases constrained`
-// reruns one encoder phase on the cached profile and merges it into observations.json.
+// reruns one encoder phase on the cached profile and merges it into observations.json. Its phases are
+// wasm, webgpu, constrained and node; an empty or unknown one stops the rig before it launches anything.
+// Exits 1 when any item failed, after writing the sheet that records the failures.
 // Build first: bun run build (output in .output/chrome-mv3). Never points at a real profile.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,7 +12,9 @@ import { cpus, totalmem, release } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BRAVE_BETA, launchBrowser, waitForTarget } from "./cdp.mjs";
-import { browserAgreement, runEncoder } from "./encoder-rig.mjs";
+import { parseEncoderPhases } from "./encoder-phases.mjs";
+import { installedVersion, runEncoder } from "./encoder-rig.mjs";
+import { mergeEncoderRerun } from "./encoder-sheet.mjs";
 import { runWebrtc } from "./webrtc-rig.mjs";
 import { startMemorySampler } from "./memory-sampler.mjs";
 import { servePage } from "./serve-page.mjs";
@@ -28,6 +32,8 @@ const only = new Set((option("--only", "lifecycle,webmcp,model,pi")).split(","))
 const headed = args.has("--headed");
 const fresh = args.has("--fresh");
 const passes = Number(option("--passes", "2"));
+const encoderPhases = parseEncoderPhases(process.argv.slice(2));
+if (encoderPhases && !only.has("encoder")) throw new Error("--encoder-phases needs encoder in --only");
 mkdirSync(outDir, { recursive: true });
 const logFile = join(outDir, "run.log");
 const log = (line) => {
@@ -45,6 +51,8 @@ function preflight() {
   const read = (name) => JSON.parse(readFileSync(join(packageDir, "node_modules", name, "package.json"), "utf8")).version;
   observations.environment = {
     brave: version,
+    headless: !headed,
+    node: process.version,
     braveExecutable: BRAVE_BETA,
     flags: ["--headless (unless --headed)", "--enable-blink-features=WebMCP", "--user-data-dir=<scratch>", "--remote-debugging-port=0", "--no-first-run", "--load-extension=<.output/chrome-mv3>"],
     macOS: execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).trim(),
@@ -62,6 +70,8 @@ function preflight() {
       sigma: read("sigma"),
       graphology: read("graphology"),
       wxt: read("wxt"),
+      "onnxruntime-web": installedVersion("onnxruntime-web"),
+      "onnxruntime-node": installedVersion("onnxruntime-node"),
     },
     gitHead: execFileSync("git", ["rev-parse", "HEAD"], { cwd: packageDir, encoding: "utf8" }).trim(),
   };
@@ -329,6 +339,7 @@ if (only.has("model") || only.has("pi")) {
     await step("model", async () => {
       const cold = await modelRun(main, main.extensionId, "cold (first load in this profile)");
       const warm = await modelRun(main, main.extensionId, "warm (page reloaded, model cached)");
+      for (const [name, { error }] of Object.entries({ cold, warm })) if (error) observations.failures.push({ step: `model ${name}`, error });
       return { cold, warm };
     });
     await step("pi", async () => pi(main, main.extensionId));
@@ -336,9 +347,8 @@ if (only.has("model") || only.has("pi")) {
     await main.kill().catch(() => undefined);
   }
 }
-const encoderPhases = option("--encoder-phases", null);
 await step("encoder", async () => {
-  const result = await runEncoder({ launch, outDir, log, fixturePath: join(packageDir, "src", "model", "encoder-fixture.json"), phases: encoderPhases ? new Set(encoderPhases.split(",")) : null });
+  const result = await runEncoder({ launch, outDir, log, fixturePath: join(packageDir, "src", "model", "encoder-fixture.json"), phases: encoderPhases });
   // A phase that failed inside the encoder item counts as a failure of the run.
   for (const failure of result.failures) {
     log(`encoder ${failure.phase} FAILED: ${failure.error}`);
@@ -358,35 +368,22 @@ await step("webrtc", async () => {
 observations.finishedAt = new Date().toISOString();
 const stamped = join(outDir, `observations-${[...only].join("-")}-${observations.startedAt.replace(/[:.]/g, "-")}.json`);
 writeFileSync(stamped, JSON.stringify(observations, null, 2));
-// A partial encoder rerun (--encoder-phases) only ever merges into the sheet the last full run left:
-// it replaces its own phases, keeps every replaced value in a list, and recomputes the agreement over
-// the merged runs. A rerun that failed, or that has no full sheet to merge into, never writes it.
+// A partial encoder rerun (--encoder-phases) only ever merges into the sheet the last full run left,
+// and only when it succeeded on the same browser, packages and hardware (see encoder-sheet.mjs).
 // A webrtc-only run keeps its own sheet, so it never replaces the sheet the other items left.
 const sheet = join(outDir, only.size === 1 && only.has("webrtc") ? "webrtc.json" : "observations.json");
-const keepSuperseded = (target, key) => {
-  if (target[key] === undefined || target[key] === null) return;
-  const earlier = target[`${key}Superseded`];
-  target[`${key}Superseded`] = [...(Array.isArray(earlier) ? earlier : earlier ? [earlier] : []), target[key]];
-};
-const rerun = observations.results.encoder;
-const previous = encoderPhases && existsSync(sheet) ? JSON.parse(readFileSync(sheet, "utf8")) : null;
-const before = previous?.results?.encoder;
 if (!encoderPhases) writeFileSync(sheet, JSON.stringify(observations, null, 2));
-else if (!rerun || observations.failures.length > 0) log(`partial rerun failed or did not run; ${sheet} left unchanged`);
-else if (!before) log(`no full encoder run in ${sheet} to merge into; the partial rerun is only in ${stamped}`);
 else {
-  for (const [device, runs] of Object.entries(rerun.backends)) {
-    const kept = before.backends[device] ?? {};
-    for (const phase of Object.keys(runs)) if (phase !== "environment") keepSuperseded(kept, phase);
-    before.backends[device] = { ...kept, ...runs };
+  const previous = existsSync(sheet) ? JSON.parse(readFileSync(sheet, "utf8")) : null;
+  const merge = mergeEncoderRerun(previous, observations, { phases: encoderPhases, sheetFile: stamped });
+  if (merge.sheet) {
+    writeFileSync(sheet, JSON.stringify(merge.sheet, null, 2));
+    // The exit status is this rerun's own; what the merged sheet still lacks is said here.
+    for (const { step, error } of merge.sheet.failures) log(`merged sheet still lists ${step}: ${error}`);
+  } else {
+    log(`NOT MERGED: ${merge.refusal}; ${sheet} is unchanged and the partial rerun is only in ${stamped}`);
+    process.exitCode = 1;
   }
-  for (const key of ["hub", "pinned", "node"]) {
-    if (rerun[key] === undefined) continue;
-    keepSuperseded(before, key);
-    before[key] = rerun[key];
-  }
-  before.agreement = browserAgreement(before.backends);
-  before.reruns = [...(before.reruns ?? []), { phases: encoderPhases, startedAt: observations.startedAt, sheet: stamped }];
-  writeFileSync(sheet, JSON.stringify(previous, null, 2));
 }
+if (observations.failures.length > 0) process.exitCode = 1;
 log(`wrote ${stamped}; failures: ${observations.failures.length}`);

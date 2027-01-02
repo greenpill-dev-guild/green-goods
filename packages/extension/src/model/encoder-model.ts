@@ -5,6 +5,8 @@ export const ENCODER_MODEL_ID = "nomic-ai/nomic-embed-text-v1.5";
 // The Hub commit the 2026-11-20 measurement loaded on both backends; pinned so every run loads it.
 export const ENCODER_REVISION = "e9b6763023c676ca8431644204f50c2b100d9aab";
 export const ENCODER_DTYPE = "q8"; // onnx/model_quantized.onnx
+// The quantized weights at that commit, as the 2026-11-20 report recorded them.
+export const ENCODER_WEIGHTS = { file: "onnx/model_quantized.onnx", sha256: "b4342336debaea79de872370664b0aaeb67dea4605513d00ee236ea871a81f27" } as const;
 export const ENCODER_DIMENSIONS = 768;
 export const TASK_PREFIX = { query: "search_query: ", document: "search_document: " } as const;
 

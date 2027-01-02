@@ -1,7 +1,9 @@
 import { EncoderClient, type EncoderLoaded } from "../../src/model/encoder-client";
 import { correctSectionIndexes, ENCODER_FIXTURE } from "../../src/model/encoder-fixture";
-import { ENCODER_DTYPE, ENCODER_MODEL_ID, ENCODER_REVISION, type EncoderDevice } from "../../src/model/encoder-model";
+import { ENCODER_DTYPE, ENCODER_MODEL_ID, ENCODER_REVISION, ENCODER_WEIGHTS, type EncoderDevice } from "../../src/model/encoder-model";
+import { readHubMetadata } from "../../src/model/hub-metadata";
 import { bm25Scores, cosineScores, fusedScores, percentile, type RankingSummary, summarize } from "../../src/model/ranking";
+import { sha256Hex } from "../../src/sync/sealed";
 
 // The encoder page the g0 rig drives over CDP. One page runs one load and its ranking passes, so
 // every load the rig reports starts from a fresh worker and a fresh ONNX session.
@@ -23,6 +25,8 @@ export interface EncoderPass {
   section: TimingStats;
   requirementTokens: TimingStats;
   sectionTokens: TimingStats;
+  /** Each distinct vector length the pass produced. */
+  dimensions: number[];
   keyword: RankingSummary;
   encoder: RankingSummary;
   combined: RankingSummary;
@@ -109,6 +113,7 @@ async function run({ device, numThreads, passes = 2 }: { device: EncoderDevice; 
       section: stats(documents.timingsMs),
       requirementTokens: stats(queries.tokenCounts),
       sectionTokens: stats(documents.tokenCounts),
+      dimensions: [...new Set([...queries.embeddings, ...documents.embeddings].map((vector) => vector.length))],
       keyword,
       encoder: encoderSummary,
       combined,
@@ -127,35 +132,9 @@ async function run({ device, numThreads, passes = 2 }: { device: EncoderDevice; 
   return { device, load, firstCall, passes: results, sanity, memory };
 }
 
-async function hubMetadata() {
-  const api = await fetch(`https://huggingface.co/api/models/${ENCODER_MODEL_ID}?blobs=true`, { cache: "no-store" });
-  const body = (await api.json()) as {
-    id: string;
-    sha: string;
-    lastModified: string;
-    cardData?: { license?: string };
-    tags?: string[];
-    safetensors?: { parameters?: Record<string, number>; total?: number };
-    siblings?: Array<{ rfilename: string; size?: number; lfs?: { sha256?: string; size?: number } }>;
-  };
-  const readme = await (await fetch(`https://huggingface.co/${ENCODER_MODEL_ID}/raw/${body.sha}/README.md`, { cache: "no-store" })).text();
-  const jsBlock = readme.match(/```(?:js|javascript)\n([\s\S]*?)```/)?.[1] ?? null;
-  return {
-    id: body.id,
-    sha: body.sha,
-    lastModified: body.lastModified,
-    license: body.cardData?.license ?? null,
-    licenseTags: (body.tags ?? []).filter((tag) => tag.startsWith("license:")),
-    safetensors: body.safetensors ?? null,
-    onnxFiles: (body.siblings ?? []).filter((sibling) => sibling.rfilename.startsWith("onnx/")).map((sibling) => ({ file: sibling.rfilename, size: sibling.size ?? sibling.lfs?.size ?? null, sha256: sibling.lfs?.sha256 ?? null })),
-    otherFiles: (body.siblings ?? []).filter((sibling) => /^(config|tokenizer|tokenizer_config|special_tokens_map)\.json$/.test(sibling.rfilename)).map((sibling) => ({ file: sibling.rfilename, size: sibling.size ?? null })),
-    readmePrefixLines: readme.split("\n").filter((line) => /search_(query|document):/.test(line)).slice(0, 12),
-    readmeTransformersJs: jsBlock,
-  };
-}
-
+// Every cached file with the digest of the bytes the cache holds now, not of what a header claims.
 async function cacheEntries() {
-  const entries: Array<{ cache: string; url: string; bytes: number; headers: Record<string, string> }> = [];
+  const entries: Array<{ cache: string; url: string; bytes: number; sha256: string; headers: Record<string, string> }> = [];
   for (const name of await caches.keys()) {
     const cache = await caches.open(name);
     for (const request of await cache.keys()) {
@@ -166,7 +145,8 @@ async function cacheEntries() {
         const value = response.headers.get(key);
         if (value) headers[key] = value;
       }
-      entries.push({ cache: name, url: request.url, bytes: (await response.clone().arrayBuffer()).byteLength, headers });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      entries.push({ cache: name, url: request.url, bytes: bytes.byteLength, sha256: await sha256Hex(bytes), headers });
     }
   }
   return entries.sort((a, b) => a.url.localeCompare(b.url));
@@ -220,11 +200,11 @@ declare global {
 
 window.__encoder = {
   ready: true,
-  model: { id: ENCODER_MODEL_ID, revision: ENCODER_REVISION, dtype: ENCODER_DTYPE },
+  model: { id: ENCODER_MODEL_ID, revision: ENCODER_REVISION, dtype: ENCODER_DTYPE, weights: ENCODER_WEIGHTS },
   fixture: { synthetic: ENCODER_FIXTURE.synthetic, requirements: ENCODER_FIXTURE.requirements.length, sections: ENCODER_FIXTURE.sections.length },
   environment,
   run,
-  hubMetadata,
+  hubMetadata: () => readHubMetadata(),
   cacheEntries,
   readCached,
   busy: (ms: number) => worker().busy(ms),

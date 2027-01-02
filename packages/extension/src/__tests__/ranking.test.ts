@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { correctSectionIndexes, ENCODER_FIXTURE } from "../model/encoder-fixture";
-import { bm25Scores, fusedScores, percentile, positions, summarize } from "../model/ranking";
+import { bm25Scores, cosineScores, fusedScores, percentile, positions, summarize } from "../model/ranking";
 
 describe("encoder ranking", () => {
   it("gives tied documents the worse position, so a tie never counts as a hit", () => {
@@ -22,6 +22,11 @@ describe("encoder ranking", () => {
     expect(summarize(fused, [1]).top1).toBe(0);
     expect(summarize(fused, [1], encoder).top1).toBe(1);
     expect(summarize(fused, [0], encoder).positions).toEqual([2]);
+  });
+
+  it("scores vectors of equal size and refuses any other pair", () => {
+    expect(cosineScores([[3, 4]], [[3, 4]])).toEqual([[1]]);
+    for (const other of [[3], [3, 4, 0]]) expect(() => cosineScores([[3, 4]], [other])).toThrow("cannot compare vectors");
   });
 
   it("uses the nearest-rank percentile", () => {
