@@ -532,10 +532,14 @@ async function buildCompressor(base: string) {
       {
         name: "photo-worker-entry",
         enforce: "pre",
-        resolveId: (id) => (id === ENTRY ? ENTRY : undefined),
+        resolveId: (id) => {
+          if (id === ENTRY) return ENTRY;
+          return id === "virtual:photo-compressor" ? compressor : undefined;
+        },
+        // Fixed source: no path is written into code (CodeQL js/bad-code-sanitization).
         load: (id) =>
           id === ENTRY
-            ? `globalThis.loadCompressor = () => import(${JSON.stringify(compressor)})`
+            ? 'globalThis.loadCompressor = () => import("virtual:photo-compressor")'
             : undefined,
       },
       createPwaShellAssetsPlugin(),
