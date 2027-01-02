@@ -2,6 +2,8 @@
  * @vitest-environment happy-dom
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { GOVERNANCE_ENABLED } from "@green-goods/shared/config/app";
 import { createMemoryRouter, RouterProvider, matchRoutes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -439,6 +441,22 @@ describe("admin canvas runtime navigation", () => {
     expect(router.state.location.search).toBe("?gardenId=0xAAA&sort=oldest");
     expect(router.state.matches.at(-1)?.params).toEqual(params);
     expect(screen.getByTestId("route-target")).toHaveTextContent(view);
+  });
+
+  // The guide's half of DOCS-037, read from its source beside the redirects above. The published
+  // page and the live Hub still need a person to compare them.
+  it("keeps the steward guide saying community voting is off for as long as these routes redirect", () => {
+    const guide = readFileSync(
+      resolve(
+        __dirname,
+        "../../../../../docs/docs/community/steward-guide/funding-and-governance.mdx"
+      ),
+      "utf8"
+    );
+    const voting = guide.split("\n").filter((line) => line.includes("**Community voting"));
+    expect(voting.some((line) => line.includes("switched off in the Hub"))).toBe(
+      !GOVERNANCE_ENABLED
+    );
   });
 
   it.each([
