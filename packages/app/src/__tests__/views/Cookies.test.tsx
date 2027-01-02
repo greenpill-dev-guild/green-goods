@@ -29,7 +29,9 @@ const reconcile = vi.fn();
 const cancelWalletWait = vi.fn();
 const sendState: Record<string, unknown> = {};
 const mockSignOut = vi.fn();
-const authMode = vi.hoisted(() => ({ current: "wallet" as "wallet" | "passkey" }));
+const authMode = vi.hoisted(() => ({
+  current: "wallet" as "wallet" | "passkey" | "openfort",
+}));
 const transfer = vi.fn();
 vi.mock("@green-goods/shared/hooks/blockchain/useSendToken", () => ({
   useSendToken: () => ({ mutate: transfer, cancelWalletWait, ...sendState }),
@@ -216,12 +218,16 @@ function whileOpeningSnapshot(write: () => Promise<void>) {
   });
 }
 
-function renderPage(path = `/cookies?jar=${TEST_JAR}`) {
-  return render(
+function pageAt(path = `/cookies?jar=${TEST_JAR}`) {
+  return (
     <MemoryRouter initialEntries={[path]}>
       <CookiesPage />
     </MemoryRouter>
   );
+}
+
+function renderPage(path?: string) {
+  return render(pageAt(path));
 }
 
 describe("CookiesPage", () => {
@@ -997,6 +1003,68 @@ describe("CookiesPage", () => {
       }),
       expect.anything()
     );
+  });
+
+  it("an email steward reviews and confirms an Arbitrum USDC transfer to a wallet or exchange", async () => {
+    vi.stubEnv("VITE_OPENFORT_SIGN_IN_ENABLED", "true");
+    vi.stubEnv("VITE_OPENFORT_PUBLISHABLE_KEY", "test");
+    vi.stubEnv("VITE_OPENFORT_SHIELD_PUBLISHABLE_KEY", "test");
+    weeklyJar();
+    mockUseUser.mockReturnValue({ primaryAddress: undefined });
+    // An email session is "openfort" mode, and its address is the account it opens.
+    loginWithCode.mockImplementationOnce(async () => {
+      authMode.current = "openfort";
+      mockUseUser.mockReturnValue({ primaryAddress: TEST_WALLET });
+    });
+    const destination = "0x4444444444444444444444444444444444444444";
+    const disclosure = "Send USDC to a wallet or exchange";
+    const user = userEvent.setup();
+    const page = renderPage();
+    // The mocked hooks hold no React state, so a change in them needs a render to show.
+    const showMockedState = () => page.rerender(pageAt());
+    try {
+      await user.click(await screen.findByRole("button", { name: "Sign in with Email" }));
+      await user.type(screen.getByLabelText("Email"), "pilot@example.org");
+      await user.click(screen.getByRole("button", { name: "Send Code" }));
+      await user.type(await screen.findByLabelText("Sign-in code"), "123456");
+      expect(screen.queryByText(disclosure)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Sign In" }));
+      expect(loginWithCode).toHaveBeenCalledWith("pilot@example.org", "123456");
+      showMockedState();
+
+      await user.click(await screen.findByText(disclosure));
+      expect(screen.queryByLabelText("Sign-in code")).toBeNull();
+      expect(screen.getByText(/Only use a USDC deposit address on Arbitrum One/)).toBeVisible();
+      await user.type(screen.getByLabelText("Arbitrum One deposit address"), destination);
+      expect(screen.queryByRole("button", { name: "Confirm Send" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Review" }));
+      expect(screen.getByText(`Send 24 USDC to ${destination}?`)).toBeVisible();
+      expect(transfer).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Confirm Send" }));
+      const [request, callbacks] = transfer.mock.calls[0];
+      expect(request).toMatchObject({
+        token: { chainId: 42161, symbol: "USDC" },
+        amount: 24_000_000n,
+        to: destination,
+      });
+
+      // The network accepts the operation, then confirms it.
+      Object.assign(sendState, { notice: "confirming", isPending: true });
+      await act(() => request.hold.record({ kind: "user-operation", hash: "0x123" }));
+      expect(screen.getByText("Confirming…")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Confirm Send" })).toBeNull();
+      expect(screen.queryByText("USDC sent on Arbitrum One.")).toBeNull();
+      const data = { hash: "0x123", sponsored: true };
+      Object.assign(sendState, { notice: null, isPending: false, isSuccess: true, data });
+      act(() => callbacks.onSuccess(data));
+      expect(await screen.findByText("USDC sent on Arbitrum One.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: /^(Review|Confirm Send)$/ })).toBeNull();
+      expect(transfer).toHaveBeenCalledTimes(1);
+      expect(mockLoginWithWallet).not.toHaveBeenCalled();
+    } finally {
+      authMode.current = "wallet";
+    }
   });
 
   it("claims a fixed cookie amount for an eligible wallet", async () => {
