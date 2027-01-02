@@ -42,7 +42,7 @@ The [local AI lab](https://github.com/greenpill-dev-guild/green-goods/blob/4d8f7
 |---|---|
 | E44 / J6 | Compare records, grants, authors, device keys and recovery before and after migration. Fail partway, roll back, retry twice. No missing or duplicate revisions, widening of access or fallback to a hosted upload queue. |
 
-Under D82 there is no second app and no journal moves: local operation ships inside today's App and Hub at the main addresses. E44 applies to a member of today's App taking the update that adds it. Compare what they can read and do before and after, fail partway and retry twice, with no missing or duplicate records and no widening of access.
+Under D82 there is no second app and no journal moves: local operation ships inside today's App and Hub at the main addresses. E44 applies to a member of today's App taking the update that adds it. Compare what they can read and do before and after, fail partway and retry twice, with no missing or duplicate records and no widening of access. The [migration acceptance matrix](migration-acceptance.md) lists what stays and what moves, and designs the fixture. None of its cases has run.
 
 ## Which gates the MVP needs
 
