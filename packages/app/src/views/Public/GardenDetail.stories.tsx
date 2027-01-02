@@ -4,7 +4,7 @@ import type { Address } from "@green-goods/shared/types/domain";
 import { PUBLIC_HISTORY_PAGE_SIZE } from "@green-goods/shared/commitment-pooling/public";
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect, waitFor, within } from "storybook/test";
 import { withSeededQueryClient } from "../../../../shared/.storybook/decorators";
@@ -64,7 +64,7 @@ function seeded(description: string, location = "Austin", name = "Community Gard
 }
 
 /** The garden's record is held, and the last read after it failed. */
-const withFailedRefresh: Decorator = (Story) => {
+function FailedRefresh({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   useState(() =>
     queryClient
@@ -72,8 +72,14 @@ const withFailedRefresh: Decorator = (Story) => {
       .find({ queryKey: queryKeys.public.gardenDetail(gardenId, DEFAULT_CHAIN_ID) })
       ?.setState({ status: "error", error: new Error("The read timed out") })
   );
-  return <Story />;
-};
+  return children;
+}
+
+const withFailedRefresh: Decorator = (Story) => (
+  <FailedRefresh>
+    <Story />
+  </FailedRefresh>
+);
 
 // The hero's card rises in on arrival (editorial.css), so its content is not visible on the
 // first frame. A check on hero content waits for the entrance instead of racing it.
