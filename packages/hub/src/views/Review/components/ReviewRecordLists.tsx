@@ -1,3 +1,4 @@
+import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyStateShell } from "@green-goods/shared/components/Canvas/EmptyStateShell";
 import { ItemRow, ItemRowSkeleton } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
@@ -42,6 +43,8 @@ interface ReviewRecordListStateProps {
 
 interface ReviewRecordGridProps extends Omit<ReviewRecordListStateProps, "createHref"> {
   isEmpty: boolean;
+  /** What to do about a read that failed, under the title both tabs share. */
+  errorDescription?: string;
   /** What the tab says when the garden has none of its records yet. */
   empty: ReactNode;
   /** The garden's next page of older records, with what the tab calls it. */
@@ -56,6 +59,7 @@ function ReviewRecordGrid({
   onClearSearch,
   onRetry,
   isEmpty,
+  errorDescription,
   empty,
   older,
   children,
@@ -72,10 +76,7 @@ function ReviewRecordGrid({
             id: "hub.review.error.title",
             defaultMessage: "Review data could not be loaded",
           })}
-          description={formatMessage({
-            id: "hub.review.error.description",
-            defaultMessage: "Refresh the workspace and try again.",
-          })}
+          description={errorDescription}
           action={
             onRetry ? (
               <Button type="button" emphasis="secondary" size="compact" onClick={onRetry}>
@@ -154,6 +155,48 @@ export interface ReviewAssessmentListProps extends ReviewRecordListStateProps {
   items: ReviewAssessmentListItem[];
   selectedAssessmentId: string | undefined;
   onOpenAssessment: (assessmentId: string) => void;
+  /** The items are from an earlier read, because the last refresh failed. */
+  refreshFailed: boolean;
+  /** A read is running, so a retry is already under way. */
+  isRefreshing: boolean;
+}
+
+/** Says the list under it is the last read, and offers the refresh again. */
+function AssessmentsRefreshAlert({
+  isRefreshing,
+  onRetry,
+}: {
+  isRefreshing: boolean;
+  onRetry?: () => void;
+}) {
+  const { formatMessage } = useIntl();
+  return (
+    <Alert
+      variant="info"
+      title={formatMessage({
+        id: "hub.review.assessments.refreshFailed.title",
+        defaultMessage: "These assessments could not be refreshed",
+      })}
+      action={
+        onRetry ? (
+          <Button
+            type="button"
+            emphasis="secondary"
+            size="compact"
+            loading={isRefreshing}
+            onClick={onRetry}
+          >
+            {formatMessage({ id: "app.common.tryAgain", defaultMessage: "Try Again" })}
+          </Button>
+        ) : undefined
+      }
+    >
+      {formatMessage({
+        id: "hub.review.assessments.refreshFailed.description",
+        defaultMessage: "This is the last read, so newer assessments may be missing.",
+      })}
+    </Alert>
+  );
 }
 
 /** The Assessments tab: every assessment of the garden, each opening its record. */
@@ -162,6 +205,8 @@ export function ReviewAssessmentList({
   selectedAssessmentId,
   onOpenAssessment,
   createHref,
+  refreshFailed,
+  isRefreshing,
   ...state
 }: ReviewAssessmentListProps) {
   const intl = useIntl();
@@ -172,57 +217,71 @@ export function ReviewAssessmentList({
   });
 
   return (
-    <ReviewRecordGrid
-      {...state}
-      isEmpty={items.length === 0}
-      empty={
-        <EmptyState
-          icon={<RiFileList3Line className="h-6 w-6" />}
-          title={formatMessage({
-            id: "hub.review.assessments.empty.title",
-            defaultMessage: "No assessments yet",
-          })}
-          description={formatMessage({
-            id: "hub.review.assessments.empty.description",
-            defaultMessage:
-              "An assessment records where the garden stands and what it aims for over a reporting period. Write one when a period opens. It is optional and never holds up a season.",
-          })}
-          action={
-            createHref ? (
-              <span className="lg:hidden">
-                <CreateRecordLink
-                  href={createHref}
-                  label={formatMessage({
-                    id: "hub.review.action.createAssessment",
-                    defaultMessage: "Create Assessment",
-                  })}
-                />
-              </span>
-            ) : undefined
-          }
-        />
-      }
-    >
-      {items.map((assessment) => {
-        const title = assessment.title?.trim() || assessmentLabel;
-        // The date a record covers, or the day it was recorded when it covers none.
-        const date =
-          formatReportingPeriod(intl, assessment.startDate, assessment.endDate) ??
-          formatDate(normalizeTimestamp(assessment.createdAt), { dateStyle: "medium" });
-        const domainLabelId = assessmentDomainLabelId(assessment.domain);
-        return (
-          <li key={assessment.id} className="min-w-0">
-            <ItemRow
-              lead={{ kind: "icon", icon: <RiFileList3Line /> }}
-              title={title}
-              details={domainLabelId ? [date, formatMessage({ id: domainLabelId })] : [date]}
-              selected={selectedAssessmentId === assessment.id}
-              onOpen={() => onOpenAssessment(assessment.id)}
-            />
-          </li>
-        );
-      })}
-    </ReviewRecordGrid>
+    <>
+      {refreshFailed ? (
+        <AssessmentsRefreshAlert isRefreshing={isRefreshing} onRetry={state.onRetry} />
+      ) : null}
+      <ReviewRecordGrid
+        {...state}
+        isEmpty={items.length === 0}
+        // It names the button, so it is said only where there is one.
+        errorDescription={
+          state.onRetry
+            ? formatMessage({
+                id: "hub.review.assessments.loadError.description",
+                defaultMessage: "Choose Try Again to load this garden's assessments.",
+              })
+            : undefined
+        }
+        empty={
+          <EmptyState
+            icon={<RiFileList3Line className="h-6 w-6" />}
+            title={formatMessage({
+              id: "hub.review.assessments.empty.title",
+              defaultMessage: "No assessments yet",
+            })}
+            description={formatMessage({
+              id: "hub.review.assessments.empty.description",
+              defaultMessage:
+                "An assessment records where the garden stands and what it aims for over a reporting period. Write one when a period opens. It is optional and never holds up a season.",
+            })}
+            action={
+              createHref ? (
+                <span className="lg:hidden">
+                  <CreateRecordLink
+                    href={createHref}
+                    label={formatMessage({
+                      id: "hub.review.action.createAssessment",
+                      defaultMessage: "Create Assessment",
+                    })}
+                  />
+                </span>
+              ) : undefined
+            }
+          />
+        }
+      >
+        {items.map((assessment) => {
+          const title = assessment.title?.trim() || assessmentLabel;
+          // The date a record covers, or the day it was recorded when it covers none.
+          const date =
+            formatReportingPeriod(intl, assessment.startDate, assessment.endDate) ??
+            formatDate(normalizeTimestamp(assessment.createdAt), { dateStyle: "medium" });
+          const domainLabelId = assessmentDomainLabelId(assessment.domain);
+          return (
+            <li key={assessment.id} className="min-w-0">
+              <ItemRow
+                lead={{ kind: "icon", icon: <RiFileList3Line /> }}
+                title={title}
+                details={domainLabelId ? [date, formatMessage({ id: domainLabelId })] : [date]}
+                selected={selectedAssessmentId === assessment.id}
+                onOpen={() => onOpenAssessment(assessment.id)}
+              />
+            </li>
+          );
+        })}
+      </ReviewRecordGrid>
+    </>
   );
 }
 
@@ -262,6 +321,10 @@ export function ReviewHypercertList({
           : undefined
       }
       isEmpty={items.length === 0}
+      errorDescription={formatMessage({
+        id: "hub.review.error.description",
+        defaultMessage: "Refresh the workspace and try again.",
+      })}
       empty={
         <EmptyState
           icon={<RiMedalLine className="h-6 w-6" />}

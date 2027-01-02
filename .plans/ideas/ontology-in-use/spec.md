@@ -44,17 +44,17 @@ does this change touch, and what proves they still hold?"
 |---|---|---|
 | The loop | Four steps, seven season steps, and who acts in each | No link to rules |
 | Persona journeys | 26 entries on what each role does, most with a guide and code | No link to a step. Left out of the agent manifest |
-| Constraints | 22 rules, three of them for Needs | No link to a step or a person's act. Left out of the manifest |
+| Constraints | 23 rules, three of them for Needs | No link to a step or a person's act. Left out of the manifest |
 
 The gardener journey covers following and confirming promises. It does not cover making an offer or
 request, or taking one up, although the loop includes both.
 
-### Four rules checked so far
+### The first four rules
 
 Step 3 made these changes on 1 January 2027. The table keeps what was wrong and why.
 
-Only the Work rules and the assessment rule have been compared with the contracts. Three of the four
-are incomplete. The other 14 live rules are unchecked.
+The Work rules and the assessment rule were compared with the contracts first. Three of the four were
+incomplete. Step 4 checked [the other 14](#the-other-14-rules).
 
 | Rule in the ontology | What the contracts do | Change needed |
 |---|---|---|
@@ -79,6 +79,19 @@ Two traps for whoever builds this:
 
 Before step 3, 16 of the 26 places where rules pointed at code used line numbers only. The gate does
 not notice when those lines move, and at least one had: `assessment-author-role` pointed at a comment.
+
+### The other 14 rules
+
+Step 4 compared these on 1 January 2027. Eight were right, but hard to read or missing a case. Six misled:
+
+| Rule in the ontology | What the code does |
+|---|---|
+| `domain-closed-set`: several resolvers reject an unknown domain | Only the assessment resolver checks the number. An action cannot hold an unknown one |
+| `garden-nft-transfer-restriction`: names the mode "OwnerOnly" | That owner is the protocol's, not the garden's, and still needs the holder's approval |
+| `resolver-schema-pinning`: each resolver has one record format | Assessments have two |
+| `pooling-recognition-allocation-sum`: a promise with nobody eligible blocks the certificate | Such a promise cannot be marked done at all. The Hub cannot create these certificates yet |
+| `pooling-payout-plan-conservation`: a plan is a kept part plus each person's part | Nothing can be kept when another garden pays, and a garden that took up the request gets the whole amount |
+| `voucher-two-pool-adoption`: one release adopts one pool and adds another | The second pool is deployed, and a test-only third exists. The lasting rule is how a pool counts as deployed |
 
 ### Delivery
 

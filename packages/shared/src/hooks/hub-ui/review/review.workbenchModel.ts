@@ -298,29 +298,38 @@ export function getReviewResultCount(
  * Whether the open stage's list could not be read. A failed read is not an
  * empty list, so the stage says so instead of "none yet". Each stage answers
  * for its own read: a work outage must not hide assessments that loaded, nor
- * the reverse. A garden that could not be read fails every stage. The two
- * record tabs say so only while they have nothing already read to show, so a
- * refresh that fails in the background keeps the records on screen. The Work
+ * the reverse. A garden that could not be read fails every stage too. The two
+ * record tabs say so only with nothing already read to show and no first read
+ * still running, so a refresh that fails in the background, the garden's or
+ * their own, neither hides records nor cuts a slow first read short. The Work
  * tab still says so on any failed work read: whether a review queue may show
  * rows it could not refresh is a separate decision, left as it was. The
  * Confirm stage reads its own queue and reports its own failures.
  *
- * It takes each read's error as it comes, so a caller has nothing to combine.
+ * It takes the garden's reads as they come, so a caller has nothing to combine.
  */
 export function hasReviewStageDataError(
   stage: ReviewPipelineStage,
   read: {
-    gardenError: unknown;
+    /** The garden's own read. */
+    error: unknown;
     worksError: unknown;
     assessmentsError: unknown;
-    assessmentCount: number;
+    assessments: readonly unknown[];
+    /** The first read is still running, its retries included. */
+    fetchingAssessments: boolean;
     hypercertsError: unknown;
-    hypercertCount: number;
+    hypercerts: readonly unknown[];
+    hypercertsLoading: boolean;
   }
 ): boolean {
-  if (read.gardenError) return true;
-  if (stage === "work") return Boolean(read.worksError);
-  if (stage === "assess") return Boolean(read.assessmentsError) && read.assessmentCount === 0;
-  if (stage === "certify") return Boolean(read.hypercertsError) && read.hypercertCount === 0;
-  return false;
+  if (stage === "assess") {
+    if (read.assessments.length > 0 || read.fetchingAssessments) return false;
+    return Boolean(read.error || read.assessmentsError);
+  }
+  if (stage === "certify") {
+    if (read.hypercerts.length > 0 || read.hypercertsLoading) return false;
+    return Boolean(read.error || read.hypercertsError);
+  }
+  return Boolean(read.error || (stage === "work" && read.worksError));
 }

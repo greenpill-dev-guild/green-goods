@@ -122,6 +122,7 @@ export function useReviewWorkbenchController() {
     lastHydratedGardenStateKeyRef.current = gardenStateKey;
   }, [gardenStateKey, getGardenWorkspaceState]);
 
+  const gardenRead = useGardenDetailData(selectedGarden?.id);
   const {
     garden,
     canManage,
@@ -144,7 +145,6 @@ export function useReviewWorkbenchController() {
     hypercerts,
     hypercertsLoading,
     hypercertsFetching,
-    hypercertsError,
     refreshHypercerts,
     hypercertPages,
     refreshGardens,
@@ -154,7 +154,7 @@ export function useReviewWorkbenchController() {
     gardenVaults,
     hasEndowment,
     roleMembers,
-  } = useGardenDetailData(selectedGarden?.id);
+  } = gardenRead;
 
   const { chainId, viewer, toConfirm, handleOpenCommitment, handleCloseCommitment } =
     useReviewConfirmStage({
@@ -395,14 +395,9 @@ export function useReviewWorkbenchController() {
     () => formatEventAge(lastRefreshAt),
     [formatEventAge, lastRefreshAt]
   );
-  const hasDataError = hasReviewStageDataError(stage, {
-    gardenError: error,
-    worksError,
-    assessmentsError,
-    assessmentCount: assessments.length,
-    hypercertsError,
-    hypercertCount: hypercerts.length,
-  });
+  const hasDataError = hasReviewStageDataError(stage, gardenRead);
+  // The tab keeps the assessments it has read, so it says when they are not current.
+  const assessmentsRefreshFailed = Boolean(assessmentsError) && assessments.length > 0;
 
   const sortOptions = useMemo(() => buildSortOptions(formatMessage), [formatMessage]);
 
@@ -443,6 +438,8 @@ export function useReviewWorkbenchController() {
     activeWorkDetailId,
     allocationsLoading,
     assessmentList,
+    assessmentsFetching,
+    assessmentsRefreshFailed,
     canManage,
     canReview,
     chainId,

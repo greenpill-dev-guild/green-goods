@@ -646,6 +646,19 @@ contract GardenTokenTest is Test, ERC6551Helper {
         gardenToken.transferFrom(multisig, address(0x999), 0);
     }
 
+    function testGardenToken_mintsWhileTransfersAreLocked() public {
+        _setHatsModule();
+        _setCommunityToken();
+
+        vm.startPrank(multisig);
+        gardenToken.setTransferRestriction(GardenToken.TransferRestriction.Locked);
+        address gardenAccount = gardenToken.mintGarden(_defaultConfig());
+        vm.stopPrank();
+
+        assertTrue(gardenAccount != address(0), "Garden should be minted");
+        assertEq(gardenToken.ownerOf(0), multisig, "Minter should hold the garden token");
+    }
+
     function test_transferRestriction_ownerOnly() public {
         _setHatsModule();
         _setCommunityToken();
@@ -675,6 +688,26 @@ contract GardenTokenTest is Test, ERC6551Helper {
         vm.prank(address(0x888));
         vm.expectRevert(GardenToken.TransfersRestricted.selector);
         gardenToken.transferFrom(multisig, address(0x777), 1);
+    }
+
+    function testGardenToken_protocolOwnerNeedsTheHoldersApprovalToMoveAToken() public {
+        _setHatsModule();
+        _setCommunityToken();
+        address holder = address(0x999);
+
+        vm.startPrank(multisig);
+        gardenToken.mintGarden(_defaultConfig());
+        gardenToken.transferFrom(multisig, holder, 0);
+        gardenToken.setTransferRestriction(GardenToken.TransferRestriction.OwnerOnly);
+        vm.expectRevert("ERC721: caller is not token owner or approved");
+        gardenToken.transferFrom(holder, multisig, 0);
+        vm.stopPrank();
+
+        vm.prank(holder);
+        gardenToken.approve(multisig, 0);
+        vm.prank(multisig);
+        gardenToken.transferFrom(holder, multisig, 0);
+        assertEq(gardenToken.ownerOf(0), multisig, "An approved protocol owner should move it");
     }
 
     function test_transferRestriction_unrestricted() public {

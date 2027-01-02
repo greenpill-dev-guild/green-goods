@@ -103,6 +103,33 @@ contract CommitmentRegistryTest is Test {
         assertFalse(approvalSuccess);
     }
 
+    function testCommitmentRegistry_onlyTheModuleCanChangeUnits() public {
+        registry.setProviderOpenCommitmentCap(POOL_ID, 1);
+        registry.registerClass(CLASS_ID, POOL_ID, CYCLE_ID, "hours", QUOTA);
+        registry.commitUnits(CLASS_ID, PROVIDER, QUOTA);
+
+        // Neither the registry's owner nor the provider whose units these are may move them.
+        address[2] memory outsiders = [OWNER, PROVIDER];
+        for (uint256 i = 0; i < outsiders.length; i++) {
+            bytes memory refusal = abi.encodeWithSelector(ICommitmentRegistry.NotModule.selector, outsiders[i]);
+            vm.startPrank(outsiders[i]);
+            vm.expectRevert(refusal);
+            registry.setProviderOpenCommitmentCap(POOL_ID, 2);
+            vm.expectRevert(refusal);
+            registry.registerClass(CLASS_ID + 1, POOL_ID, CYCLE_ID, "hours", QUOTA);
+            vm.expectRevert(refusal);
+            registry.commitUnits(CLASS_ID, outsiders[i], QUOTA);
+            vm.expectRevert(refusal);
+            registry.releaseUnits(CLASS_ID, PROVIDER, QUOTA);
+            vm.expectRevert(refusal);
+            registry.fulfillUnits(CLASS_ID, PROVIDER, QUOTA);
+            vm.stopPrank();
+        }
+
+        assertEq(registry.committedOf(PROVIDER, CLASS_ID), QUOTA);
+        assertEq(registry.fulfilledOf(PROVIDER, CLASS_ID), 0);
+    }
+
     function testModuleReplacementRequiresCurrentModulePaused() public {
         PausedModuleProbe first = new PausedModuleProbe(false);
         PausedModuleProbe second = new PausedModuleProbe(true);
