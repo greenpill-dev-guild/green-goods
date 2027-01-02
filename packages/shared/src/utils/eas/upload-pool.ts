@@ -1,3 +1,4 @@
+import { UploadTimeoutError } from "../../modules/data/ipfs/pinata";
 import { networkInformation } from "../app/network-information";
 
 const UNKNOWN_CONNECTION_LIMIT = 3;
@@ -32,7 +33,7 @@ export function getUploadConcurrency(fileCount: number): number {
  * Runs async tasks with a concurrency limit, returning PromiseSettledResult[].
  * Maintains original array order regardless of completion order.
  */
-export async function pooledSettled<T>(
+async function pooledSettled<T>(
   tasks: (() => Promise<T>)[],
   concurrency: number
 ): Promise<PromiseSettledResult<T>[]> {
@@ -55,5 +56,25 @@ export async function pooledSettled<T>(
   }
 
   await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, () => worker()));
+  return results;
+}
+
+/**
+ * Runs uploads side by side, then tries each that timed out once more on its own. Uploads that
+ * share a weak link can all run past the time limit each has, and would again on every retry,
+ * while one at a time they fit. The first to fail alone ends it: the link, not the sharing, is
+ * what holds it up.
+ */
+export async function settleUploads<T>(
+  tasks: (() => Promise<T>)[],
+  concurrency: number
+): Promise<PromiseSettledResult<T>[]> {
+  const results = await pooledSettled(tasks, concurrency);
+  if (concurrency < 2) return results;
+  for (const [index, result] of results.entries()) {
+    if (result.status === "fulfilled" || !(result.reason instanceof UploadTimeoutError)) continue;
+    [results[index]] = await pooledSettled([tasks[index]], 1);
+    if (results[index].status === "rejected") break;
+  }
   return results;
 }

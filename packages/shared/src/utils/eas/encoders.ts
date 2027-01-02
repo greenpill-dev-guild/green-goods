@@ -1,10 +1,10 @@
-import { getUploadConcurrency, pooledSettled } from "./upload-pool";
+import { createCheckpointedUploads } from "./upload-checkpoint";
+import { getUploadConcurrency, settleUploads } from "./upload-pool";
 import {
   InvalidWorkAttachmentError,
   PendingHeicConversionError,
   validateWorkAttachments,
   hashWorkBytes,
-  identifyWorkFile,
   isWorkDocument,
   publishableWorkFile,
   publishedWorkFiles,
@@ -14,7 +14,7 @@ import { SchemaEncoder } from "@ethereum-attestation-service/eas-sdk";
 import { decodeAbiParameters, type Hex, parseAbiParameters } from "viem";
 import { getEASConfig } from "../../config/blockchain";
 import { trackUploadBatchProgress, trackUploadError } from "../../modules/app/error-tracking";
-import { uploadFileToIPFS, uploadJSONToIPFS } from "../../modules/data/ipfs/upload";
+import { uploadJSONToIPFS } from "../../modules/data/ipfs/upload";
 import type {
   Address,
   Domain,
@@ -121,30 +121,11 @@ export async function encodeWorkData(
   const uploadTracking = { gardenAddress, authMode, attemptId };
   const checkpoint = options.checkpoint ?? { submittedAt: new Date().toISOString(), files: {} };
   checkpoint.expectedFiles = data.media.length + (data.audioNotes?.length ?? 0);
-  let checkpointWrite: Promise<void> = Promise.resolve();
-  const persistCheckpoint = () => {
-    checkpointWrite = checkpointWrite
-      .catch(() => undefined)
-      .then(() => options.onCheckpoint?.(structuredClone(checkpoint)));
-    return checkpointWrite;
-  };
+  const { save: persistCheckpoint, upload: uploadCachedFile } = createCheckpointedUploads(
+    checkpoint,
+    options.onCheckpoint
+  );
   await persistCheckpoint();
-  const uploadCachedFile = async (file: File, context: Parameters<typeof uploadFileToIPFS>[1]) => {
-    const attachment = await identifyWorkFile(file);
-    const cached = checkpoint.files[attachment.contentHash];
-    if (cached) {
-      await persistCheckpoint();
-      return { cid: cached.cid };
-    }
-    const result = await uploadFileToIPFS(file, context);
-    checkpoint.files[attachment.contentHash] = {
-      attachmentId: attachment.id,
-      contentHash: attachment.contentHash,
-      cid: result.cid,
-    };
-    await persistCheckpoint();
-    return result;
-  };
   const startTime = Date.now();
   const easConfig = getEASConfig(chainId);
   const schema = easConfig.WORK.schema as `0x${string}`;
@@ -261,7 +242,7 @@ export async function encodeWorkData(
       })
   );
 
-  const uploadResults = await pooledSettled(uploadTasks, concurrency);
+  const uploadResults = await settleUploads(uploadTasks, concurrency);
 
   // Process results and handle any failures
   const cids: string[] = [];
@@ -336,7 +317,7 @@ export async function encodeWorkData(
         }).then((result) => result.cid)
     );
 
-    const audioResults = await pooledSettled(
+    const audioResults = await settleUploads(
       audioUploadPromises,
       Math.min(2, getUploadConcurrency(data.audioNotes.length))
     );

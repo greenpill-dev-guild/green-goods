@@ -13,6 +13,7 @@ vi.mock("../../config/blockchain", () => ({
     },
   }),
 }));
+import { UploadTimeoutError } from "../../modules/data/ipfs/pinata";
 import { encodeWorkData } from "../../utils/eas/encoders";
 import {
   InvalidWorkAttachmentError,
@@ -38,6 +39,8 @@ const draft = (media: File[], audioNotes: File[] = []): WorkDraft => ({
   media,
   audioNotes,
 });
+/** Long enough that uploads started together are all under way at once. */
+const onTheWire = () => new Promise((resolve) => setTimeout(resolve, 10));
 const image = (name: string) =>
   photoFile(cleanPhoto("image/jpeg", { label: name }), `${name}.jpg`, "image/jpeg");
 
@@ -249,6 +252,74 @@ describe("durable upload checkpoints", () => {
     await encodeWorkData(data, 11155111, { checkpoint: saved });
     expect(mocks.file).not.toHaveBeenCalled();
     expect(mocks.json.mock.calls.at(-1)?.[0].location).toEqual({ lat: 10.123, lng: 20.988 });
+  });
+  it("uploads identical photos once, even when they would go side by side", async () => {
+    const onEncoded = vi.fn();
+    mocks.file.mockImplementation(async (file: File) => {
+      await onTheWire();
+      return { cid: `cid-${file.name}` };
+    });
+    const picked = [image("bed"), image("bed"), image("path")];
+    await encodeWorkData(draft(picked), 11155111, { onEncoded });
+
+    expect(mocks.file.mock.calls.map(([file]) => file.name).sort()).toEqual([
+      "bed.jpg",
+      "path.jpg",
+    ]);
+    expect(onEncoded.mock.calls[0][0].media).toEqual([
+      "cid-bed.jpg",
+      "cid-bed.jpg",
+      "cid-path.jpg",
+    ]);
+  });
+  it("uploads no further photo once the work can no longer be saved", async () => {
+    vi.stubGlobal("navigator", { connection: { saveData: true } });
+    mocks.file.mockImplementation(async (file: File) => ({ cid: `cid-${file.name}` }));
+    await expect(
+      encodeWorkData(draft([image("one"), image("two"), image("three")]), 11155111, {
+        onCheckpoint: async (checkpoint) => {
+          if (Object.keys(checkpoint.files).length) throw new Error("submission-ownership-changed");
+        },
+      })
+    ).rejects.toThrow("submission-ownership-changed");
+    expect(mocks.file).toHaveBeenCalledTimes(1);
+  });
+  it("saves an upload whose own save failed before the next photo goes", async () => {
+    vi.stubGlobal("navigator", { connection: { saveData: true } });
+    let saved: WorkUploadCheckpoint | undefined;
+    let failures = 1;
+    const onCheckpoint = async (value: WorkUploadCheckpoint) => {
+      if (Object.keys(value.files).length && failures-- > 0) throw new Error("storage busy");
+      saved = value;
+    };
+    mocks.file.mockImplementation(async (file: File) => ({ cid: `cid-${file.name}` }));
+    const data = draft([image("one"), image("two")]);
+    await expect(encodeWorkData(data, 11155111, { onCheckpoint })).rejects.toThrow("storage busy");
+
+    mocks.file.mockClear();
+    await encodeWorkData(data, 11155111, { checkpoint: saved, onCheckpoint });
+    expect(mocks.file).not.toHaveBeenCalled();
+  });
+  it("finishes photos that only time out while they share the link", async () => {
+    let inFlight = 0;
+    mocks.file.mockImplementation(async (file: File) => {
+      inFlight += 1;
+      await onTheWire();
+      const shared = inFlight > 1;
+      await onTheWire();
+      inFlight -= 1;
+      if (shared) throw new UploadTimeoutError("Media upload timed out.");
+      return { cid: `cid-${file.name}` };
+    });
+    const onEncoded = vi.fn();
+    await encodeWorkData(draft([image("one"), image("two"), image("three")]), 11155111, {
+      onEncoded,
+    });
+    expect(onEncoded.mock.calls[0][0].media).toEqual([
+      "cid-one.jpg",
+      "cid-two.jpg",
+      "cid-three.jpg",
+    ]);
   });
   it("does not proceed when confirmed upload progress cannot be persisted", async () => {
     mocks.file.mockResolvedValue({ cid: "photo" });
