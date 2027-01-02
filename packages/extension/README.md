@@ -23,7 +23,7 @@ Run these from the repository root.
 | Command | Purpose |
 |---|---|
 | `bun run --cwd packages/extension build` | Build `.output/chrome-mv3` (copies the ONNX runtime's WebAssembly into `ort/`) |
-| `bun run --cwd packages/extension test` | Node unit tests: validation, the synthetic graph, the Pi task with a simulated crash |
+| `bun run --cwd packages/extension test` | Node unit tests: validation, the synthetic graph, the Pi task with a simulated crash, and the encoder rig's own decisions against a synthetic browser. They download nothing and run no model |
 | `bun run --cwd packages/extension typecheck` and `bun run --cwd packages/extension lint` | Types and oxlint |
 | `bun run --cwd packages/extension g0 -- --only lifecycle,webmcp,model,pi` | Drive the built extension in Brave Beta over CDP and write `g0/out/observations.json`; add `--headed` for visible windows or `--fresh` to wipe the persistent `main` profile |
 | `bun run --cwd packages/extension g0 -- --only encoder` | The encoder item, run only when named: fresh `encoder-wasm` and `encoder-webgpu` profiles, cold and warm loads, an offline rerun with every request blocked and recorded over CDP, a constrained pass (two threads, 4x CPU throttling) and a Node check over the same model files exported to `g0/out/encoder-model/` |
@@ -33,3 +33,24 @@ The rig launches `/Applications/Brave Browser Beta.app` headless with a scratch 
 under `g0/out/profiles/`, `--remote-debugging-port=0`, `--no-first-run`,
 `--enable-blink-features=WebMCP` and `--load-extension`. It never opens a real profile. The
 results of each dated run are summarized in the hub's `reports/`.
+
+### What an encoder run records
+
+- **Pinned model.** Before a backend downloads anything, the page reads the hub's metadata at the
+  pinned commit and checks the commit and the weights' sha256. A mismatch, a redirect or an error
+  stops both backends before a model loads. A phase that asks for model files at any other revision fails.
+- **Three separate claims.** Each phase's `evidence` keeps `packaging` (files loaded from the
+  extension itself), `egress` (requests to the network) and `inference` (every text embedded, usable
+  vectors) apart. Zero requests counts as "none attempted" only in the offline phase, where deliberate
+  requests must be seen and blocked first.
+- **Memory.** `memory.peaks` is resident size. `memory.physicalFootprint` comes from macOS's
+  `footprint` tool; elsewhere, or when the tool fails, it is `available: false` with a reason and no
+  number. Whether it covers a GPU driver's allocations has not been checked.
+- **Partial reruns.** `--encoder-phases` takes `wasm`, `webgpu`, `constrained` and `node`, separated by
+  commas; an empty or unknown phase stops the rig before it launches anything. `node` compares with
+  warm runs from the same command, so name a backend with it. A rerun merges into
+  `g0/out/observations.json` only when it succeeded and its browser, packages, hardware, model and
+  fixture all match the sheet's. A value either side did not record counts as a mismatch, so sheets
+  made before this check need a new full run. Otherwise the rig exits with status 1 and the result
+  stays in its own dated sheet. A replaced phase moves to `<phase>Superseded` with the failures it
+  caused, and `reruns` keeps each rerun's environment. A different Git commit is recorded, not refused.

@@ -1,6 +1,7 @@
 import { EncoderClient, type EncoderLoaded } from "../../src/model/encoder-client";
 import { correctSectionIndexes, ENCODER_FIXTURE } from "../../src/model/encoder-fixture";
-import { ENCODER_DTYPE, ENCODER_MODEL_ID, ENCODER_REVISION, type EncoderDevice } from "../../src/model/encoder-model";
+import { ENCODER_DTYPE, ENCODER_MODEL_ID, ENCODER_REVISION, ENCODER_WEIGHTS, type EncoderDevice } from "../../src/model/encoder-model";
+import { readHubMetadata } from "../../src/model/hub-metadata";
 import { bm25Scores, cosineScores, fusedScores, percentile, type RankingSummary, summarize } from "../../src/model/ranking";
 
 // The encoder page the g0 rig drives over CDP. One page runs one load and its ranking passes, so
@@ -127,33 +128,6 @@ async function run({ device, numThreads, passes = 2 }: { device: EncoderDevice; 
   return { device, load, firstCall, passes: results, sanity, memory };
 }
 
-async function hubMetadata() {
-  const api = await fetch(`https://huggingface.co/api/models/${ENCODER_MODEL_ID}?blobs=true`, { cache: "no-store" });
-  const body = (await api.json()) as {
-    id: string;
-    sha: string;
-    lastModified: string;
-    cardData?: { license?: string };
-    tags?: string[];
-    safetensors?: { parameters?: Record<string, number>; total?: number };
-    siblings?: Array<{ rfilename: string; size?: number; lfs?: { sha256?: string; size?: number } }>;
-  };
-  const readme = await (await fetch(`https://huggingface.co/${ENCODER_MODEL_ID}/raw/${body.sha}/README.md`, { cache: "no-store" })).text();
-  const jsBlock = readme.match(/```(?:js|javascript)\n([\s\S]*?)```/)?.[1] ?? null;
-  return {
-    id: body.id,
-    sha: body.sha,
-    lastModified: body.lastModified,
-    license: body.cardData?.license ?? null,
-    licenseTags: (body.tags ?? []).filter((tag) => tag.startsWith("license:")),
-    safetensors: body.safetensors ?? null,
-    onnxFiles: (body.siblings ?? []).filter((sibling) => sibling.rfilename.startsWith("onnx/")).map((sibling) => ({ file: sibling.rfilename, size: sibling.size ?? sibling.lfs?.size ?? null, sha256: sibling.lfs?.sha256 ?? null })),
-    otherFiles: (body.siblings ?? []).filter((sibling) => /^(config|tokenizer|tokenizer_config|special_tokens_map)\.json$/.test(sibling.rfilename)).map((sibling) => ({ file: sibling.rfilename, size: sibling.size ?? null })),
-    readmePrefixLines: readme.split("\n").filter((line) => /search_(query|document):/.test(line)).slice(0, 12),
-    readmeTransformersJs: jsBlock,
-  };
-}
-
 async function cacheEntries() {
   const entries: Array<{ cache: string; url: string; bytes: number; headers: Record<string, string> }> = [];
   for (const name of await caches.keys()) {
@@ -220,11 +194,11 @@ declare global {
 
 window.__encoder = {
   ready: true,
-  model: { id: ENCODER_MODEL_ID, revision: ENCODER_REVISION, dtype: ENCODER_DTYPE },
+  model: { id: ENCODER_MODEL_ID, revision: ENCODER_REVISION, dtype: ENCODER_DTYPE, weights: ENCODER_WEIGHTS },
   fixture: { synthetic: ENCODER_FIXTURE.synthetic, requirements: ENCODER_FIXTURE.requirements.length, sections: ENCODER_FIXTURE.sections.length },
   environment,
   run,
-  hubMetadata,
+  hubMetadata: () => readHubMetadata(),
   cacheEntries,
   readCached,
   busy: (ms: number) => worker().busy(ms),
