@@ -50,8 +50,8 @@ Steps 1, 2, 3, 4, 7 and 8 edit the ontology source. Merge them one at a time.
 - **Meanings.** Garden, Work, Work Approval and Commitment get wider definitions that cover a local
   garden, each when its local code lands (OP10).
 - **Slices (U12).** When v3's AI work starts, build `getOntologySlice()` and `getOntologyCoverage()` from
-  the step 6 spec, sized to the model v3 chose. The manifest's `rules`, `lifecycles` and `acts` sections
-  come with them, and only as far as local AI needs.
+  the [step 6 page](local-ai.md), for meanings only and sized to the model v3 chose. The manifest's `rules`,
+  `lifecycles` and `acts` sections follow only if a job needs them.
 
 ## Parked: the automatic brief
 

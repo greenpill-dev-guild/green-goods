@@ -141,7 +141,7 @@ Evidence stays empty until the step that owns a check is built.
 | AC-6 | 8 | Private checker tests cover the `about` kind and end dates, including one that keeps private titles out of team answers | `state_api` | |
 | AC-7 | 9 | Each of the six questions gets an answer with cited records, or a named gap | `qa_pass_2` | |
 | AC-8 | 5 | A live session in each harness records whether a critical-surface warning reaches the model | `qa_pass_1` | |
-| AC-9 | 6 | The spec names the concepts and rules on offer, their size and the "not covered" answer. The v3 plan points to it | `qa_pass_1` | 2 January 2027. [The page](local-ai.md) names the concepts for four jobs, and advises sending no rules. Sizes were counted from the manifest; tokens are estimates |
+| AC-9 | 6 | The spec names the concepts and rules on offer, their size and the "not covered" answer. The v3 plan points to it | `qa_pass_1` | 2 January 2027. [The page](local-ai.md) names the concepts for five jobs, and advises sending no rules. Sizes were counted from the manifest; tokens are estimates |
 | AC-10 | As v3 lands | A pull request that builds a v3 rule adds it here with its test and removes the rule it replaces | `state_api` | |
 
 ## Test strategy
