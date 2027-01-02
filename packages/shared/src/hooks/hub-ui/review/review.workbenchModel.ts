@@ -333,3 +333,19 @@ export function hasReviewStageDataError(
   }
   return Boolean(read.error || (stage === "work" && read.worksError));
 }
+
+/**
+ * Which record tabs list an earlier read, because their last refresh failed. They keep those
+ * records (see `hasReviewStageDataError`), so each says when its own are not current.
+ */
+export function getReviewRefreshFailures(read: {
+  assessmentsError: unknown;
+  assessments: readonly unknown[];
+  hypercertsError: unknown;
+  hypercerts: readonly unknown[];
+}) {
+  return {
+    assessmentsRefreshFailed: Boolean(read.assessmentsError) && read.assessments.length > 0,
+    hypercertsRefreshFailed: Boolean(read.hypercertsError) && read.hypercerts.length > 0,
+  };
+}

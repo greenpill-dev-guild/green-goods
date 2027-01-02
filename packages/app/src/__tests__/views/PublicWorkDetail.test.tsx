@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -100,6 +101,32 @@ describe("public shared work", () => {
     expect(screen.queryByText(/may require sign-in/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(refetch).toHaveBeenCalled();
+  });
+  it("keeps a record it has when a refresh fails", () => {
+    show(
+      {
+        garden: { name: "Community Garden" },
+        fieldNotes: [note],
+        unavailableSources: { works: false },
+      },
+      true
+    );
+    expect(screen.getByRole("heading", { name: "Planting trees", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded right now/)).not.toBeInTheDocument();
+  });
+  it("leaves a record missing from a failed refresh in doubt, not absent", () => {
+    show(
+      {
+        garden: { name: "Community Garden" },
+        fieldNotes: [],
+        unavailableSources: { works: false },
+      },
+      true
+    );
+    expect(
+      screen.getByText("Approved submissions could not be loaded right now.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/may require sign-in/)).not.toBeInTheDocument();
   });
   it("announces loading without flashing an access error", () => {
     show(undefined, false, true);

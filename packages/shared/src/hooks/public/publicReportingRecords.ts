@@ -8,6 +8,7 @@ import { getGardenAssessments } from "../../modules/data/eas";
 import { getGardenHypercerts } from "../../modules/data/hypercerts-fetch";
 import { readApprovedWorks } from "../../modules/work/work-list";
 import type { EASWork } from "../../types/eas-responses";
+import type { HypercertRecord } from "../../types/hypercerts";
 
 /** Public eligibility follows explicit review and indexed rehearsal relationships. */
 export async function readPublicApprovedWorks(
@@ -48,4 +49,28 @@ export async function getPublicGardenHypercerts(
     ...links,
     requireReconciled: true,
   });
+}
+
+/** The attestations and commitments a certificate bundles, when its read says. */
+export function certificateBundle({
+  attestationUIDs,
+  commitmentEntityIds,
+}: Pick<HypercertRecord, "attestationUIDs" | "commitmentEntityIds">): string[] | undefined {
+  return attestationUIDs && commitmentEntityIds
+    ? [...attestationUIDs, ...commitmentEntityIds]
+    : undefined;
+}
+
+/**
+ * Whether a certificate read earlier is still public: nothing it bundles has been excluded, the
+ * rule `getPublicGardenHypercerts` asks the indexer for. One that does not say what it bundles
+ * cannot be checked, so it is not.
+ */
+export function isBundlePublic(
+  bundle: readonly string[] | undefined,
+  links: Awaited<ReturnType<PublicReportingRead["links"]>>
+): boolean {
+  if (!bundle) return false;
+  const excluded = new Set([...links.attestationUIDs, ...links.commitmentEntityIds]);
+  return !bundle.some((id) => excluded.has(id.toLowerCase()));
 }

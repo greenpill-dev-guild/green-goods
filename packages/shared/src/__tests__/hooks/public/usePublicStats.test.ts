@@ -207,46 +207,20 @@ describe("usePublicStats", () => {
     expect(stats?.areaRegeneratingSqFt).toBeUndefined();
   });
 
-  // A count the reads cannot establish is unknown, never a zero or an undercount;
-  // the other counts still return.
+  // A count the reads cannot establish is unknown, never a zero or an undercount. Every count
+  // needs to know which gardens have approved work, so without that the whole read fails.
   it.each([
-    {
-      failure: "the works read fails",
-      fail: () => mockGetWorks.mockRejectedValue(new Error("EAS down")),
-      expected: {
-        gardenCount: null,
-        contributorCount: null,
-        fieldNoteCount: null,
-        attestationCount: null,
-      },
-    },
-    {
-      failure: "a decision cannot be read",
-      fail: () =>
+    ["the works read fails", () => mockGetWorks.mockRejectedValue(new Error("EAS down"))],
+    [
+      "a decision cannot be read",
+      () =>
         mockReadWorkApprovalsForWorks.mockResolvedValue({ approvals: [], failedWorkUIDs: ["w-1"] }),
-      expected: {
-        gardenCount: null,
-        contributorCount: null,
-        fieldNoteCount: null,
-        attestationCount: null,
-      },
-    },
-    {
-      failure: "the assessments read fails",
-      fail: () => mockGetGardenAssessments.mockRejectedValue(new Error("EAS down")),
-      expected: { gardenCount: 1, contributorCount: 2, fieldNoteCount: 1, attestationCount: null },
-    },
-    {
-      failure: "the garden list cannot be read",
-      fail: () => mockGetGardens.mockRejectedValue(new Error("Indexer down")),
-      expected: {
-        gardenCount: null,
-        contributorCount: null,
-        fieldNoteCount: null,
-        attestationCount: null,
-      },
-    },
-  ])("reports a count as unknown when $failure", async ({ fail, expected }) => {
+    ],
+    [
+      "the garden list cannot be read",
+      () => mockGetGardens.mockRejectedValue(new Error("Indexer down")),
+    ],
+  ])("gives no count when %s", async (_failure, fail) => {
     mockGetGardens.mockResolvedValue([
       createMockGarden({ id: MOCK_ADDRESSES.garden, name: "Garden" }),
     ]);
@@ -254,8 +228,26 @@ describe("usePublicStats", () => {
     fail();
 
     const { result } = renderHookWithQueryClient(() => usePublicStats(), { queryClient });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(result.current.data).toBeUndefined();
+  });
+
+  it("leaves only the assessment count unknown when the assessments read fails", async () => {
+    mockGetGardens.mockResolvedValue([
+      createMockGarden({ id: MOCK_ADDRESSES.garden, name: "Garden" }),
+    ]);
+    mockGetWorks.mockResolvedValue([createMockWork({ id: "w-1" })]);
+    mockGetGardenAssessments.mockRejectedValue(new Error("EAS down"));
+
+    const { result } = renderHookWithQueryClient(() => usePublicStats(), { queryClient });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(result.current.data).toMatchObject(expected);
+    expect(result.current.data).toMatchObject({
+      gardenCount: 1,
+      contributorCount: 2,
+      fieldNoteCount: 1,
+      attestationCount: null,
+    });
   });
 });

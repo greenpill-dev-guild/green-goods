@@ -1,6 +1,7 @@
 import type { GardenAssessmentRecord } from "@green-goods/shared/hooks/assessment/useGardenAssessmentRecords";
 import { Domain } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";
+import { fn } from "storybook/test";
 import { withRouter } from "../../../../../shared/.storybook/decorators";
 import { daysAgo, STORYBOOK_NOW_SECONDS } from "../../../../../shared/.storybook/fixtures";
 import { GardenAssessments } from "./Assessments";
@@ -53,7 +54,14 @@ const meta = {
       </div>
     ),
   ],
-  args: { gardenId: "garden-id", records: [record(Domain.AGRO)], assessmentFetchStatus: "success" },
+  args: {
+    gardenId: "garden-id",
+    records: [record(Domain.AGRO)],
+    assessmentFetchStatus: "success",
+    refreshFailed: false,
+    isRefreshing: false,
+    onRetry: fn(),
+  },
 } satisfies Meta<typeof GardenAssessments>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -65,6 +73,10 @@ export const Waste: Story = { args: { records: [record(Domain.WASTE)] } };
 export const Loading: Story = { args: { records: [], assessmentFetchStatus: "pending" } };
 export const Empty: Story = { args: { records: [] } };
 export const DataError: Story = { args: { records: [], assessmentFetchStatus: "error" } };
+/** The last refresh failed: the rows stay, under a notice that reads again. */
+export const RefreshFailed: Story = {
+  args: { records: [record(Domain.AGRO), record(Domain.EDU)], refreshFailed: true },
+};
 export const DetailUnavailable: Story = {
   args: { records: [{ ...record(Domain.EDU), detail: { status: "unavailable" } }] },
 };

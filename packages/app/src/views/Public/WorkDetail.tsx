@@ -18,11 +18,12 @@ export default function WorkDetail() {
   const { data, isLoading, isError, refetch } = usePublicGardenDetail(id, {
     chainId: DEFAULT_CHAIN_ID,
   });
-  const unavailable = isError || data?.unavailableSources.works;
-  const note =
-    data?.garden && !unavailable
-      ? data.fieldNotes.find((entry) => entry.id.toLowerCase() === workId?.toLowerCase())
-      : undefined;
+  const note = data?.garden
+    ? data.fieldNotes.find((entry) => entry.id.toLowerCase() === workId?.toLowerCase())
+    : undefined;
+  // A failed refresh leaves the record it has on the page. It is only a record missing from what
+  // was read that a failed read leaves in doubt.
+  const unavailable = !note && (isError || data?.unavailableSources.works);
   const destination = `/home/${id}/work/${workId}`;
   // A stored title can end in timestamps older submissions appended; readers see the title alone.
   const title = toWorkDisplayTitle(

@@ -179,6 +179,7 @@ export function ImpactTab({
               gardenAddress={garden.id as Address}
               hypercerts={hypercerts}
               isLoading={hypercertsLoading}
+              unread={hypercertsUnread}
               canManage={canManage}
             />
           ) : null}

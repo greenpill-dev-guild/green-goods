@@ -159,6 +159,9 @@ const withSectionReads = () => {
   mocked(useGardenAssessmentRecords).mockReturnValue({
     records: ASSESSMENTS,
     status: "success",
+    refreshFailed: false,
+    isFetching: false,
+    refetch: fn(),
   } as unknown as ReturnType<typeof useGardenAssessmentRecords>);
   // The join-request service is on and its queue is unread: Check Who's Asking is the queue's control.
   mocked(useGardenJoinRequestAvailability).mockReturnValue(true);

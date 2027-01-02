@@ -7,20 +7,14 @@ import { PublicProofBand } from "@/components/Public/PublicProofBand";
 export default function PublicHomeEvidence() {
   const stats = usePublicStats();
   const commitments = usePublicCommitmentImpact();
-  const counts = stats.data ?? {
-    gardenCount: 0,
-    contributorCount: 0,
-    fieldNoteCount: 0,
-    attestationCount: 0,
-  };
   return (
     <>
       <PublicFeaturedGardens />
       <PublicProofBand
-        gardens={counts.gardenCount}
-        contributors={counts.contributorCount}
-        works={counts.fieldNoteCount}
-        assessments={counts.attestationCount}
+        gardens={stats.data?.gardenCount ?? null}
+        contributors={stats.data?.contributorCount ?? null}
+        works={stats.data?.fieldNoteCount ?? null}
+        assessments={stats.data?.attestationCount ?? null}
         commitmentsKept={commitments.data?.commitmentsFulfilled ?? null}
         isLoading={stats.isLoading}
         isCommitmentsLoading={commitments.isLoading}

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import type { HypercertRecord } from "@green-goods/shared/types/hypercerts";
-import { render, screen } from "../test-utils";
+import { fireEvent, render, screen } from "../test-utils";
 import HypercertDetail from "@/views/Garden/HypercertDetail";
 
 const { read } = vi.hoisted(() => ({ read: vi.fn() }));
@@ -30,6 +30,19 @@ const certificate: HypercertRecord = {
   title: "Recorded planting",
   attestationCount: 2,
   attestations: [],
+  allowlistEntries: [],
+};
+
+/** What the hook answers for a certificate read in full, until a test changes part of it. */
+const settled = {
+  hypercert: certificate,
+  hypercertUnread: false,
+  isLoading: false,
+  isFetching: false,
+  evidenceLoading: false,
+  evidenceUnread: false,
+  syncStatus: "synced",
+  refetch: vi.fn(),
 };
 
 function open() {
@@ -42,21 +55,12 @@ function open() {
 
 describe("certificate evidence visibility", () => {
   beforeEach(() => {
-    read.mockReturnValue({
-      hypercert: certificate,
-      isLoading: false,
-      hasError: false,
-      syncStatus: "synced",
-    });
+    settled.refetch.mockReset().mockResolvedValue(null);
+    read.mockReturnValue(settled);
   });
 
   it("keeps issued facts visible and reports unavailable evidence", () => {
-    read.mockReturnValue({
-      hypercert: certificate,
-      isLoading: false,
-      hasError: true,
-      syncStatus: "synced",
-    });
+    read.mockReturnValue({ ...settled, evidenceUnread: true });
     open();
     expect(screen.getByRole("alert")).toHaveTextContent("Unable to load attestations.");
     expect(screen.getByText("Recorded planting")).toBeInTheDocument();
@@ -70,13 +74,7 @@ describe("certificate evidence visibility", () => {
   });
 
   it("keeps issued facts visible while linked evidence is loading", () => {
-    read.mockReturnValue({
-      hypercert: certificate,
-      isLoading: false,
-      evidenceLoading: true,
-      hasError: false,
-      syncStatus: "synced",
-    });
+    read.mockReturnValue({ ...settled, evidenceLoading: true });
     open();
     expect(screen.getByText("Recorded planting")).toBeInTheDocument();
     expect(screen.getByText("2", { exact: true })).toBeInTheDocument();
@@ -85,13 +83,46 @@ describe("certificate evidence visibility", () => {
   });
 
   it("keeps a missing certificate distinct from unavailable evidence", () => {
+    read.mockReturnValue({ ...settled, hypercert: null });
+    open();
+    expect(screen.getByRole("alert")).toHaveTextContent("Hypercert not found.");
+    expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
+  });
+
+  it("says a certificate that could not be read was not loaded, and reads it again", () => {
+    read.mockReturnValue({ ...settled, hypercert: null, hypercertUnread: true });
+    open();
+    expect(screen.getByRole("alert")).toHaveTextContent("This hypercert could not be loaded.");
+    expect(screen.queryByText("Hypercert not found.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(settled.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the certificate under a notice when a refresh fails, blaming nothing on its evidence", () => {
+    read.mockReturnValue({ ...settled, hypercertUnread: true });
+    open();
+    expect(screen.getByText("Recorded planting")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("This hypercert could not be refreshed");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(settled.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes no second retry while one is running", () => {
+    read.mockReturnValue({ ...settled, hypercertUnread: true, isFetching: true });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: /Try Again/ }));
+    expect(settled.refetch).not.toHaveBeenCalled();
+  });
+
+  it("gives no count and no empty claims list for what could not be read", () => {
     read.mockReturnValue({
-      hypercert: null,
-      isLoading: false,
-      hasError: false,
-      syncStatus: "synced",
+      ...settled,
+      hypercert: { ...certificate, attestationCount: undefined, allowlistEntries: undefined },
     });
     open();
-    expect(screen.getByRole("alert")).not.toHaveTextContent("Unable to load attestations.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Claims could not be loaded.");
+    expect(screen.queryByText("No claims yet.")).not.toBeInTheDocument();
+    expect(screen.getByText("—", { exact: true })).toBeInTheDocument();
   });
 });

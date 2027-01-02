@@ -54,7 +54,7 @@ describe("public garden certificates", () => {
       totalUnits: 10n,
       title: "Community work",
     });
-    expect(mocks.read).toHaveBeenCalledWith(gardenId, 42161);
+    expect(mocks.read).toHaveBeenCalledWith(gardenId, 42161, undefined, expect.anything());
     expect(queryClient.getQueryData(hypercertsKeys.list(gardenId, 42161))).toEqual([
       { ...record, id: "qa" },
     ]);
@@ -118,6 +118,6 @@ describe("public garden certificates", () => {
     rerender({ chainId: 11155111 });
     expect(result.current.hypercerts).toEqual([]);
     expect(result.current.isLoading).toBe(true);
-    expect(mocks.read).toHaveBeenLastCalledWith(gardenId, 11155111);
+    expect(mocks.read).toHaveBeenLastCalledWith(gardenId, 11155111, undefined, expect.anything());
   });
 });

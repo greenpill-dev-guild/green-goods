@@ -45,6 +45,8 @@ const mockGardenAssessments = vi.fn(
 const mockUseGardenAssessmentRecords = vi.fn((_gardenAddress?: string, _chainId?: number) => ({
   records: [] as Array<{ summary: { id: string } }>,
   status: "pending" as "pending" | "success" | "error",
+  refreshFailed: false,
+  isFetching: false,
 }));
 
 vi.mock("@green-goods/shared/hooks/assessment/useGardenAssessmentRecords", () => ({
@@ -325,6 +327,8 @@ describe("Home garden route", () => {
     mockUseGardenAssessmentRecords.mockReturnValue({
       records: [{ summary: { id: "assessment-1" } }],
       status: "success",
+      refreshFailed: true,
+      isFetching: true,
     });
     mockUseGardens.mockReturnValue({
       data: [
@@ -365,6 +369,8 @@ describe("Home garden route", () => {
       expect.objectContaining({
         records: [{ summary: { id: "assessment-1" } }],
         assessmentFetchStatus: "success",
+        refreshFailed: true,
+        isRefreshing: true,
         description: "Garden description",
       })
     );

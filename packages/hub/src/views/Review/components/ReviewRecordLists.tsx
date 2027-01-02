@@ -1,4 +1,3 @@
-import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyStateShell } from "@green-goods/shared/components/Canvas/EmptyStateShell";
 import { ItemRow, ItemRowSkeleton } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
@@ -11,6 +10,7 @@ import { RiErrorWarningLine, RiFileList3Line, RiMedalLine, RiSearchLine } from "
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { Link } from "react-router-dom";
+import { RetryAlert } from "@/components/RetryAlert";
 import { assessmentDomainLabelId } from "../assessmentDisplay";
 import { ReviewShowOlder, ReviewShowOlderButton } from "./ReviewShowOlder";
 
@@ -151,52 +151,20 @@ function CreateRecordLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-export interface ReviewAssessmentListProps extends ReviewRecordListStateProps {
-  items: ReviewAssessmentListItem[];
-  selectedAssessmentId: string | undefined;
-  onOpenAssessment: (assessmentId: string) => void;
+/** Whether a tab's records are current, for the notice over the ones it keeps. */
+interface ReviewRecordRefreshProps {
   /** The items are from an earlier read, because the last refresh failed. */
   refreshFailed: boolean;
   /** A read is running, so a retry is already under way. */
   isRefreshing: boolean;
 }
 
-/** Says the list under it is the last read, and offers the refresh again. */
-function AssessmentsRefreshAlert({
-  isRefreshing,
-  onRetry,
-}: {
-  isRefreshing: boolean;
-  onRetry?: () => void;
-}) {
-  const { formatMessage } = useIntl();
-  return (
-    <Alert
-      variant="info"
-      title={formatMessage({
-        id: "hub.review.assessments.refreshFailed.title",
-        defaultMessage: "These assessments could not be refreshed",
-      })}
-      action={
-        onRetry ? (
-          <Button
-            type="button"
-            emphasis="secondary"
-            size="compact"
-            loading={isRefreshing}
-            onClick={onRetry}
-          >
-            {formatMessage({ id: "app.common.tryAgain", defaultMessage: "Try Again" })}
-          </Button>
-        ) : undefined
-      }
-    >
-      {formatMessage({
-        id: "hub.review.assessments.refreshFailed.description",
-        defaultMessage: "This is the last read, so newer assessments may be missing.",
-      })}
-    </Alert>
-  );
+export interface ReviewAssessmentListProps
+  extends ReviewRecordListStateProps,
+    ReviewRecordRefreshProps {
+  items: ReviewAssessmentListItem[];
+  selectedAssessmentId: string | undefined;
+  onOpenAssessment: (assessmentId: string) => void;
 }
 
 /** The Assessments tab: every assessment of the garden, each opening its record. */
@@ -219,7 +187,20 @@ export function ReviewAssessmentList({
   return (
     <>
       {refreshFailed ? (
-        <AssessmentsRefreshAlert isRefreshing={isRefreshing} onRetry={state.onRetry} />
+        <RetryAlert
+          variant="info"
+          title={formatMessage({
+            id: "hub.review.assessments.refreshFailed.title",
+            defaultMessage: "These assessments could not be refreshed",
+          })}
+          isRetrying={isRefreshing}
+          onRetry={state.onRetry}
+        >
+          {formatMessage({
+            id: "hub.review.assessments.refreshFailed.description",
+            defaultMessage: "This is the last read, so newer assessments may be missing.",
+          })}
+        </RetryAlert>
       ) : null}
       <ReviewRecordGrid
         {...state}
@@ -285,7 +266,9 @@ export function ReviewAssessmentList({
   );
 }
 
-export interface ReviewHypercertListProps extends ReviewRecordListStateProps {
+export interface ReviewHypercertListProps
+  extends ReviewRecordListStateProps,
+    ReviewRecordRefreshProps {
   items: ReviewHypercertListItem[];
   onOpenHypercert: (hypercertId: string) => void;
   /** The garden's next page of older hypercerts, while it has more than the list holds. */
@@ -298,89 +281,109 @@ export function ReviewHypercertList({
   onOpenHypercert,
   createHref,
   older,
+  refreshFailed,
+  isRefreshing,
   ...state
 }: ReviewHypercertListProps) {
   const { formatMessage, formatDate } = useIntl();
 
   return (
-    <ReviewRecordGrid
-      {...state}
-      older={
-        older
-          ? {
-              records: older,
-              label: formatMessage({
-                id: "hub.review.hypercerts.showOlder",
-                defaultMessage: "Show Older Hypercerts",
-              }),
-              notLoaded: formatMessage({
-                id: "hub.review.hypercerts.olderNotLoaded",
-                defaultMessage: "Older hypercerts aren't loaded yet.",
-              }),
-            }
-          : undefined
-      }
-      isEmpty={items.length === 0}
-      errorDescription={formatMessage({
-        id: "hub.review.error.description",
-        defaultMessage: "Refresh the workspace and try again.",
-      })}
-      empty={
-        <EmptyState
-          icon={<RiMedalLine className="h-6 w-6" />}
+    <>
+      {refreshFailed ? (
+        <RetryAlert
+          variant="info"
           title={formatMessage({
-            id: "app.hypercerts.list.empty.title",
-            defaultMessage: "No hypercerts yet",
+            id: "hub.review.hypercerts.refreshFailed.title",
+            defaultMessage: "These hypercerts could not be refreshed",
           })}
-          description={formatMessage({
-            id: "hub.review.hypercerts.empty.description",
-            defaultMessage:
-              "A hypercert bundles the garden's approved work into a certificate funders can hold. Create one when a reporting period closes.",
+          isRetrying={isRefreshing}
+          onRetry={state.onRetry}
+        >
+          {formatMessage({
+            id: "hub.review.hypercerts.refreshFailed.description",
+            defaultMessage: "This is the last read, so newer hypercerts may be missing.",
           })}
-          action={
-            createHref ? (
-              <span className="lg:hidden">
-                <CreateRecordLink
-                  href={createHref}
-                  label={formatMessage({
-                    id: "hub.review.action.createHypercert",
-                    defaultMessage: "Create Hypercert",
-                  })}
-                />
-              </span>
-            ) : undefined
-          }
-        />
-      }
-    >
-      {items.map((hypercert) => {
-        const minted = hypercert.mintedAt
-          ? formatDate(hypercert.mintedAt * 1000, { dateStyle: "medium" })
-          : formatMessage({
-              id: "app.hypercerts.list.dateUnknown",
-              defaultMessage: "Date unavailable",
-            });
-        const works = formatMessage(
-          { id: "app.hypercerts.list.workCount" },
-          { count: hypercert.attestationCount ?? 0 }
-        );
-        return (
-          <li key={hypercert.id} className="min-w-0">
-            <ItemRow
-              lead={{ kind: "icon", icon: <RiMedalLine /> }}
-              title={
-                hypercert.title?.trim() ||
-                formatMessage({
-                  id: "app.hypercerts.list.fallbackTitle",
-                  defaultMessage: "Untitled hypercert",
-                })
+        </RetryAlert>
+      ) : null}
+      <ReviewRecordGrid
+        {...state}
+        older={
+          older
+            ? {
+                records: older,
+                label: formatMessage({
+                  id: "hub.review.hypercerts.showOlder",
+                  defaultMessage: "Show Older Hypercerts",
+                }),
+                notLoaded: formatMessage({
+                  id: "hub.review.hypercerts.olderNotLoaded",
+                  defaultMessage: "Older hypercerts aren't loaded yet.",
+                }),
               }
-              details={[minted, works]}
-              onOpen={() => onOpenHypercert(hypercert.id)}
-            />
-          </li>
-        );
-      })}
-    </ReviewRecordGrid>
+            : undefined
+        }
+        isEmpty={items.length === 0}
+        errorDescription={formatMessage({
+          id: "hub.review.error.description",
+          defaultMessage: "Refresh the workspace and try again.",
+        })}
+        empty={
+          <EmptyState
+            icon={<RiMedalLine className="h-6 w-6" />}
+            title={formatMessage({
+              id: "app.hypercerts.list.empty.title",
+              defaultMessage: "No hypercerts yet",
+            })}
+            description={formatMessage({
+              id: "hub.review.hypercerts.empty.description",
+              defaultMessage:
+                "A hypercert bundles the garden's approved work into a certificate funders can hold. Create one when a reporting period closes.",
+            })}
+            action={
+              createHref ? (
+                <span className="lg:hidden">
+                  <CreateRecordLink
+                    href={createHref}
+                    label={formatMessage({
+                      id: "hub.review.action.createHypercert",
+                      defaultMessage: "Create Hypercert",
+                    })}
+                  />
+                </span>
+              ) : undefined
+            }
+          />
+        }
+      >
+        {items.map((hypercert) => {
+          const minted = hypercert.mintedAt
+            ? formatDate(hypercert.mintedAt * 1000, { dateStyle: "medium" })
+            : formatMessage({
+                id: "app.hypercerts.list.dateUnknown",
+                defaultMessage: "Date unavailable",
+              });
+          const works = formatMessage(
+            { id: "app.hypercerts.list.workCount" },
+            { count: hypercert.attestationCount ?? 0 }
+          );
+          return (
+            <li key={hypercert.id} className="min-w-0">
+              <ItemRow
+                lead={{ kind: "icon", icon: <RiMedalLine /> }}
+                title={
+                  hypercert.title?.trim() ||
+                  formatMessage({
+                    id: "app.hypercerts.list.fallbackTitle",
+                    defaultMessage: "Untitled hypercert",
+                  })
+                }
+                details={[minted, works]}
+                onOpen={() => onOpenHypercert(hypercert.id)}
+              />
+            </li>
+          );
+        })}
+      </ReviewRecordGrid>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -78,6 +78,7 @@ const detail = {
 const garden = { id: GARDEN_ID, name: "Muizenberg Community Garden" };
 
 const messages = {
+  "app.common.tryAgain": "Try Again",
   "app.admin.assessment.strategyKernel.metric.materialsDistributed": "Materials distributed",
   "app.admin.assessment.strategyKernel.metric.sessionsDelivered": "Sessions delivered",
   "app.admin.assessment.strategyKernel.unit.items": "items",
@@ -190,6 +191,15 @@ describe("GardenAssessment", () => {
     renderRoute();
     expect(screen.getByRole("heading", { name: message })).toBeInTheDocument();
     expect(screen.queryByTestId("skeleton")).not.toBeInTheDocument();
+  });
+
+  it("offers the read again when the assessments could not be read", () => {
+    const refetch = vi.fn().mockResolvedValue(undefined);
+    mockUseGardenAssessmentRecords.mockReturnValue({ records: [], status: "error", refetch });
+    renderRoute();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   // The top bar is 72px tall below the status bar's safe area. Left in the flow
