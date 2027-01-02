@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-30T04:12:16Z"
+    "updated_at": "2027-01-02T02:21:32Z"
   },
   "links": {
     "brief": "brief.md",
@@ -962,6 +962,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Recorded the owner's answers to the plan's open questions as D194 to D204, given on 30 December, and one of 29 December that the last update missed: an admin merges the build's single return past the merge gate. O32, O34, O36 to O40 and O42 are answered. His parts of O29 and O31 are answered, and the rest of both is design. Drawing the left-out screens again and deleting an account are listed as not yet planned. Readings that were not put to the owner are marked. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2027-01-02T02:21:32Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded how members confirm their stewards and owners as D207 to D211, from two rulings of 25 December and four of 30 December. Members confirm each steward and owner every term, by a closed box at a gathering. A garden's only steward who gets a no stays as caretaker. A disputed review has no other route than fixing the work. The Green Goods team's power over stewards goes, with the contract update. O43 to O47 are new. No task carries the confirmation or the caretaker, and both are listed as not yet planned. Readings that were not put to the owner are marked. Not built or tested. No work lane, tracker or gate status changed."
     }
   ]
 }
