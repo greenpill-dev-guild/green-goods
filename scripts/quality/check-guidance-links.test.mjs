@@ -11,12 +11,15 @@ import {
   codeNamesFrom,
   addedLineNumbersFromDiff,
   checkDecisionLogCitations,
+  collectGitHubAnchors,
   filterPresentPaths,
   findBrokenRootCodePaths,
+  findDeadFragments,
   findMissingInstructionSections,
   findStaleLockedDecisions,
   findUnknownCodeNames,
   findUntaggedFenceOpenings,
+  loadMarkdownParser,
   parseNameStatus,
   scanDeletedSurfaceReferences,
   scanPersistentRetiredReferences,
@@ -568,4 +571,98 @@ test("an HTML end tag with anything before its bracket still ends the script", a
   const names = codeNamesFrom(Object.keys(files), (file) => files[file], parseSync);
   assert.ok(names.has("liveName") && names.has("afterPageName"));
   assert.ok(!names.has("goneScriptComment") && !names.has("goneHtmlComment"));
+});
+
+// Each expected anchor below is the id GitHub gave the same heading when it rendered the file.
+const anchorsIn = async (...lines) => [...collectGitHubAnchors((await loadMarkdownParser())(lines.join("\n\n")))];
+
+test("a heading's anchor is the one GitHub gives it, through punctuation, markup and Unicode", async () => {
+  assert.deepEqual(await anchorsIn(
+    "# CI & GitHub Actions",
+    "## Issue structure (Accepted Product Work / Accepted Research Task)",
+    "## Never rename --color-primary",
+    "## Schema Management — CRITICAL",
+    "## `errors.payload-health` and *snake_case* [link text](https://example.com) ![alt](x.png)",
+    "## A &amp; B ##",
+    "## Привет non-latin 你好",
+    "## Crème Brûlée",
+    "## ΟΔΥΣΣΕΥΣ",
+    "## 😄 - an emoji",
+    "Setext heading\n---",
+    "## Agent {#agent}",
+  ), [
+    "ci--github-actions",
+    "issue-structure-accepted-product-work--accepted-research-task",
+    "never-rename---color-primary",
+    "schema-management--critical",
+    "errorspayload-health-and-snake_case-link-text-",
+    "a--b",
+    "привет-non-latin-你好",
+    "crème-brûlée",
+    "οδυσσευσ",
+    "---an-emoji",
+    "setext-heading",
+    "agent-agent",
+  ]);
+});
+
+test("repeated headings are numbered past anchors already taken, wherever the heading sits", async () => {
+  assert.deepEqual(await anchorsIn("## Echo", "## Echo", "## Echo 1", "## Echo-1", "## Echo"), [
+    "echo", "echo-1", "echo-1-1", "echo-1-2", "echo-2",
+  ]);
+  assert.deepEqual(await anchorsIn("## Fred", "<h2 align=\"center\">Fred &amp;</h2>", "> ## Fred", "- ## Fred", "##"), [
+    "fred", "fred-", "fred-1", "fred-2",
+  ]);
+});
+
+test("custom anchors are the ids GitHub keeps, never Docusaurus ids, components, comments or examples", async () => {
+  assert.deepEqual((await anchorsIn(
+    "---\ntitle: Not a heading\n---",
+    "## Corge <a id=\"Kept-Case\"></a>",
+    "## Corge",
+    "<a name='named'></a> <details id=folded><summary>More</summary></details>",
+    "<h3 id=\"own\">Raw heading</h3>",
+    "<TermAnchor id=\"component\" /> <a data-id=\"data\" title=\"id='quoted'\"></a>",
+    "<!-- <a id=\"commented\"></a> -->",
+    "`<a id=\"code\"></a>`",
+    "```md\n## Example\n<a id=\"fenced\"></a>\n```",
+  )).sort(), ["Kept-Case", "corge", "corge-", "folded", "named", "own", "raw-heading"]);
+});
+
+test("finds a dead fragment in every kind of link, and leaves live and unreadable ones alone", async () => {
+  const parse = await loadMarkdownParser();
+  const files = { "docs/a guide.md": "# Café\n\n## Live", "AGENTS.md": "# Root" };
+  const anchorsOf = (file) => (file in files ? collectGitHubAnchors(parse(files[file])) : undefined);
+  const check = (...lines) => findDeadFragments(parse(lines.join("\n")), "docs/page.md", (file) =>
+    file === "docs/page.md" ? collectGitHubAnchors(parse(lines.join("\n"))) : anchorsOf(file));
+  assert.deepEqual(check(
+    "# Here",
+    "[same page](#here) [spaces](<./a guide.md#live> \"Title\") [encoded](a%20guide.md#caf%C3%A9)",
+    "[root](/AGENTS.md#root) [up](../AGENTS.md#root) [reference][live] <a href=\"../AGENTS.md#root\">html</a>",
+    "[top](#top) [page](#) [url](https://example.com/x.md#gone) [source](../a.ts#L10) [lines](../AGENTS.md?plain=1#L3)",
+    "`[code](#gone)`",
+    "",
+    "```md",
+    "[example](#gone)",
+    "```",
+    "",
+    "[live]: ../AGENTS.md#root",
+  ), []);
+  assert.deepEqual(check(
+    "# Here",
+    "[same page](#gone)",
+    "[titled](<a guide.md#gone> \"Title\") and [wrong case](#Here)",
+    "[malformed](../AGENTS.md#%E0%A4%A) [missing](<no file.md#here>)",
+    "<a href=\"/AGENTS.md#gone\">html</a> [reference][dead]",
+    "",
+    "[dead]: ../AGENTS.md#here 'Title'",
+  ), [
+    "docs/page.md:2: dead fragment -> #gone",
+    "docs/page.md:3: dead fragment -> a guide.md#gone",
+    "docs/page.md:3: dead fragment -> #Here",
+    "docs/page.md:4: dead fragment -> ../AGENTS.md#%E0%A4%A",
+    "docs/page.md: broken link -> no file.md",
+    "docs/page.md:5: dead fragment -> /AGENTS.md#gone",
+    "docs/page.md:7: dead fragment -> ../AGENTS.md#here",
+  ]);
 });

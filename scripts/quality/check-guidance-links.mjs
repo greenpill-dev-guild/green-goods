@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Guidance-content drift guard.
-// - validates relative Markdown links and documented package scripts
+// - validates relative Markdown links, their heading fragments and documented package scripts
 // - rejects live references to statically retired guidance surfaces
 // - derives deleted commands/guides from a Git base and scans current consumers
 // - requires language tags on fenced blocks in changed Markdown/MDX files
 // - keeps the SessionStart banner aligned with user-invocable skills
 
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { parseBaseArgs, resolveGitBase, runGit } from "../lib/git-guardrails.mjs";
 
@@ -456,6 +457,134 @@ const RUN_RES = [
   /bun run --filter\s+\S+\s+([a-z0-9:._-]+)/g,
 ];
 
+/**
+ * GitHub's reading of a Markdown file: CommonMark with GFM, and YAML frontmatter set apart. The
+ * docs workspace declares these parsers, so they are resolved from there, and only when asked for:
+ * the brand-voice check imports this module before packages install.
+ */
+export async function loadMarkdownParser() {
+  const docs = createRequire(path.join(repoRoot, "docs", "package.json"));
+  const load = (name) => import(pathToFileURL(docs.resolve(name)).href);
+  const [{ unified }, parse, frontmatter, gfm] = await Promise.all(
+    ["unified", "remark-parse", "remark-frontmatter", "remark-gfm"].map(load),
+  );
+  const processor = unified().use(parse.default).use(frontmatter.default, ["yaml"]).use(gfm.default);
+  return (text) => processor.parse(text);
+}
+
+function* markdownNodes(node) {
+  yield node;
+  for (const child of node.children ?? []) yield* markdownNodes(child);
+}
+
+/** The text GitHub names a heading by: code and link text count; tags and image alt text do not. */
+function headingText(node) {
+  if (node.type === "text" || node.type === "inlineCode") return node.value;
+  return (node.children ?? []).map(headingText).join("");
+}
+
+// The elements whose `id` GitHub keeps and a fragment may name, and raw HTML headings. Each pattern
+// also matches a whole comment, capturing nothing, so a tag inside one is never read.
+const ANCHOR_TAG_RE =
+  /<!--[\s\S]*?-->|<(a|h[1-6]|div|span|p|section|details|summary|img|li)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'>])*)>/g;
+const HTML_HEADING_RE = /<!--[\s\S]*?-->|<(h[1-6])(?=[\s>])(?:"[^"]*"|'[^']*'|[^"'>])*>([\s\S]*?)<\/\1\s*>/g;
+
+/** The opening tags in an HTML node that can hold an anchor or a link, each with its attributes. */
+function anchorTags(html) {
+  return [...html.matchAll(ANCHOR_TAG_RE)].filter(([, tag]) => tag).map(([, tag, source]) => {
+    const attributes = {};
+    for (const [, name, double, single, bare] of source.matchAll(
+      /([^\s"'/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g,
+    )) attributes[name] ??= double ?? single ?? bare;
+    return { tag, ...attributes };
+  });
+}
+
+/**
+ * The fragments that work on a Markdown file as GitHub shows it. A heading's anchor is its text in
+ * lower case, without anything but letters, marks, digits, connectors such as `_`, joiners, hyphens
+ * and spaces, each space then a hyphen: "A & B" is `a--b`. A repeat takes `-1`, `-2` and so on,
+ * past any anchor already taken. Headings in quotes, lists and raw HTML count in the same
+ * sequence; an empty one has no anchor.
+ *
+ * Custom anchors: `<a id>`, `<a name>`, and `id` on the other ANCHOR_TAG_RE elements, as written.
+ * Docusaurus's `{#id}` is heading text to GitHub ("Agent {#agent}" is `agent-agent`), and an `id`
+ * on an MDX component is dropped, so neither is one. Not read: an HTML heading whose tags and text
+ * sit in separate blocks, letters written as entities in an HTML heading, footnote anchors, and
+ * GitHub's own `user-content-` form of an id.
+ */
+export function collectGitHubAnchors(tree) {
+  const anchors = new Set();
+  const repeats = new Map();
+  const addHeading = (text) => {
+    if (!text) return;
+    // A character at a time, as GitHub does: a whole-string toLowerCase ends a Greek word in `ς`.
+    const slug = text.replace(/./gsu, (character) => character.toLowerCase())
+      .replace(/[^\p{Alphabetic}\p{M}\p{Nd}\p{Pc}\p{Join_Control}\- ]/gu, "").replaceAll(" ", "-");
+    let anchor = slug;
+    while (repeats.has(anchor)) {
+      repeats.set(slug, repeats.get(slug) + 1);
+      anchor = `${slug}-${repeats.get(slug)}`;
+    }
+    repeats.set(anchor, 0);
+    anchors.add(anchor);
+  };
+  for (const node of markdownNodes(tree)) {
+    if (node.type === "heading") addHeading(headingText(node));
+    if (node.type !== "html") continue;
+    for (const { tag, id, name } of anchorTags(node.value)) {
+      if (id) anchors.add(id);
+      if (tag === "a" && name) anchors.add(name);
+    }
+    for (const [, tag, content] of node.value.matchAll(HTML_HEADING_RE)) {
+      // The entities headings use (`&amp;`, `&nbsp;`) stand for characters an anchor drops anyway.
+      if (tag) addHeading(content.split(/<[^>]*>|&#?\w+;/).join(""));
+    }
+  }
+  return anchors;
+}
+
+function decodeUrlPart(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Links in a guidance file whose fragment names no anchor in the Markdown file they open: inline,
+ * reference and HTML links, to the same page, a relative path or a path from the repository root.
+ * A fragment must match in case too. URLs with a scheme, files other than Markdown, line anchors
+ * behind `?plain=1`, and `#` or `#top`, which every browser takes to the top, are left alone.
+ * `anchorsOf` returns a repository path's anchors, or undefined when no such file exists.
+ */
+export function findDeadFragments(tree, relativePath, anchorsOf) {
+  const failures = [];
+  for (const node of markdownNodes(tree)) {
+    const urls = node.type === "link" || node.type === "definition"
+      ? [node.url]
+      : node.type === "html" ? anchorTags(node.value).flatMap(({ tag, href }) => (tag === "a" && href ? [href] : [])) : [];
+    for (const url of urls) {
+      const [, target, query = "", rawFragment] = url.match(/^([^?#]*)(\?[^#]*)?(?:#([\s\S]*))?$/);
+      const fragment = decodeUrlPart(rawFragment ?? "");
+      if (!fragment || fragment.toLowerCase() === "top" || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url)) continue;
+      if (/[?&]plain=1(?:&|$)/.test(query)) continue;
+      const file = decodeUrlPart(target);
+      const resolved = !file ? relativePath
+        : file.startsWith("/") ? path.posix.normalize(file.slice(1))
+        : path.posix.join(path.posix.dirname(relativePath), file);
+      if (!/\.mdx?$/.test(resolved)) continue;
+      const anchors = anchorsOf(resolved);
+      if (!anchors) failures.push(`${relativePath}: broken link -> ${target}`);
+      else if (!anchors.has(fragment)) {
+        failures.push(`${relativePath}:${node.position.start.line}: dead fragment -> ${url}`);
+      }
+    }
+  }
+  return failures;
+}
+
 function walkMarkdown(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -875,6 +1004,17 @@ async function main() {
   // Loaded here, not at the top: the brand-voice check imports this module before packages install.
   const { parseSync } = await import("vite");
   const knownCodeNames = collectCodeNames(parseSync);
+  const parseMarkdown = await loadMarkdownParser();
+  const anchorsByPath = new Map();
+  const anchorsOf = (relativePath) => {
+    if (!anchorsByPath.has(relativePath)) {
+      const absolute = path.join(repoRoot, relativePath);
+      anchorsByPath.set(relativePath, fs.existsSync(absolute)
+        ? collectGitHubAnchors(parseMarkdown(fs.readFileSync(absolute, "utf8")))
+        : undefined);
+    }
+    return anchorsByPath.get(relativePath);
+  };
   const instructions = Object.fromEntries(["AGENTS.md", "CLAUDE.md"].map((name) => [
     name, fs.existsSync(path.join(repoRoot, name)) ? fs.readFileSync(path.join(repoRoot, name), "utf8") : "",
   ]));
@@ -889,6 +1029,9 @@ async function main() {
       const resolved = path.normalize(path.join(path.dirname(file), target));
       if (!fs.existsSync(resolved)) failures.push(`${relativePath}: broken link -> ${target}`);
     }
+    // The pattern above already reported a missing file, except where it cannot read the link.
+    failures.push(...findDeadFragments(parseMarkdown(text), relativePath, anchorsOf)
+      .filter((failure) => !failures.includes(failure)));
     failures.push(
       ...findBrokenRootCodePaths(text, relativePath, (target) =>
         fs.existsSync(path.join(repoRoot, target))
@@ -1042,7 +1185,7 @@ async function main() {
     process.exit(1);
   }
   console.log(
-    `check-guidance-links: ${guidanceFiles.length} guidance files OK (links, commands, code names, retirements, changed fences, banner parity, and DL citations).`,
+    `check-guidance-links: ${guidanceFiles.length} guidance files OK (links, heading fragments, commands, code names, retirements, changed fences, banner parity, and DL citations).`,
   );
 }
 
