@@ -57,10 +57,6 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenDetailData", () => {
     }),
   };
 });
-vi.mock("@green-goods/shared/hooks/work/useGardenWorkRange", () => ({
-  useGardenWorkRange: () => ({ works: [], complete: true, hasRead: false, isLoading: false }),
-}));
-vi.mock("@green-goods/shared/hooks/work/useReviewBatch", () => ({ useReviewBatch: () => ({}) }));
 vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
   useActions: () => ({ data: [] }),
   useGardens: () => ({ data: [] }),
