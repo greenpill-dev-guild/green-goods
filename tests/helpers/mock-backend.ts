@@ -409,7 +409,7 @@ const ONE_PIXEL_PNG = Buffer.from(
 );
 
 /** A synthetic Work's files by CID: one photo, one voice note and the metadata that names it. */
-export const MOCK_WORK_EVIDENCE = {
+const MOCK_WORK_EVIDENCE = {
   photo: `Qm${"a".repeat(44)}`,
   audio: `Qm${"b".repeat(44)}`,
   metadata: `Qm${"c".repeat(44)}`,
