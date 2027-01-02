@@ -477,6 +477,7 @@ describe("CookiesPage", () => {
     expect(await screen.findByRole("button", { name: "Claim Cookie" })).toBeVisible();
   });
   it("shows when the next weekly claim opens instead of a claim button", async () => {
+    const opensAt = new Date("2030-01-08T12:00:00Z");
     weeklyJar();
     const data = mockUseCampaignCookieJar();
     mockUseCampaignCookieJar.mockReturnValue({
@@ -485,12 +486,15 @@ describe("CookiesPage", () => {
         ...data.jar,
         totalWithdrawn: 24_000_000n,
         canClaimNow: false,
-        // Noon UTC, so the date holds in every test timezone.
-        nextClaimAt: Date.UTC(2030, 0, 8, 12) / 1000,
+        nextClaimAt: opensAt.getTime() / 1000,
       },
     });
     renderPage();
-    expect(await screen.findByText(/Next claim window opens at Jan 8, 2030/)).toBeVisible();
+    // The page shows the steward's local date: Jan 8 in UTC, already Jan 9 in Auckland.
+    const localDate = `Jan ${opensAt.getDate()}, 2030`;
+    expect(
+      await screen.findByText(`Next claim window opens at ${localDate}`, { exact: false })
+    ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Start claim" })).toBeNull();
   });
   it("explains a partly funded jar rather than promising an unavailable claim", async () => {
