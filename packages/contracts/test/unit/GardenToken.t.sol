@@ -646,6 +646,19 @@ contract GardenTokenTest is Test, ERC6551Helper {
         gardenToken.transferFrom(multisig, address(0x999), 0);
     }
 
+    function testGardenToken_mintsWhileTransfersAreLocked() public {
+        _setHatsModule();
+        _setCommunityToken();
+
+        vm.startPrank(multisig);
+        gardenToken.setTransferRestriction(GardenToken.TransferRestriction.Locked);
+        address gardenAccount = gardenToken.mintGarden(_defaultConfig());
+        vm.stopPrank();
+
+        assertTrue(gardenAccount != address(0), "Garden should be minted");
+        assertEq(gardenToken.ownerOf(0), multisig, "Minter should hold the garden token");
+    }
+
     function test_transferRestriction_ownerOnly() public {
         _setHatsModule();
         _setCommunityToken();

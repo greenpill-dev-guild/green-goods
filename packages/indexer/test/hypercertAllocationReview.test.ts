@@ -146,6 +146,8 @@ describe("commitment hypercert allocation reconciliation", () => {
         poolEntityId: `${CHAIN_ID}-7`,
         cycleId: 9n,
         cycleEntityId: `${CHAIN_ID}-9`,
+        // The two differ in size, and still get equal shares below.
+        targetUnits: commitmentId === 41n ? 1n : 9n,
         state: "FULFILLED",
         contributorsFrozen: true,
         frozenContributorCount: 1,

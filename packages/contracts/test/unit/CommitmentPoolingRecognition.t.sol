@@ -144,6 +144,31 @@ contract CommitmentPoolingRecognitionTest is CommitmentPoolingFixture {
         module.validateRecognitionSnapshot(commitmentId, entries, _hash(commitmentId, entries));
     }
 
+    function testCommitmentPooling_leadWithNothingVerifiedGetsNoShare() public {
+        vm.prank(LEAD);
+        uint256 commitmentId = module.createCommitment(_baseParams(keccak256("recognition-uncredited-lead")));
+        _acceptOffer(commitmentId);
+        address[] memory credited = new address[](1);
+        credited[0] = SECOND;
+        vm.startPrank(LEAD);
+        module.addContributor(commitmentId, SECOND);
+        module.attachEvidence(commitmentId, "bafy-recognition-second-only", credited);
+        vm.stopPrank();
+        module.markReadyForConfirmation(commitmentId, "only the second contributor has evidence");
+        vm.prank(CLAIMANT);
+        module.confirmFulfillment(commitmentId);
+
+        ICommitmentPoolingModule.RecognitionEntry[] memory entries = new ICommitmentPoolingModule.RecognitionEntry[](1);
+        entries[0] = ICommitmentPoolingModule.RecognitionEntry({ contributor: LEAD, recognitionWeightBps: 10_000 });
+        bytes32 leadHash = _hash(commitmentId, entries);
+        vm.expectRevert(abi.encodeWithSelector(ICommitmentPoolingModule.NotEligibleContributor.selector, LEAD));
+        module.validateRecognitionSnapshot(commitmentId, entries, leadHash);
+
+        entries[0].contributor = SECOND;
+        bytes32 secondHash = _hash(commitmentId, entries);
+        assertEq(module.validateRecognitionSnapshot(commitmentId, entries, secondHash), secondHash);
+    }
+
     function testRejectsAHashOverADifferentPreimage() public {
         uint256 commitmentId = _fulfilledEvidenceCommitment(keccak256("recognition-hash"), 0);
         ICommitmentPoolingModule.RecognitionEntry[] memory entries = _entries([uint16(3334), 3334, 3332]);

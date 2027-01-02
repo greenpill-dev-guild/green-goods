@@ -8,6 +8,7 @@ import { SettlementPayerTest } from "./SettlementPayer.t.sol";
 
 contract SettlementLifecycleTest is SettlementPayerTest {
     address internal constant CONTRIBUTOR = address(0x9000);
+    address internal constant SECOND_CONTRIBUTOR = address(0x9001);
     address internal constant ACTIVE_EXECUTOR = address(0x8000);
     address internal constant REPLACEMENT_EXECUTOR = address(0x8001);
 
@@ -384,6 +385,78 @@ contract SettlementLifecycleTest is SettlementPayerTest {
         assertEq(plan.declaredAmount, plan.gardenRetainedAmount + plan.contributorPayoutTotal);
     }
 
+    function testSettlementModule_refusesPayoutsThatDoNotAddUp() public {
+        uint256 planId = _gardenInternalPlan(5, _recognition());
+        ISettlementModule.ContributorPayoutInput[] memory payouts = new ISettlementModule.ContributorPayoutInput[](1);
+        payouts[0] = ISettlementModule.ContributorPayoutInput({ contributor: CONTRIBUTOR, amount: 90 ether });
+
+        uint256[2] memory wrongRetained = [uint256(5 ether), 15 ether];
+        for (uint256 i = 0; i < wrongRetained.length; i++) {
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    ISettlementModule.PayoutPlanInvariantMismatch.selector, 100 ether, wrongRetained[i], 90 ether, 0
+                )
+            );
+            vm.prank(OWNER);
+            settlement.setContributorPayouts(planId, wrongRetained[i], payouts, "ipfs://does-not-add-up");
+        }
+        assertEq(settlement.getPayoutPlan(planId).contributorPayoutTotal, 100 ether);
+    }
+
+    function testSettlementModule_refusesADifferentSplitWithoutAReason() public {
+        ISettlementModule.RecognitionEntry[] memory recognition = new ISettlementModule.RecognitionEntry[](2);
+        recognition[0] = ISettlementModule.RecognitionEntry({ contributor: CONTRIBUTOR, recognitionWeightBps: 5000 });
+        recognition[1] = ISettlementModule.RecognitionEntry({ contributor: SECOND_CONTRIBUTOR, recognitionWeightBps: 5000 });
+        uint256 planId = _gardenInternalPlan(6, recognition);
+
+        vm.startPrank(OWNER);
+        vm.expectRevert(ISettlementModule.RecognitionPaymentDivergenceRequiresReason.selector);
+        settlement.setContributorPayouts(planId, 0, _pairPayouts(70 ether, 30 ether), "");
+        vm.expectRevert(ISettlementModule.RecognitionPaymentDivergenceRequiresReason.selector);
+        settlement.setContributorPayouts(planId, 10 ether, _pairPayouts(45 ether, 45 ether), "");
+
+        // Following recognition needs no reason, and a stated reason allows the other split.
+        settlement.setContributorPayouts(planId, 0, _pairPayouts(50 ether, 50 ether), "");
+        settlement.setContributorPayouts(planId, 0, _pairPayouts(70 ether, 30 ether), "ipfs://agreed-split");
+        vm.stopPrank();
+        assertEq(settlement.contributorPayoutOf(planId, CONTRIBUTOR).amount, 70 ether);
+    }
+
+    function testSettlementModule_refusesPaymentBeforeThePlanIsFinal() public {
+        uint256 contributorPlanId = _gardenInternalPlan(7, _recognition());
+        pooling.setCommitment(8, _gardenRequest(PROTOCOL_GARDEN, PROVIDER_GARDEN));
+
+        vm.startPrank(OWNER);
+        uint256 gardenPlanId =
+            settlement.createCommitmentPayoutPlan(8, new ISettlementModule.RecognitionEntry[](0), bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(ISettlementModule.PayoutPlanNotFinalized.selector, contributorPlanId));
+        settlement.prepareContributorPayout(contributorPlanId, CONTRIBUTOR);
+        vm.expectRevert(abi.encodeWithSelector(ISettlementModule.PayoutPlanNotFinalized.selector, gardenPlanId));
+        settlement.prepareGardenBeneficiaryPayout(gardenPlanId);
+        vm.stopPrank();
+        assertEq(settlement.getPayoutPlan(contributorPlanId).preparedPayoutCount, 0);
+        assertEq(settlement.getPayoutPlan(gardenPlanId).preparedPayoutCount, 0);
+    }
+
+    function testSettlementModule_refusesASecondPlanEvenAfterCancellation() public {
+        pooling.setCommitment(9, _gardenRequest(PROTOCOL_GARDEN, PROVIDER_GARDEN));
+        ISettlementModule.RecognitionEntry[] memory none = new ISettlementModule.RecognitionEntry[](0);
+
+        vm.startPrank(OWNER);
+        uint256 planId = settlement.createCommitmentPayoutPlan(9, none, bytes32(0));
+        settlement.finalizeCommitmentPayoutPlan(planId);
+        uint256 childId = settlement.prepareGardenBeneficiaryPayout(planId);
+        settlement.cancelDisbursement(childId, "ipfs://cancelled");
+
+        vm.expectRevert(abi.encodeWithSelector(ISettlementModule.CommitmentPayoutPlanExists.selector, 9, planId));
+        settlement.createCommitmentPayoutPlan(9, none, bytes32(0));
+        // Preparing again hands back the cancelled payment rather than queueing another.
+        assertEq(settlement.prepareGardenBeneficiaryPayout(planId), childId);
+        vm.stopPrank();
+        assertEq(settlement.payoutPlanOfCommitment(9), planId);
+        assertEq(uint8(settlement.getDisbursement(childId).state), uint8(ISettlementModule.DisbursementState.Cancelled));
+    }
+
     function testProtocolOfferGardenClaimPaysContributorsFromClaimingGarden() public {
         pooling.setCommitment(4, _gardenOffer(PROVIDER_GARDEN, PROTOCOL_GARDEN));
         bytes32 recognitionHash = keccak256("offer-recognition");
@@ -399,6 +472,34 @@ contract SettlementLifecycleTest is SettlementPayerTest {
         assertEq(plan.source, BENEFICIARY_SAFE);
         assertEq(payout.recipient, CONTRIBUTOR);
         assertEq(plan.beneficiaryRecipient, address(0));
+    }
+
+    /// @dev A 100 G$ plan whose paying garden also did the work, so it may keep a part.
+    function _gardenInternalPlan(
+        uint256 commitmentId,
+        ISettlementModule.RecognitionEntry[] memory recognition
+    )
+        private
+        returns (uint256 planId)
+    {
+        pooling.setCommitment(commitmentId, _individualRequest(PROVIDER_GARDEN, PROVIDER_GARDEN));
+        bytes32 recognitionHash = keccak256(abi.encode("recognition", commitmentId));
+        pooling.setCanonicalRecognitionHash(recognitionHash);
+        vm.prank(OWNER);
+        return settlement.createCommitmentPayoutPlan(commitmentId, recognition, recognitionHash);
+    }
+
+    function _pairPayouts(
+        uint256 first,
+        uint256 second
+    )
+        private
+        pure
+        returns (ISettlementModule.ContributorPayoutInput[] memory payouts)
+    {
+        payouts = new ISettlementModule.ContributorPayoutInput[](2);
+        payouts[0] = ISettlementModule.ContributorPayoutInput({ contributor: CONTRIBUTOR, amount: first });
+        payouts[1] = ISettlementModule.ContributorPayoutInput({ contributor: SECOND_CONTRIBUTOR, amount: second });
     }
 
     function _individualRequest(
