@@ -16,7 +16,11 @@ import {
   trackAdminMemberRemoveStarted,
   trackAdminMemberRemoveSuccess,
 } from "../../modules/app/analytics-events";
-import { logger } from "../../modules/app/logger";
+import {
+  grantsToOwners,
+  OWNER_ONLY,
+  targetAlreadyHoldsRole,
+} from "../../modules/garden/grant-preflight";
 import {
   gardenRoleGasHeadroom,
   roleNotifiesStewardObserver,
@@ -74,33 +78,6 @@ function trackOperationFailed(
 }
 
 /**
- * Pre-flight for adds. Granting a role the target already holds is a valid
- * transaction that changes nothing on chain, so the wallet must never be asked
- * for it. "Holds" means wears that exact hat, the test `grantRole` itself uses:
- * a steward without the gardener hat still gets one. Fails open: when the read
- * itself fails, the add continues exactly as it would without this check
- * (simulation, then the wallet prompt).
- */
-async function targetAlreadyHoldsRole(
-  hatsModuleAddress: Address,
-  gardenId: Address,
-  targetAddress: Address,
-  role: GardenRole,
-  chainId: number
-): Promise<boolean> {
-  try {
-    return await readGardenRoleHat(gardenId, targetAddress, role, chainId, hatsModuleAddress);
-  } catch (error) {
-    logger.warn("Role pre-flight read failed; continuing with the add", {
-      error,
-      gardenId,
-      role,
-    });
-    return false;
-  }
-}
-
-/**
  * Whether a send that failed proves it cannot land. Nothing can reach the network before the
  * sender calls `onBeforeBroadcast`. After that, only a receipt that showed a revert, or a
  * replacement that took the call's place, proves it will not run: a receipt wait that lost its
@@ -126,6 +103,8 @@ export interface GardenOperationMessages {
    * the role, so nothing is sent.
    */
   alreadyHeld?: (targetAddress: Address) => string;
+  /** Add only: why a Steward cannot add a role to someone who owns the garden. */
+  ownerOnly?: string;
 }
 
 export interface GardenOperationConfigBase {
@@ -343,6 +322,35 @@ export function createGardenOperation(
       // Track operation started
       if (shouldTrackMemberAnalytics) {
         trackOperationStarted(gardenId, config.memberType, config.operationType, targetAddress);
+      }
+
+      // A read that fails here throws, so nothing is signed without knowing who owns the garden.
+      if (
+        config.operationType === "add" &&
+        (
+          await grantsToOwners(
+            [{ address: targetAddress, role: config.memberType }],
+            address,
+            (row) => readGardenRoleHat(gardenId, row.address, row.role, chainId, hatsModuleAddress)
+          )
+        ).length > 0
+      ) {
+        const message = config.messages.ownerOnly ?? config.messages.error;
+        if (shouldTrackMemberAnalytics) {
+          trackOperationFailed(
+            gardenId,
+            config.memberType,
+            config.operationType,
+            targetAddress,
+            OWNER_ONLY
+          );
+        }
+        toastService.error({
+          title: config.messages.error,
+          message,
+          context: "garden operation",
+        });
+        return { success: false, error: { name: "OwnerOnly", message, cannotLand: true } };
       }
 
       const roleId = GARDEN_ROLE_IDS[config.memberType];

@@ -15,7 +15,7 @@ import { isAddress } from "viem";
 import { AddMembersDialog } from "@/components/Garden/AddMembersDialog";
 import { runAddMembers } from "@/components/Garden/addMembersRun";
 import { ManageMembersDialog } from "@/components/Garden/ManageMembersDialog";
-import { grantableRoles } from "@/components/Garden/manageRoles";
+import { canAddRolesToOwners, grantableRoles } from "@/components/Garden/manageRoles";
 
 export type CommunityMembersDialogsProps = Pick<
   CommunityWorkspace,
@@ -26,6 +26,7 @@ export type CommunityMembersDialogsProps = Pick<
   | "roleMembers"
   | "scheduleBackgroundRefetch"
   | "selectedItem"
+  | "viewerOutsideGarden"
 > & {
   garden: NonNullable<CommunityWorkspace["garden"]>;
 };
@@ -45,6 +46,7 @@ export function CommunityMembersDialogs({
   roleMembers,
   scheduleBackgroundRefetch,
   selectedItem,
+  viewerOutsideGarden,
 }: CommunityMembersDialogsProps) {
   const manageMembersOpen = selectedItem === "manage-members";
   const addMemberItemOpen = selectedItem === ADD_MEMBER_ROUTE_ITEM;
@@ -76,6 +78,12 @@ export function CommunityMembersDialogs({
   );
   const canManageMembers = canManage || canManageStewards;
   const allowedRoles = grantableRoles({ isOwner, canManage, canManageStewards });
+  const ownersLocked = !canAddRolesToOwners({
+    isOwner,
+    canManage,
+    canManageStewards,
+    outsideGarden: viewerOutsideGarden,
+  });
 
   const addByRole = useMemo<
     Record<GardenRole, (address: Address) => Promise<{ success: boolean }>>
@@ -137,9 +145,10 @@ export function CommunityMembersDialogs({
         closesByRoute
         tone="community"
         roleMembers={roleMembers}
-        canManage={canManageMembers}
+        canManage={canManage}
         viewerIsOwner={isOwner}
         viewerCanManageStewards={canManageStewards}
+        viewerOutsideGarden={viewerOutsideGarden}
         allowedRoles={allowedRoles}
         viewerAddress={removal.account}
         gardenName={garden.name}
@@ -164,6 +173,7 @@ export function CommunityMembersDialogs({
           gardenAddress={gardenAddress}
           roleMembers={roleMembers}
           allowedRoles={allowedRoles}
+          ownersLocked={ownersLocked}
           memberAddress={roleTarget}
           initialAddress={addMembersPrefill}
           isLoading={operations.isLoading}

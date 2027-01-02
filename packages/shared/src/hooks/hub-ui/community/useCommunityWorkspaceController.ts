@@ -5,12 +5,14 @@ import { adminRoutes } from "../../../utils/navigation/admin-routes";
 import { useAdminGardenWorkspaceSelection } from "../../garden/useAdminGardenWorkspaceSelection";
 import { useGardenDerivedState } from "../../garden/useGardenDerivedState";
 import { useGardenDetailData } from "../../garden/useGardenDetailData";
+import { useOutsideGarden } from "../../garden/useOutsideGarden";
 import { useCanvasSearchParams } from "../../navigation/useCanvasSearchParams";
 import { useMediaQuery } from "../../ui/useMediaQuery";
 import { useSheetWidth } from "../../useSheetWidth";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { isAddress } from "viem";
 import {
   type AdminWorkspaceSectionTab,
   resolveAdminWorkspaceSectionRoute,
@@ -128,6 +130,11 @@ export function useCommunityWorkspaceController() {
     hypercerts,
     scheduleBackgroundRefetch,
   } = useGardenDetailData(selectedGarden?.id);
+  // Read only when the team seat is all the roster shows, the one time it decides anything.
+  const viewerOutsideGarden = useOutsideGarden(
+    garden && isAddress(garden.id) ? garden.id : undefined,
+    canManageStewards && !canManage
+  );
   // Only a finished read can say the garden has no jar; until then, and after
   // a failed read, the action stays live.
   const hasPayoutJar = !hasNoPayoutJar;
@@ -300,6 +307,7 @@ export function useCommunityWorkspaceController() {
     treasurySeverity: derived.treasurySeverity,
     endowmentByAsset,
     vaultsLoading,
+    viewerOutsideGarden,
     visibleDirectory: derived.visibleDirectory,
   };
 }

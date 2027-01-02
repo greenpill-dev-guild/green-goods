@@ -503,6 +503,10 @@ describe("commitment safety and lifecycle selectors", () => {
     [{ viewer: undefined }, { allowed: false, path: null, reason: "unauthenticated" }],
     [{ state: "ACCEPTED" }, { allowed: false, path: null, reason: "wrong-state" }],
     [{ alreadyConfirmed: true }, { allowed: false, path: null, reason: "already-confirmed" }],
+    [
+      { alreadyConfirmed: null, ordinaryEligible: true },
+      { allowed: false, path: null, reason: "confirmation-unread" },
+    ],
     [{ ordinaryEligible: true }, { allowed: true, path: "ORDINARY", reason: null }],
     [
       { ordinaryReachable: false, localFallbackSteward: true },

@@ -61,7 +61,7 @@ export function canRemoveMemberFromGarden(
   viewer: ManageRolesViewer,
   ownerCount: number
 ): boolean {
-  if (!viewer.canManage || person.roles.length === 0) return false;
+  if (person.roles.length === 0) return false;
   return blockedRoles(person, viewer, ownerCount).size === 0;
 }
 

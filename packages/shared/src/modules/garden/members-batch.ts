@@ -15,6 +15,7 @@ import {
   UNKNOWN_BATCH_STATES,
 } from "../transactions/batch-types";
 import { onlyFunction, prepareBatch } from "../transactions/prepared-batch";
+import { grantsToOwners, OWNER_ONLY } from "./grant-preflight";
 import {
   gardenRoleGasHeadroom,
   roleNotifiesStewardObserver,
@@ -212,7 +213,10 @@ export interface AddMembersOutcome {
   added: (GardenMemberRow & { transactionHash: Hex })[];
   /** The chain already had these, so nobody was asked to sign for them. */
   alreadyHeld: GardenMemberRow[];
-  /** The chain would refuse these. Nothing is sent until the person changes the list. */
+  /**
+   * The chain would refuse these, or they are an Owner's and the signer is a Steward (reason
+   * `owner-only`). Nothing is sent until the person changes the list.
+   */
   refused: (GardenMemberRow & { reason: string })[];
   /** Nothing went out for these, and they can go again as they are. */
   notSent: GardenMemberRow[];
@@ -270,7 +274,14 @@ export async function addGardenMembersBatch(
     const refusedIds = new Set(outcome.refused.map(rowId));
     return toSend.filter((row) => !refusedIds.has(rowId(row)));
   };
+  const ownerRows = (list: readonly GardenMemberRow[]) =>
+    grantsToOwners(list, scope.account, chain.wearsRole);
   try {
+    const toOwners = await ownerRows(toSend);
+    if (toOwners.length > 0) {
+      outcome.refused.push(...toOwners.map((row) => ({ ...row, reason: OWNER_ONLY })));
+      return { ...outcome, notSent: unrefused() };
+    }
     for (const group of groups) {
       const groupCall = grantRolesCall(moduleAddress, gardenAddress, group);
       const refusal = await chain.refusal(groupCall, scope.account);
@@ -321,8 +332,9 @@ export async function addGardenMembersBatch(
         rows: group,
       });
       const record = await batches.execute(prepared, {
-        // Roles can lapse while a dialog is open, and the last signature may be a while ago.
+        // Roles can change while a dialog is open, and the last signature may be a while ago.
         preflight: async () => {
+          if ((await ownerRows(group)).length > 0) throw new Error(OWNER_ONLY);
           const reason = await chain.refusal(
             grantRolesCall(moduleAddress, gardenAddress, group),
             scope.account

@@ -49,6 +49,8 @@ export interface AddMembersDialogProps {
   /** Indexed roles for display and duplicate checks; live chain reads take precedence. */
   roleMembers: Record<GardenRole, Address[]>;
   allowedRoles?: readonly GardenRole[];
+  /** This viewer may not change an owner's roles, so an owner typed here is not added. */
+  ownersLocked?: boolean;
   initialAddress?: Address;
   /** Adds one role to this fixed member, without a bulk staging step. */
   memberAddress?: Address;
@@ -69,6 +71,7 @@ export function AddMembersDialog({
   gardenAddress,
   roleMembers,
   allowedRoles = GARDEN_ROLE_ORDER,
+  ownersLocked = false,
   initialAddress,
   memberAddress,
   isLoading = false,
@@ -163,9 +166,9 @@ export function AddMembersDialog({
   const busy = submitResolving || submitting || isLoading || entry.settingUpAccount;
   const rolesByAddress = useMemo(() => buildRolesByAddress(roleMembers), [roleMembers]);
   // Live membership overrides the roster; pending or failed reads retain its display value.
-  const typedRosterCheck = typedResolvedAddress
-    ? checkEntry(typedResolvedAddress, selectedRole, pending, rolesByAddress)
-    : null;
+  const checkMember = (address: Address, heldOnChain?: boolean) =>
+    checkEntry(address, selectedRole, pending, rolesByAddress, heldOnChain, ownersLocked);
+  const typedRosterCheck = typedResolvedAddress ? checkMember(typedResolvedAddress) : null;
   const { wearsHat: typedHeldOnChain } = useGardenRoleHat(
     gardenAddress,
     typedResolvedAddress,
@@ -173,7 +176,7 @@ export function AddMembersDialog({
     { enabled: typedRosterCheck !== null && typedRosterCheck.kind !== "staged" }
   );
   const typedCheck = typedResolvedAddress
-    ? checkEntry(typedResolvedAddress, selectedRole, pending, rolesByAddress, typedHeldOnChain)
+    ? checkMember(typedResolvedAddress, typedHeldOnChain)
     : null;
   const typedEntryCommitReady =
     allowedRoles.includes(selectedRole) &&
@@ -196,15 +199,7 @@ export function AddMembersDialog({
   const stageable = (address: Address) => {
     if (!allowedRoles.includes(selectedRole)) return false;
     const isTyped = address.toLowerCase() === typedResolvedAddress?.toLowerCase();
-    return canStage(
-      checkEntry(
-        address,
-        selectedRole,
-        pending,
-        rolesByAddress,
-        isTyped ? typedHeldOnChain : undefined
-      )
-    );
+    return canStage(checkMember(address, isTyped ? typedHeldOnChain : undefined));
   };
 
   /** The typed person as a list row, with the email they were added by; null after saying why not. */
@@ -435,7 +430,11 @@ export function AddMembersDialog({
               value={roleChosen ? selectedRole : null}
               disabled={busy || isSettlingHold || pending.length > 0}
               error={error || ceilingNote || undefined}
-              status={roleChosen && typedCheck?.kind === "held" ? entryStatus : undefined}
+              status={
+                roleChosen && (typedCheck?.kind === "held" || typedCheck?.kind === "ownerLocked")
+                  ? entryStatus
+                  : undefined
+              }
               onChange={(role) => {
                 setSelectedRole(role);
                 setRoleChosen(true);

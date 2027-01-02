@@ -9,6 +9,7 @@ import {
 import { simulateTransaction } from "../../utils/blockchain/simulation";
 import { logger } from "../app/logger";
 import { createGardenMembersChain, type GardenMemberRow } from "./members-batch";
+import { OWNER_ONLY } from "./grant-preflight";
 
 /**
  * What became of one person-and-role pair a steward asked to remove.
@@ -102,7 +103,6 @@ async function readHeld(chain: RoleRemovalChain, row: GardenMemberRow): Promise<
   }
 }
 
-const OWNER_ONLY: GardenRoleRemovalBlock = "owner-only";
 const OWNER_STEWARD: GardenRoleRemovalBlock = "owner-steward";
 
 /** Reads every pair at once. A failed read is null, never a guess. */

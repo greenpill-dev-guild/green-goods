@@ -74,6 +74,8 @@ export function AddMembersEntryStatus({
         values={{ member, role: roleName(selectedRole), roleKey: selectedRole }}
       />
     );
+  } else if (check?.kind === "ownerLocked") {
+    status = formatMessage({ id: "admin.manageRoles.lock.ownerOnly" });
   } else if (check?.kind === "member") {
     status = (
       <FormattedMessage

@@ -851,6 +851,23 @@ describe("components/Garden/AddMembersDialog", () => {
     expect(defaultProps.onAdd).not.toHaveBeenCalled();
   });
 
+  it("says in words why an owner's row was refused", async () => {
+    const user = userEvent.setup({ delay: null });
+    const batch = batchWith({
+      add: vi.fn<AddMembersBatch["add"]>(async () => ({
+        ...NOTHING,
+        refused: [{ ...ROW_A, reason: "owner-only" }],
+      })),
+    });
+    render(createElement(AddMembersDialog, { ...defaultProps, batch }));
+    await stage(user, ADDRESS_A);
+    await user.click(screen.getByRole("button", { name: "Add 1 Gardener" }));
+    expect(
+      await screen.findByText("Only an owner can change an owner's roles.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("owner-only")).not.toBeInTheDocument();
+  });
+
   it("names what else stopped a send, rather than promising the rest once a refused row goes", async () => {
     const user = userEvent.setup({ delay: null });
     const reason = "This person can't hold this role";

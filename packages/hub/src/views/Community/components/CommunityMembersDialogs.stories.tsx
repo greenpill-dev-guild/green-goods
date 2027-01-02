@@ -32,6 +32,7 @@ const meta = {
     roleMembers: storyRoleMembers,
     scheduleBackgroundRefetch: fn(),
     selectedItem: "add-member",
+    viewerOutsideGarden: false,
   },
 } satisfies Meta<typeof CommunityMembersDialogs>;
 
@@ -41,5 +42,10 @@ type Story = StoryObj<typeof meta>;
 export const AddMember: Story = {};
 export const ManageRoles: Story = { args: { selectedItem: "manage-members" } };
 export const TeamStewardAdministration: Story = {
-  args: { canManage: false, canManageStewards: true, selectedItem: "add-member" },
+  args: {
+    canManage: false,
+    canManageStewards: true,
+    selectedItem: "add-member",
+    viewerOutsideGarden: true,
+  },
 };

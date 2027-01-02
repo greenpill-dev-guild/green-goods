@@ -147,6 +147,7 @@ function MembersHarness({
         garden={storyGarden}
         canManage={canManage}
         canManageStewards={false}
+        viewerOutsideGarden={false}
         closeMembersModal={() => navigate(`/community/members?gardenId=${storyGarden.id}`)}
         isOwner={isOwner}
         roleMembers={storyRoleMembers}

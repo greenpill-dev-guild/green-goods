@@ -78,7 +78,13 @@ export function StagedMemberList({
           {members.map((member) => {
             const { address, role } = member;
             const held = heldNote?.(member) ?? null;
-            const note = held ?? member.refusal ?? null;
+            // A Steward's grant to an owner is refused by code, as a removal is; the chain's own
+            // refusals arrive as words.
+            const refusal =
+              member.refusal === "owner-only"
+                ? formatMessage({ id: "admin.manageRoles.lock.ownerOnly" })
+                : member.refusal;
+            const note = held ?? refusal ?? null;
             // A row's own role is never one they hold: only people without it
             // are staged, and the chain can overrule a roster that lags a revoke.
             const currentRoles = (rolesByAddress.get(address.toLowerCase()) ?? []).filter(

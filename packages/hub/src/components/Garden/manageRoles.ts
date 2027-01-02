@@ -64,10 +64,19 @@ export function memberMatchesSearch(
 export interface ManageRolesViewer {
   address?: Address | null;
   isOwner: boolean;
+  /** Their rank in this garden, owner or steward; never a seat on the protocol team. */
   canManage: boolean;
+  /** The garden's owners and the protocol team. */
   canManageStewards?: boolean;
+  /** The chain has answered that they are neither owner nor steward here; unread is not that. */
+  outsideGarden?: boolean;
   allowedRoles?: readonly GardenRole[];
 }
+
+type ViewerRank = Pick<
+  ManageRolesViewer,
+  "isOwner" | "canManage" | "canManageStewards" | "outsideGarden"
+>;
 
 /**
  * The roles this viewer may grant (PRD-1391), ranked as the garden's role rule on chain is: an
@@ -85,15 +94,20 @@ export function grantableRoles(
 }
 
 /**
- * Whether this viewer may add roles to this person. A Steward never changes an Owner (PRD-1391),
- * so an Owner's row offers a Steward nothing; an Owner, or the protocol team granting Steward,
- * may add to anyone.
+ * Whether this viewer may add roles to an Owner. A Steward never changes an Owner (PRD-1391),
+ * whether or not they are also on the protocol team (PRD-1619). An Owner may, and so may the team
+ * granting Steward, once the chain has said this viewer is not the garden's Steward: a roster that
+ * leaves them out may only be late.
  */
-function canAddRolesTo(
-  person: Pick<MemberPerson, "roles">,
-  viewer: Pick<ManageRolesViewer, "isOwner" | "canManageStewards">
-): boolean {
-  return viewer.isOwner || Boolean(viewer.canManageStewards) || !person.roles.includes("owner");
+export function canAddRolesToOwners(viewer: ViewerRank): boolean {
+  if (viewer.isOwner) return true;
+  return !viewer.canManage && Boolean(viewer.canManageStewards && viewer.outsideGarden);
+}
+
+/** Whether this viewer may add roles to this person. */
+function canAddRolesTo(person: Pick<MemberPerson, "roles">, viewer: ViewerRank): boolean {
+  if (person.roles.includes("owner")) return canAddRolesToOwners(viewer);
+  return viewer.isOwner || viewer.canManage || Boolean(viewer.canManageStewards);
 }
 
 /** Why each of a person's roles cannot be removed by this viewer, for the roles that cannot. */
@@ -113,6 +127,7 @@ export function blockedRoles(
       viewerIsOwner: viewer.isOwner,
       viewerCanManage: viewer.canManage,
       viewerCanManageStewards: viewer.canManageStewards,
+      viewerOutsideGarden: viewer.outsideGarden,
       person: person.address,
       personRoles: person.roles,
       role,

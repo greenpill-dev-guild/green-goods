@@ -280,7 +280,8 @@ export function selectConfirmationEligibility(input: {
   state: string;
   viewer?: Address;
   contributors: readonly Address[];
-  alreadyConfirmed: boolean;
+  /** Null while the viewer's own confirmations are unread, which allows nothing. */
+  alreadyConfirmed: boolean | null;
   ordinaryEligible: boolean;
   ordinaryReachable: boolean;
   localFallbackSteward: boolean;
@@ -296,6 +297,9 @@ export function selectConfirmationEligibility(input: {
   }
   if (input.alreadyConfirmed) {
     return { allowed: false, path: null, reason: "already-confirmed" } as const;
+  }
+  if (input.alreadyConfirmed === null) {
+    return { allowed: false, path: null, reason: "confirmation-unread" } as const;
   }
   if (input.ordinaryEligible) return { allowed: true, path: "ORDINARY", reason: null } as const;
   if (!input.ordinaryReachable && input.localFallbackSteward) {

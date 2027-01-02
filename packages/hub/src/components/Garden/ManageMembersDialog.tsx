@@ -53,11 +53,13 @@ export interface ManageMembersDialogProps {
   initialMember?: Address;
   onClose: () => void;
   roleMembers: Record<GardenRole, Address[]>;
-  /** Owners and stewards change roles; everyone else reads them. */
+  /** The viewer's rank in this garden, owner or steward; without it only the team changes roles. */
   canManage: boolean;
   /** An owner removes any role; a steward never changes an owner or another steward's Steward role. */
   viewerIsOwner: boolean;
   viewerCanManageStewards?: boolean;
+  /** The chain has answered that the viewer has no rank here, so only the team seat acts. */
+  viewerOutsideGarden?: boolean;
   allowedRoles?: readonly GardenRole[];
   /** The account the Hub signs with, so its own Owner and Steward roles stay out of reach. */
   viewerAddress?: Address | null;
@@ -96,6 +98,7 @@ export function ManageMembersDialog({
   canManage,
   viewerIsOwner,
   viewerCanManageStewards = false,
+  viewerOutsideGarden = false,
   allowedRoles,
   viewerAddress,
   gardenName,
@@ -109,6 +112,7 @@ export function ManageMembersDialog({
   tone,
 }: ManageMembersDialogProps) {
   const { formatMessage } = useIntl();
+  const canChangeRoles = canManage || viewerCanManageStewards;
   const history = useGardenMemberHistory({ garden: open ? gardenAddress : undefined, chainId });
   const contributions = useGardenMemberContributions({
     garden: gardenAddress
@@ -119,7 +123,7 @@ export function ManageMembersDialog({
   });
   // The email this garden's stewards may see under each person's name; others read none.
   const memberEmails = useGardenMemberEmails(gardenAddress, Object.values(roleMembers).flat(), {
-    enabled: open && canManage,
+    enabled: open && canChangeRoles,
   });
   const historyByAccount = useMemo(
     () => new Map(history.members.map((member) => [member.account.toLowerCase(), member])),
@@ -171,17 +175,14 @@ export function ManageMembersDialog({
     []
   );
 
-  const { people, blocked, addable } = useMemo(
-    () =>
-      rosterForViewer(roleMembers, {
-        address: viewerAddress,
-        isOwner: viewerIsOwner,
-        canManage,
-        canManageStewards: viewerCanManageStewards,
-        allowedRoles,
-      }),
-    [canManage, roleMembers, viewerAddress, viewerIsOwner, viewerCanManageStewards, allowedRoles]
-  );
+  const { people, blocked, addable } = rosterForViewer(roleMembers, {
+    address: viewerAddress,
+    isOwner: viewerIsOwner,
+    canManage,
+    canManageStewards: viewerCanManageStewards,
+    outsideGarden: viewerOutsideGarden,
+    allowedRoles,
+  });
   const view = chooseView({
     people,
     blocked,
@@ -195,7 +196,7 @@ export function ManageMembersDialog({
   const { picks } = view;
   // A filter that lost its people lets go for good, so a later pick cannot bring it back.
   if (view.activeFilter !== filter) setFilter(view.activeFilter);
-  const readOnly = !canManage;
+  const readOnly = !canChangeRoles;
   const running = review?.phase === "running";
   const busy = isLoading || running || restoring;
 
@@ -310,7 +311,7 @@ export function ManageMembersDialog({
     setReview(null);
   };
   const dirtyClose = useDirtyClose({
-    isDirty: open && canManage && picks.length > 0 && review?.phase !== "done",
+    isDirty: open && canChangeRoles && picks.length > 0 && review?.phase !== "done",
     onClose,
     blockRouteChange: closesByRoute,
     preventRouteChange: closesByRoute && running,
@@ -342,7 +343,7 @@ export function ManageMembersDialog({
   // Two fixed slots: a secondary and one primary per moment (RUI pp. 60–62).
   const footerActions: Pick<SheetActionsProps, "primary" | "secondary"> = moment
     ? { primary: actionOf(moment.primary), secondary: actionOf(moment.secondary) }
-    : canManage
+    : canChangeRoles
       ? {
           primary: {
             label: formatMessage({ id: "admin.manageRoles.review" }),
@@ -359,7 +360,7 @@ export function ManageMembersDialog({
       : { secondary: { label: formatMessage({ id: "admin.common.close" }), onClick: onClose } };
 
   const summary =
-    !review && canManage ? (
+    !review && canChangeRoles ? (
       <ManageRolesSelectionSummary
         roles={picks.length}
         people={view.pickedRoles.size}

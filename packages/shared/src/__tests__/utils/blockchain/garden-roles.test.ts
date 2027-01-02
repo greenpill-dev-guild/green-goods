@@ -12,9 +12,25 @@ const PEER = "0x3333333333333333333333333333333333333333";
 
 const asOwner = { viewer: OWNER, viewerIsOwner: true, viewerCanManage: true };
 const asSteward = { viewer: STEWARD, viewerIsOwner: false, viewerCanManage: true };
+const asTeam = {
+  viewer: STEWARD,
+  viewerIsOwner: false,
+  viewerCanManage: false,
+  viewerCanManageStewards: true,
+  viewerOutsideGarden: true,
+};
+const asTeamRankUnread = { ...asTeam, viewerOutsideGarden: false };
+const asStewardOnTeam = { ...asTeamRankUnread, viewerCanManage: true };
 
 function block(
-  viewer: Pick<GardenRoleRemovalInput, "viewer" | "viewerIsOwner" | "viewerCanManage">,
+  viewer: Pick<
+    GardenRoleRemovalInput,
+    | "viewer"
+    | "viewerIsOwner"
+    | "viewerCanManage"
+    | "viewerCanManageStewards"
+    | "viewerOutsideGarden"
+  >,
   person: string,
   personRoles: GardenRole[],
   role: GardenRole,
@@ -50,6 +66,30 @@ describe("utils/blockchain/garden-roles gardenRoleRemovalBlock", () => {
     expect(block(asSteward, PEER, ["steward", "evaluator", "gardener"], "evaluator")).toBeNull();
     expect(block(asSteward, PEER, ["community"], "community")).toBeNull();
     expect(block(asSteward, STEWARD, ["steward", "evaluator"], "evaluator")).toBeNull();
+  });
+
+  // PRD-1619: the garden's own rank governs its Owner, so a team seat lifts nothing there.
+  it("keeps a steward who is also on the protocol team off an owner's roles", () => {
+    const ownerRoles: GardenRole[] = ["owner", "steward", "evaluator", "gardener"];
+    for (const role of ownerRoles) {
+      expect(block(asStewardOnTeam, OWNER, ownerRoles, role), role).toBe("owner-only");
+    }
+    // Away from an Owner, each authority still does what it did alone.
+    expect(block(asStewardOnTeam, PEER, ["steward", "gardener"], "gardener")).toBeNull();
+    expect(block(asStewardOnTeam, PEER, ["steward", "gardener"], "steward")).toBeNull();
+    expect(block(asStewardOnTeam, STEWARD, ["steward"], "steward")).toBe("own-access");
+    expect(block(asTeam, OWNER, ownerRoles, "steward")).toBeNull();
+    expect(block(asTeam, OWNER, ownerRoles, "gardener")).toBe("no-access");
+  });
+
+  // A late roster leaves a steward out, and that is not proof they act by the team seat alone.
+  it("keeps the team off an owner's roles until their rank here is read", () => {
+    expect(block(asTeamRankUnread, OWNER, ["owner", "steward"], "steward")).toBe("owner-only");
+    expect(block(asTeamRankUnread, PEER, ["steward"], "steward")).toBeNull();
+    // A rank the roster does show outweighs a claim to have none.
+    expect(
+      block({ ...asStewardOnTeam, viewerOutsideGarden: true }, OWNER, ["owner"], "owner")
+    ).toBe("owner-only");
   });
 
   it("offers nothing to someone who cannot manage roles", () => {
