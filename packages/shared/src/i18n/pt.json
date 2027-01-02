@@ -6198,6 +6198,8 @@
   "hub.review.assessments.empty.title": "Nenhuma avaliação ainda",
   "hub.review.assessments.recorded": "Registrada {when}",
   "hub.review.assessments.recordedLabel": "Registrada",
+  "hub.review.assessments.refreshFailed.description": "Esta é a última leitura, então podem faltar avaliações mais recentes.",
+  "hub.review.assessments.refreshFailed.title": "Não foi possível atualizar estas avaliações",
   "hub.review.hypercerts.empty.description": "Um hypercert agrupa o trabalho aprovado do jardim em um certificado que os financiadores podem deter. Crie um quando um período de relatório terminar.",
   "hub.review.hypercerts.olderNotLoaded": "Os hypercerts anteriores ainda não foram carregados.",
   "hub.review.hypercerts.showOlder": "Mostrar hypercerts anteriores",

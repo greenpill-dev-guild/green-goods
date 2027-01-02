@@ -6198,6 +6198,8 @@
   "hub.review.assessments.empty.title": "No assessments yet",
   "hub.review.assessments.recorded": "Recorded {when}",
   "hub.review.assessments.recordedLabel": "Recorded",
+  "hub.review.assessments.refreshFailed.description": "This is the last read, so newer assessments may be missing.",
+  "hub.review.assessments.refreshFailed.title": "These assessments could not be refreshed",
   "hub.review.hypercerts.empty.description": "A hypercert bundles the garden's approved work into a certificate funders can hold. Create one when a reporting period closes.",
   "hub.review.hypercerts.olderNotLoaded": "Older hypercerts aren't loaded yet.",
   "hub.review.hypercerts.showOlder": "Show Older Hypercerts",

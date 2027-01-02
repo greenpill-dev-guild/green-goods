@@ -298,6 +298,8 @@ export default function ReviewView() {
                       : review.worksLoading || review.readsWorkHistory
                   }
                   fetchingAssessments={review.fetchingAssessments}
+                  assessmentsRefreshFailed={review.assessmentsRefreshFailed}
+                  assessmentsFetching={review.assessmentsFetching}
                   hypercertsLoading={review.hypercertsLoading}
                   hasDataError={review.workDay ? review.workDayUnread : review.hasDataError}
                   normalizedSearch={review.normalizedSearch}

@@ -1,5 +1,5 @@
 import enMessages from "@green-goods/shared/i18n/en";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter } from "react-router-dom";
@@ -23,6 +23,8 @@ function renderAssessmentList(overrides: Partial<ReviewAssessmentListProps> = {}
           hasDataError={false}
           searchQuery=""
           selectedAssessmentId={undefined}
+          refreshFailed={false}
+          isRefreshing={false}
           onClearSearch={vi.fn()}
           onOpenAssessment={vi.fn()}
           {...overrides}
@@ -106,5 +108,44 @@ describe("ReviewRecordLists retry action", () => {
 
       unmount();
     }
+  });
+});
+
+describe("ReviewAssessmentList after a failed refresh", () => {
+  const held = {
+    items: [
+      {
+        id: "0xa",
+        title: "Ridge baseline",
+        description: "",
+        domain: 1,
+        startDate: null,
+        endDate: null,
+        createdAt: 1_760_000_000,
+      },
+    ],
+    refreshFailed: true,
+  };
+
+  it("keeps the last read listed under a notice, and retries from it", () => {
+    const onRetry = vi.fn();
+    renderAssessmentList({ ...held, onRetry });
+
+    expect(screen.getByText("Ridge baseline")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "These assessments could not be refreshed"
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps both while the retry runs, and a second press does not start it over", () => {
+    const onRetry = vi.fn();
+    renderAssessmentList({ ...held, isRefreshing: true, onRetry });
+
+    expect(screen.getByText("Ridge baseline")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(onRetry).not.toHaveBeenCalled();
   });
 });
