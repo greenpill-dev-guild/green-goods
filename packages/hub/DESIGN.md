@@ -275,6 +275,7 @@ This is the admin's application of the root [Interface Principles](../../DESIGN.
 - Use solid material for any text-dense surface (forms, tables, review panels)
 - Reserve the Controlled Chrome dock material (flat 85% surface, 12px blur, warm shadow, ink ring) for the floating nav/FAB chrome only
 - Route motion through the admin motion roles instead of one-off durations
+- Check layouts at the sizes and in the languages root [`DESIGN.md` § Viewport and Language Checks](../../DESIGN.md#viewport-and-language-checks) marks for the Hub, including its conditions for a phone held sideways and for 1024px
 
 **Don't:**
 - Use editorial serif fonts (this is the potting shed, not the gallery)

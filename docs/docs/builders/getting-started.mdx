@@ -10,7 +10,7 @@ feature_status: Live
 goal: "Run Green Goods locally and see the app working before you change anything."
 difficulty: "standard"
 estimated_time: "15-30 minutes."
-prereqs: "Node.js 22.19 or later on the 22 line, and Git. Docker only for a local indexer or the team stack."
+prereqs: "Node.js 22.23.4 and Git. Docker only for a local indexer or the team stack."
 next_steps: "./architecture"
 persona_context: "Developers running Green Goods for the first time, as a public contributor on the browser apps or as a team member on the connected local stack."
 source_of_truth:
@@ -48,10 +48,10 @@ system to run it. When you're curious, the [Architecture](./architecture) page h
 
 ## Before you start
 
-- **Node.js 22.19 or later, on the 22 line** (CI runs 22.23.4; setup refuses another major), and
-  **Git**.
-- **Bun 1.4.4**, the version `package.json` declares. Setup installs the current Bun when none is
-  found; mise installs the exact one.
+- **Node.js 22.23.4**, the version CI runs, and **Git**. Setup stops on any other Node, including
+  another 22 release.
+- **Bun 1.4.4**, the version `package.json` declares. Setup installs it when Bun is missing, and stops
+  on any other version.
 - **Docker**, only for a local indexer or the team path below. [OrbStack](https://orbstack.dev) and Docker Desktop
   both work.
 - On Windows, work inside [WSL2](https://learn.microsoft.com/windows/wsl/install).

@@ -50,7 +50,10 @@ interface PendingTabProps {
   isOnThisDevice: (work: Work) => boolean;
   /** Work you reviewed on this phone whose review is still on its way. */
   decisions: Work[];
-  uploads: Pick<WorkUploads, "decisionFor" | "pausedForDataSaver" | "statusOf">;
+  uploads: Pick<
+    WorkUploads,
+    "decisionFor" | "pausedForDataSaver" | "preparationOf" | "statusOf" | "uploadProgressOf"
+  >;
   viewer: Address | null;
   /** The record's reads; the queue's own read is taken here. */
   reads: Record<Exclude<PendingReadName, "queue">, PendingRead>;
@@ -138,6 +141,8 @@ export const PendingTab: React.FC<PendingTabProps> = ({
     intl,
     isOnline: !isOffline,
     pausedForDataSaver: uploads.pausedForDataSaver,
+    preparationOf: (work) => uploads.preparationOf(work.id),
+    uploadProgressOf: (work) => uploads.uploadProgressOf(work.id),
     sendsFromTap,
     actionTitle: (actionUID) => findActionByUID(actions, actionUID)?.title,
     isLinked: (work) => {

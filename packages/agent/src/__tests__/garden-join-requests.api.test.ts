@@ -4,10 +4,13 @@ import { arbitrum } from "viem/chains";
 import { createGardenJoinRequestSignatureVerifier } from "../services/garden-join-requests-verifier";
 import {
   buildGardenJoinProofMessage,
+  buildGardenJoinRequestPath,
+  buildGardenJoinRequestResolvePath,
   encodeGardenJoinAuthorization,
   encodeGardenJoinCountAuthorization,
   encodeGardenJoinStewardAuthorization,
   buildGardenJoinStewardGrantMessage,
+  GARDEN_JOIN_REQUEST_ROUTES,
   type GardenJoinStewardGrantProof,
   type GardenJoinProofAction,
   type GardenJoinProofEnvelope,
@@ -1666,6 +1669,67 @@ describe("garden join request public API", () => {
 
     await vi.waitFor(() => expect(sweep).toHaveBeenCalledWith(new Date(NOW).toISOString()));
     await app.close();
+  });
+
+  it("registers exactly the routes of the shared contract", () => {
+    const { app } = createApp();
+    const registered = app.routes
+      .filter(({ path }) => path.includes("join-request"))
+      .map(({ method, path }) => `${method} ${path}`);
+    const { availability, collection, count, mine, resolve, stewardGrant } =
+      GARDEN_JOIN_REQUEST_ROUTES;
+    expect(registered.sort()).toEqual(
+      [
+        `OPTIONS ${availability}`,
+        `GET ${availability}`,
+        `OPTIONS ${collection}`,
+        `POST ${collection}`,
+        `GET ${collection}`,
+        `OPTIONS ${count}`,
+        `GET ${count}`,
+        `OPTIONS ${mine}`,
+        `GET ${mine}`,
+        `DELETE ${mine}`,
+        `OPTIONS ${resolve}`,
+        `POST ${resolve}`,
+        `OPTIONS ${stewardGrant}`,
+        `POST ${stewardGrant}`,
+      ].sort()
+    );
+  });
+
+  it("reads back the request ID a shared path carries, reserved characters included", async () => {
+    const { app, store } = createApp();
+    const getById = vi.spyOn(store, "getById");
+    const requestId = "request/1?a#b $& 50%";
+    const response = await app.request(buildGardenJoinRequestResolvePath(GARDEN, requestId), {
+      method: "POST",
+      headers: headers(proof("welcome", OPERATOR, { requestId, expectedRevision: 0 })),
+      body: JSON.stringify({ action: "welcome", expectedRevision: 0 }),
+    });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ errorCode: "request_not_found" });
+    expect(getById).toHaveBeenCalledWith(GARDEN, requestId);
+  });
+
+  it("refuses a garden that is not an address on every garden route", async () => {
+    const { app } = createApp();
+    const invalid = "not/a-garden" as Address;
+    for (const [method, path] of [
+      ["GET", buildGardenJoinRequestPath("collection", invalid)],
+      ["POST", buildGardenJoinRequestPath("collection", invalid)],
+      ["GET", buildGardenJoinRequestPath("count", invalid)],
+      ["GET", buildGardenJoinRequestPath("mine", invalid)],
+      ["DELETE", buildGardenJoinRequestPath("mine", invalid)],
+      ["POST", buildGardenJoinRequestResolvePath(invalid, "request-1")],
+    ] as const) {
+      const response = await app.request(path, { method, headers: { origin: ORIGIN } });
+      expect(response.status, `${method} ${path}`).toBe(400);
+      expect(await response.json()).toMatchObject({
+        errorCode: "invalid_request",
+        message: "Invalid garden address.",
+      });
+    }
   });
 
   it("does not expose queue routes until activation is explicit", async () => {

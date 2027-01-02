@@ -81,8 +81,8 @@ Run the five-minute review in root [`DESIGN.md` § Interface Principles](../../.
 | 4.4 | **Focus management?** Modals trap focus, dismissal returns focus | | Use Radix Dialog (handles automatically). For custom overlays, add focus trap |
 | 4.5 | **Keyboard navigable?** All actions reachable without mouse | | Test with Tab/Shift+Tab/Enter/Escape. Add `tabIndex` if needed |
 | 4.6 | **Dark mode tested?** Component renders correctly in both themes | | Check in Storybook via theme toggle. Verify contrast ratios in both modes |
-| 4.7 | **Responsive tested?** Works at 320px, 768px, and 1280px | | Use Storybook viewport addon. Check container queries, not just media queries |
-| 4.8 | **i18n ready?** All user-facing strings use `intl.formatMessage()` | | Replace hardcoded strings. Update en.json, es.json, pt.json |
+| 4.7 | **Responsive tested?** Works at every size the matrix in root [`DESIGN.md` § Viewport and Language Checks](../../../DESIGN.md#viewport-and-language-checks) marks for the surface: 320px, 375px, 768px, and 1280px on every surface, and a phone held sideways (844 × 390), 1024px, and 1440px where it marks them | | Use Storybook's viewport and Language toolbars; for a size the toolbar does not list (320px and sideways on most stories), resize the browser. Check container queries, not just media queries |
+| 4.8 | **i18n ready?** All user-facing strings use `intl.formatMessage()`, and the header, hero, and controls hold their text at the matrix's sizes, in the languages it names for each | | Replace hardcoded strings. Update en.json, es.json, pt.json. Let a longer label wrap or its container grow; do not shorten a translation to fit |
 | 4.9 | **Storybook story exists?** Component has story with loading/error/empty variants | | Create story file. Include `tags: ["autodocs"]`, add play functions for interactions |
 | 4.10 | **Offline state handled?** Component degrades gracefully without connectivity | | Show cached data with freshness indicator. Queue actions for background sync |
 | 4.11 | **Admin: single elevation ladder?** Only `--m3-elevation-0/1/2` (+ warm chrome shadow on floating chrome, the shared sheet's float shadow on a phone dialog or the phone side sheet, DL-104, and the shared card's faint shadow, DL-102) | | Replace any other shadow token or ad-hoc `box-shadow` with the ladder |
@@ -173,7 +173,7 @@ Each lens has a manual review pass. Some lenses also have automation that runs t
 | **1: Regenerative** | Value-flow, succession, recovery, motivation, capability, and aesthetic checks | `bun run check --only vocabulary` scans `packages/*/src/i18n/*.json` for `linter_enforced.terms` from `scripts/data/banned-vocabulary.json`, and the agent's copy tests hold its chat copy to the same list; prompt-only admin/client vocabulary is guidance, not a runtime check | **Wired** |
 | **2: Spatial** | Paradigm declared, surfaces solid | Chromatic visual regression on paradigm-tagged stories; `@container` coverage lint | **Proposed** |
 | **3: Ecosystem** | Archetype mapping, cascade visibility, surrogate flows | Playwright role-based flows (gardener / steward / evaluator / funder); vitest surrogate-path tests; indexer archetype-span checks | **Proposed** |
-| **4: Compliance** | WCAG 2.1 AA, i18n readiness, responsive breakpoints | `@storybook/addon-a11y` (installed, not CI-gating); viewport tests at 320/768/1280; i18n-key coverage lint; `prefers-reduced-motion` vitest matcher | **Partial** (addon installed, no CI gate) |
+| **4: Compliance** | WCAG 2.1 AA, i18n readiness, responsive breakpoints | `@storybook/addon-a11y` (installed, not CI-gating); viewport tests at the matrix's sizes (root `DESIGN.md` § Viewport and Language Checks); i18n-key coverage lint; `prefers-reduced-motion` vitest matcher | **Partial** (addon installed, no CI gate) |
 | **Cross-cutting** | Token consistency across docs and implementation | `bun run check --only design-tokens`: spec ↔ `theme.css` (shared) + `packages/hub/src/styles/admin-m3-tokens.css` / `admin-m3-components.css` + `token_version` declared in `design/SKILL.md` | **Wired** |
 
 ### Quick wiring reference: currently runnable
@@ -194,7 +194,7 @@ To move rows out of **Proposed** / **Partial**:
 - **Lens 2 (Chromatic visual regression)**: add a `chromatic` script, tag stories with `tags: ["paradigm-command" | "paradigm-ambient" | …]`, run on paradigm-tagged stories. No `paradigm-*` tags exist today.
 - **Lens 2 (`@container` coverage)**: adopt `eslint-plugin-css-query` or equivalent (not installed).
 - **Lens 4 (i18n key coverage)**: adopt or build a lightweight lint that diffs keys across `en.json` / `es.json` / `pt.json`. No `intl-lint` package currently installed.
-- **Lens 4 (viewport tests)**: Storybook `@viewport` at 320/768/1280, which depends on the `test-storybook` script above.
+- **Lens 4 (viewport tests)**: Storybook `@viewport` at the sizes and languages in root `DESIGN.md` § Viewport and Language Checks, which depends on the `test-storybook` script above.
 - **Lens 3 (archetype-spanning Playwright flows)**: Playwright is in the stack; missing is the gardener / steward / evaluator / funder + surrogate coverage.
 
 ### Why automate

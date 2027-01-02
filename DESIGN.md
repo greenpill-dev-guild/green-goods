@@ -440,6 +440,39 @@ These are how the principles above apply to on-chain acts, not a separate rulebo
 - **Before a consequential flow ships,** someone outside the build walks it cold, thinking aloud (8).
 - **Where it is enforced:** this section is the source. The design review checklist carries it as its clarity lens (`.claude/skills/design/review-checklist.md`), and every frontend rule points here (`.claude/rules/frontend-design.md`, Rule 20).
 
+## Viewport and Language Checks
+
+This section owns the sizes and languages a layout is checked at. The surface guides and the design review checklist point here instead of keeping their own lists. Check every size marked for the surface you changed, in the languages its row names.
+
+| Viewport (CSS px) | What it stands for | Website | App | Hub | Languages |
+|---|---|---|---|---|---|
+| 320 × 568 | The narrowest phone | Yes | Yes | Yes | English, Spanish, Portuguese |
+| 375 × 812 | A common phone | Yes | Yes | Yes | English, Spanish, Portuguese |
+| 844 × 390 | A phone held sideways | Yes | When the screen can open in a browser tab | When the header, a dialog or a pinned bar changed | English, Spanish, Portuguese |
+| 768 × 1024 | A tablet, and the first width with the website's full header links | Yes | Yes | Yes | English, Spanish, Portuguese |
+| 1024 × 768 | A small laptop or a tablet held sideways | Yes | No | When the layout changes at 1024px | English, and the longer of Spanish and Portuguese |
+| 1280 × 800 | A laptop | Yes | Yes | Yes | English, and the longer of Spanish and Portuguese |
+| 1440 × 900 | A desktop | Yes | No | No | English, and the longer of Spanish and Portuguese |
+
+Where a row asks for the longer of Spanish and Portuguese, use the one that takes more room in the text you are checking. The surface guides follow this table.
+
+At each size, in each language its row names:
+
+- **Use the translated text.** Switch the language and reload, so the first paint is translated too. English stretched with filler does not show where a Spanish or Portuguese word breaks.
+- **The header holds.** The logo, links, actions and menu button do not overlap, clip or wrap onto a second line, and an open menu reaches its last item.
+- **The hero and the header do not collide.** The card starts below the header, and its title, lede and actions stay inside it. On a short screen the page grows and scrolls; nothing slides under the header or off the top.
+- **Nothing is cut off.** The page does not scroll sideways, no label loses its end unless its guide says it truncates, and no pinned bar covers the last item or the focused control.
+
+A phone held sideways is wide and short: at 844px it takes the layout for 640px and up, and the website's full header links, with only 390px of height. A narrow portrait check does not cover it.
+
+**Resizing is not a phone.** These sizes check layout in a resized or emulated browser. Browser bars, safe areas, the on-screen keyboard, touch and the installed app need a physical phone, and a surface guide that asks for one still does. Say which you used, label it under `AGENTS.md` § Browser Evidence, and never report an emulated size as a phone. The captures a pull request shows stay at 375 and 1280 wide; add one for any other size where the layout changed or a check failed.
+
+**A size is not a browser version.** This table says how wide a layout is checked, not which browsers must run it. Other files own that:
+
+- **Shipped today (V2):** the minimum in [`scripts/lib/browser-support.mjs`](scripts/lib/browser-support.mjs), which the V3 direction below leaves unchanged.
+- **V3 direction:** Chromium 137 on desktop and Android, and iOS 18.4, with Firefox 128 unchanged. The owner's decision is D212 in the V3 [decision log](.plans/ideas/green-goods-local/spec.md#decision-log); the spec's [MVP contract](.plans/ideas/green-goods-local/spec.md#mvp-contract) states the floor, and its [device evidence rules](.plans/ideas/green-goods-local/eval.md#supplemental-performance-quality-and-device-evidence-d212d214) say what to test. It is a direction, not proven support: the [C0a and C0b](.plans/ideas/green-goods-local/plan.todo.md#step-reference) compatibility proof is still pending.
+- **The 2 GB phone:** D212's one speed check on a real 2 GB phone is advisory. It does not replace the browser compatibility proof or any device, offline, hotspot, privacy, custody, recovery or release gate.
+
 ## Do's and Don'ts
 
 **Do:**

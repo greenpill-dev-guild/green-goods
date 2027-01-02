@@ -105,6 +105,42 @@ export function issueSession(
   });
 }
 
+/** A session stands only while its own row, its account binding and its identity epoch all do. */
+const LIVE_SESSION = `
+  FROM app_access_grants g
+  JOIN account_bindings a ON a.id = g.account_binding_id AND a.status = 'active'
+  JOIN participants p ON p.id = g.participant_id AND p.identity_epoch = g.identity_epoch
+  WHERE g.state = 'active' AND g.expires_at > $now`;
+
+/**
+ * Whether a session resolved earlier still stands, as the same access: its participant, account,
+ * request, resource and identity epoch are all the ones it was resolved with. Work that awaited a
+ * chain read asks again in the transaction that acts on it: a sign-out, unlink or recovery may
+ * have committed meanwhile, and the read answered only for the account it was made for.
+ */
+export function sessionStands(core: ReportingCore, session: BrowserSession): boolean {
+  return (
+    core.db
+      .query(
+        `SELECT g.id ${LIVE_SESSION} AND g.id = $id AND g.participant_id = $participant
+           AND g.account_binding_id = $binding AND g.request_id = $request AND g.resource_id IS $resource
+           AND g.identity_epoch = $epoch AND a.participant_id = g.participant_id
+           AND a.account_address = $account AND a.account_kind = $kind`
+      )
+      .get({
+        id: session.accessId,
+        participant: session.participantId,
+        binding: session.accountBindingId,
+        request: session.request.id,
+        resource: session.request.resourceId,
+        epoch: session.identityEpoch,
+        account: session.account,
+        kind: session.accountKind,
+        now: core.clock.now(),
+      }) !== null
+  );
+}
+
 /** Resolves a session cookie; mutations also pass the CSRF token bound to that session. */
 export function sessionFromToken(
   core: ReportingCore,
@@ -114,11 +150,8 @@ export function sessionFromToken(
   const row = core.db
     .query(
       `SELECT g.id, g.participant_id, g.account_binding_id, g.request_id, g.identity_epoch, g.expires_at, g.csrf_token_hash,
-              a.account_address, a.account_kind, a.status AS account_status, p.identity_epoch AS current_epoch
-       FROM app_access_grants g
-       JOIN account_bindings a ON a.id = g.account_binding_id
-       JOIN participants p ON p.id = g.participant_id
-       WHERE g.session_token_hash = $hash AND g.state = 'active' AND g.expires_at > $now`
+              a.account_address, a.account_kind
+       ${LIVE_SESSION} AND g.session_token_hash = $hash`
     )
     .get({ hash: hashSecret(sessionToken), now: core.clock.now() }) as {
     id: string;
@@ -130,11 +163,8 @@ export function sessionFromToken(
     csrf_token_hash: string;
     account_address: `0x${string}`;
     account_kind: "eoa" | "kernel";
-    account_status: string;
-    current_epoch: number;
   } | null;
-  if (!row || row.account_status !== "active" || row.current_epoch !== row.identity_epoch)
-    return null;
+  if (!row) return null;
   if (csrfToken !== undefined && hashSecret(csrfToken) !== row.csrf_token_hash) return null;
   const request = requestById(core, row.request_id);
   if (!request) return null;

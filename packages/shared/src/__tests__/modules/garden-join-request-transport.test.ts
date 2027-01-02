@@ -418,10 +418,33 @@ describe("garden join request transport", () => {
     await expect(
       gardenJoinRequestTransport.stewardGrant(signIn, "https://agent.example")
     ).resolves.toEqual({ token: "steward.grant", expiresAt: 4_000_000_000 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://agent.example/public/join-requests/steward-grant",
+      expect.objectContaining({ method: "POST" })
+    );
     fetchMock.mockImplementationOnce(async () => Response.json({ ok: true, grant: { token: "" } }));
     await expect(
       gardenJoinRequestTransport.stewardGrant(signIn, "https://agent.example")
     ).rejects.toThrow("Invalid steward read grant.");
+    vi.unstubAllGlobals();
+  });
+
+  it("answers a request at its own encoded address", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ ok: true, request: { id: "request/1", state: "declined" } })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await gardenJoinRequestTransport.resolve(
+      GARDEN,
+      "request/1",
+      { action: "decline", expectedRevision: 0, reason: "Full" },
+      { ...proof, action: "decline", requestId: "request/1", expectedRevision: 0 },
+      "https://agent.example"
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      `https://agent.example/public/gardens/${GARDEN}/join-requests/request%2F1/resolve`,
+      expect.objectContaining({ method: "POST" })
+    );
     vi.unstubAllGlobals();
   });
 

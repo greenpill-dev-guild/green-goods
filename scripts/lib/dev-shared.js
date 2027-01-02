@@ -388,35 +388,34 @@ export function readPinnedMiseTools(cwd = process.cwd()) {
 
 const EXACT_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 
+const TOOL_LABELS = { node: "Node", bun: "Bun", foundry: "Foundry" };
+
 /**
- * The exact Node version `.mise.toml` pins. CI installs this version, and the
- * validation policy blocks every check whose toolchain differs from it, so
- * setup and the doctor report against the pin instead of a floor of their own.
+ * The exact version `.mise.toml` pins for `node`, `bun` or `foundry`. It is the
+ * only authority for the local verdict: setup, the doctor, the session hook and
+ * the validation selector all compare against it, and copies elsewhere (CI,
+ * Dockerfiles, packageManager) are mirrors workflow-performance-parity guards.
  */
+export function readPinnedToolVersion(tool, cwd = process.cwd()) {
+  const pinned = readPinnedMiseTools(cwd)[tool] ?? "";
+  if (!EXACT_VERSION_PATTERN.test(pinned)) {
+    throw new Error(`.mise.toml must pin ${TOOL_LABELS[tool] ?? tool} to an exact x.y.z version`);
+  }
+  return pinned;
+}
+
 export function readPinnedNodeVersion(cwd = process.cwd()) {
-  const pinned = (pinnedMiseTools(cwd).node ?? "").replace(/^v/, "");
-  if (!EXACT_VERSION_PATTERN.test(pinned)) {
-    throw new Error(".mise.toml must pin Node to an exact x.y.z version");
-  }
-  return pinned;
+  return readPinnedToolVersion("node", cwd);
 }
 
-/**
- * The exact Bun version `.mise.toml` pins. CI and packageManager enforce this
- * exact release so lockfiles and contract tooling stay aligned.
- */
 export function readPinnedBunVersion(cwd = process.cwd()) {
-  const pinned = (pinnedMiseTools(cwd).bun ?? "").replace(/^v/, "");
-  if (!EXACT_VERSION_PATTERN.test(pinned)) {
-    throw new Error(".mise.toml must pin Bun to an exact x.y.z version");
-  }
-  return pinned;
+  return readPinnedToolVersion("bun", cwd);
 }
 
 /**
- * The lowest Node `package.json` engines accepts. `.mise.toml` names one exact
- * version, but engines is what declares the supported range, so a contributor
- * inside it is not stopped and one below it is.
+ * The lowest Node `package.json` engines accepts. Engines is the range node-cli
+ * may launch in, for hosts such as Vercel that choose their own 22.x patch. It
+ * is not the local verdict, which is the exact `.mise.toml` pin.
  */
 export function readEnginesNodeFloor(cwd = process.cwd()) {
   const manifest = JSON.parse(readFileSync(path.join(cwd, "package.json"), "utf8"));
@@ -438,6 +437,7 @@ function isAtLeastVersion(version, floor) {
   return patch >= floorPatch;
 }
 
+/** True when node-cli may launch under `version`: the pinned major, at or above the engines floor. */
 export function isAcceptedNodeVersion(version, { pinned, minimum } = {}) {
   if (!version || !pinned) return false;
   const major = majorVersion(version);
@@ -514,19 +514,16 @@ function pinnedBunCandidates(pinned, env) {
 }
 
 /**
- * Compare the Node that runs this repository's scripts against the toolchain
- * this repository accepts, as `"matched"`, `"mismatched"`, or `"unknown"`.
+ * Compare the Node that runs this repository's scripts against the exact
+ * version `.mise.toml` pins, as `"matched"`, `"mismatched"`, or `"unknown"`.
  *
- * The accepted range is `package.json` engines, whose upper bound is the pinned
- * major: a contributor on the engines floor is not stopped, a different major
- * is, and so is a version below the floor even when its major matches. `fix`
- * prefers a PATH change when mise already holds the pinned version, because
- * that is the entire repair on a machine whose mise shims sit behind another
- * Node.
+ * Another patch of the same major is a mismatch, because the validation
+ * selector blocks every check on it. `fix` prefers a PATH change when mise
+ * already holds the pinned version, because that is the entire repair on a
+ * machine whose mise shims sit behind another Node.
  */
 export function inspectPinnedNode({
   pinned,
-  minimum,
   env = process.env,
   bunRuntime = process.versions.bun ?? "",
   interpreterNode = process.versions.node ?? "",
@@ -534,7 +531,6 @@ export function inspectPinnedNode({
   probe = probeNodeVersion,
   exists = executableExists,
 } = {}) {
-  const pinnedMajor = majorVersion(pinned);
   // Outside Bun the interpreter running this script is the `node` the machine
   // resolved for it, so read it directly: no probe is cheaper or more accurate.
   // Under `bun run` (or when inspecting a candidate PATH explicitly) walk PATH
@@ -542,14 +538,13 @@ export function inspectPinnedNode({
   const detected = checkPath || bunRuntime
     ? firstNodeOnPath({ env, probe, exists })
     : { path: "", version: interpreterNode };
-  const major = majorVersion(detected.version);
-  const accepted = (version) => isAcceptedNodeVersion(version, { pinned, minimum });
-  const state = major === null ? "unknown" : accepted(detected.version) ? "matched" : "mismatched";
+  const isPinned = (version) => version === pinned;
+  const state = majorVersion(detected.version) === null ? "unknown" : isPinned(detected.version) ? "matched" : "mismatched";
 
   const installed = state === "matched"
     ? detected.path
     : findCompatibleNode({
-        isSupported: accepted,
+        isSupported: isPinned,
         candidates: pinnedNodeCandidates(pinned, env),
         probe,
         exists,
@@ -564,9 +559,7 @@ export function inspectPinnedNode({
     detail: state === "matched"
       ? `v${detected.version}${where}; .mise.toml pins ${pinned}.`
       : state === "mismatched"
-        ? major === pinnedMajor
-          ? `v${detected.version}${where}; package.json engines requires >=${minimum}, and .mise.toml pins ${pinned}.`
-          : `v${detected.version}${where}; .mise.toml pins ${pinned} and CI runs that major only.`
+        ? `v${detected.version}${where}; .mise.toml pins ${pinned}, the exact version CI runs.`
         : detected.path
           ? `Node at ${detected.path} answered no version; .mise.toml pins ${pinned}.`
           : `No Node on PATH outside Bun's shim; .mise.toml pins ${pinned}.`,
@@ -574,7 +567,7 @@ export function inspectPinnedNode({
       ? ""
       : installed
         ? `Put the pinned Node first on PATH: export PATH="${path.dirname(installed)}:$PATH"`
-        : `Install Node ${pinnedMajor}: run mise install from the repository root, or install ${pinned} from nodejs.org.`,
+        : `Install Node ${pinned}: run mise install from the repository root, or install that version from nodejs.org.`,
     // `bun run` scripts execute under Bun's node shim, so name the interpreter
     // whose reported version this check deliberately ignored.
     runtimeNote: !checkPath && bunRuntime

@@ -15,9 +15,8 @@ const bun = spawnSync("command -v bun", { shell: true, encoding: "utf8" }).stdou
 const setupArguments = ["--profile", "isolated", "--install", "skip", "--env-mode", "skip"];
 const pinnedNode = readPinnedNodeVersion(projectRoot);
 const pinnedBun = readPinnedBunVersion(projectRoot);
-// The lowest Node the repository accepts. Using it rather than the pin proves
-// the gate opens across the whole engines range, not just on one exact version.
-const lowestAcceptedNode = readEnginesNodeFloor(projectRoot);
+// Inside package.json engines but not the pin, so setup and the doctor must refuse it.
+const enginesFloorNode = readEnginesNodeFloor(projectRoot);
 // A major no Node release will ever carry, so the mismatch cannot depend on
 // which Node the host installed.
 const foreignNode = "99.0.0";
@@ -44,7 +43,7 @@ function doctorWorkspace(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), "gg-doctor-node-pin-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts/dev"), { recursive: true });
-  for (const file of [".mise.toml", "package.json", "scripts/dev/doctor.js"]) {
+  for (const file of [".mise.toml", "package.json", "scripts/dev/doctor.js", "scripts/dev/setup.js"]) {
     copyFileSync(path.join(projectRoot, file), path.join(root, file));
   }
   for (const file of ["scripts/lib", "scripts/contracts", "scripts/dev/surface-leases.mjs"]) {
@@ -94,18 +93,36 @@ test("fresh public baseline needs no secrets and reruns preserve an existing env
   }
 });
 
-test("setup stops when the Node major differs from the .mise.toml pin", (t) => {
-  const mismatched = runUnderBun(t, "setup.js", setupArguments, foreignNode);
-  assert.equal(mismatched.status, 1, mismatched.stdout);
-  assert.match(mismatched.stdout, new RegExp(`Node\\.js v${foreignNode}`));
-  assert.match(mismatched.stdout, new RegExp(`\\.mise\\.toml pins ${pinnedNode}`));
-  assert.match(mismatched.stdout, /Missing required dependencies/);
+test("setup stops on every Node other than the exact .mise.toml pin", (t) => {
+  for (const version of [foreignNode, enginesFloorNode]) {
+    const mismatched = runUnderBun(t, "setup.js", setupArguments, version);
+    assert.equal(mismatched.status, 1, mismatched.stdout);
+    assert.ok(mismatched.stdout.includes(`Node.js v${version}`), mismatched.stdout);
+    assert.ok(mismatched.stdout.includes(`.mise.toml pins ${pinnedNode}`), mismatched.stdout);
+    assert.match(mismatched.stdout, /Missing required dependencies/);
+  }
 
-  // The engines floor opens the gate: a version inside the accepted range but
-  // below the exact pin is not a stop.
-  const matched = runUnderBun(t, "setup.js", setupArguments, lowestAcceptedNode);
-  assert.match(matched.stdout, new RegExp(`Node\\.js v${lowestAcceptedNode.replaceAll(".", "\\.")}`));
+  const matched = runUnderBun(t, "setup.js", setupArguments, pinnedNode);
+  assert.ok(matched.stdout.includes(`Node.js v${pinnedNode}`), matched.stdout);
   assert.doesNotMatch(matched.stdout, /Missing required dependencies/);
+});
+
+test("setup and the doctor refuse a missing or inexact Node or Bun pin", (t) => {
+  const workspace = doctorWorkspace(t);
+  const cases = [
+    ["Node", 'bun = "1.4.4"'],
+    ["Node", 'node = "22"\nbun = "1.4.4"'],
+    ["Bun", 'node = "22.23.4"'],
+    ["Bun", 'node = "22.23.4"\nbun = "latest"'],
+  ];
+  for (const [tool, pins] of cases) {
+    writeFileSync(path.join(workspace, ".mise.toml"), `[tools]\nfoundry = "1.7.1"\n${pins}\n`);
+    for (const [script, args] of [["setup.js", setupArguments], ["doctor.js", ["--profile", "web", "--json"]]]) {
+      const result = spawnSync(process.execPath, [`scripts/dev/${script}`, ...args], { cwd: workspace, encoding: "utf8" });
+      assert.equal(result.status, 1, `${script}: ${pins}`);
+      assert.ok(result.stderr.includes(`.mise.toml must pin ${tool} to an exact x.y.z version`), result.stderr);
+    }
+  }
 });
 
 test("the doctor reports the Node on PATH against the pin, not Bun's emulated version", (t) => {
@@ -117,18 +134,21 @@ test("the doctor reports the Node on PATH against the pin, not Bun's emulated ve
   };
 
   const mismatched = runUnderBun(t, "doctor.js", ["--profile", "web", "--json"], foreignNode);
-  const failed = nodeCheck(mismatched);
-  assert.equal(failed.level, "fail");
-  assert.match(failed.detail, new RegExp(`v${foreignNode}`));
-  assert.match(failed.detail, new RegExp(`\\.mise\\.toml pins ${pinnedNode}`));
-  assert.ok(failed.fix, "a mismatch names the repair");
+  const nearPin = runUnderBun(t, "doctor.js", ["--profile", "web", "--json"], enginesFloorNode);
+  for (const [version, result] of [[foreignNode, mismatched], [enginesFloorNode, nearPin]]) {
+    const failed = nodeCheck(result);
+    assert.equal(failed.level, "fail", version);
+    assert.ok(failed.detail.includes(`v${version}`), failed.detail);
+    assert.ok(failed.detail.includes(`.mise.toml pins ${pinnedNode}`), failed.detail);
+    assert.ok(failed.fix, "a mismatch names the repair");
+  }
   // Without this the report passes off Bun's emulated Node version as the machine's.
   assert.match(
     JSON.parse(mismatched.stdout).results.find((entry) => entry.check === "runtime:bun").detail,
     /Bun .* emulates Node/
   );
 
-  const matched = nodeCheck(runUnderBun(t, "doctor.js", ["--profile", "web", "--json"], lowestAcceptedNode));
+  const matched = nodeCheck(runUnderBun(t, "doctor.js", ["--profile", "web", "--json"], pinnedNode));
   assert.equal(matched.level, "pass");
   assert.equal(matched.fix, "");
 });
@@ -355,11 +375,11 @@ test("node-cli prepends pinned mise Bun on PATH and refuses mismatched Bun when 
   const nodeFailure = formatUnsupportedNodeMessage({
     nodeVersion: "24.20.0",
     pinnedNode,
-    minimumNode: lowestAcceptedNode,
+    minimumNode: enginesFloorNode,
     probeFailures: [{ candidate: "/mise/shims/node", kind: "error", detail: "exited with status 1 (untrusted)" }],
   });
   assert.match(nodeFailure, /Node 24\.20\.0 is not supported/);
-  assert.match(nodeFailure, new RegExp(`\\.mise\\.toml.*>=${lowestAcceptedNode.replaceAll(".", "\\.")}`));
+  assert.match(nodeFailure, new RegExp(`\\.mise\\.toml.*>=${enginesFloorNode.replaceAll(".", "\\.")}`));
   assert.match(nodeFailure, /mise exec --/);
   assert.match(nodeFailure, /\/mise\/shims\/node: exited with status 1 \(untrusted\)/);
 });

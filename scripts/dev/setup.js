@@ -24,7 +24,6 @@ import {
   inspectPinnedBun,
   inspectPinnedNode,
   inspectPinnedSubmodules,
-  readEnginesNodeFloor,
   readPinnedBunVersion,
   readPinnedNodeVersion,
   resolveSubmoduleSetupAction,
@@ -34,7 +33,6 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const requiredFoundryVersion = readPinnedFoundryVersion(projectRoot);
 const requiredNodeVersion = readPinnedNodeVersion(projectRoot);
 const requiredBunVersion = readPinnedBunVersion(projectRoot);
-const minimumNodeVersion = readEnginesNodeFloor(projectRoot);
 
 const validProfiles = new Set(["host", "isolated", "cloud"]);
 const validInstallModes = new Set(["auto", "always", "skip"]);
@@ -326,13 +324,13 @@ function checkFoundryVersion() {
 }
 
 /**
- * Setup is the first command a new contributor runs, so a Node whose major
- * differs from the pin stops it here rather than surfacing later as a CI
+ * Setup is the first command a new contributor runs, so any Node other than
+ * the exact pin stops it here rather than surfacing later as a CI
  * failure or as every validation check reporting `blocked:toolchain.node`.
  * An undetectable version only warns: it is not evidence of a wrong Node.
  */
 function checkNodeVersion() {
-  const node = inspectPinnedNode({ pinned: requiredNodeVersion, minimum: minimumNodeVersion });
+  const node = inspectPinnedNode({ pinned: requiredNodeVersion });
   if (node.runtimeNote) log.info(node.runtimeNote);
   if (node.state === "matched") {
     log.success(`Node.js ${node.detail}`);
@@ -494,7 +492,7 @@ console.log("");
 if (!hasNode || bunStatus === "mismatched" || bunStatus === "unknown" || !hasGit) {
   log.error("Missing required dependencies. Install them and try again.\n");
   console.log(`${c.dim}Required:${c.reset}
-  • Node.js ${minimumNodeVersion} or later in the same major (.mise.toml pins ${requiredNodeVersion}): mise install, or https://nodejs.org
+  • Node.js ${requiredNodeVersion} (.mise.toml pin): mise install, or https://nodejs.org
   • Bun ${requiredBunVersion} (.mise.toml pin): mise install, or mise exec -- <command>
   • Git: https://git-scm.com\n`);
   process.exit(1);

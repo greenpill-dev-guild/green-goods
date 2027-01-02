@@ -21,6 +21,11 @@ export {
   validateGardenJoinProofEnvelope,
   validateGardenJoinStewardGrantProof,
 } from "./join-request-proof";
+export {
+  buildGardenJoinRequestPath,
+  buildGardenJoinRequestResolvePath,
+  GARDEN_JOIN_REQUEST_ROUTES,
+} from "./routes";
 
 export const GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE = 25;
 export const GARDEN_JOIN_REQUEST_MAX_PAGE_SIZE = 100;

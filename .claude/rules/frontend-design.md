@@ -142,7 +142,7 @@ on narrow viewports; `AdminDialog`'s `standard` and `confirm` variants draw the 
 `SheetHeader` at every width (flows and the palette keep their own header), and every
 dialog's footer the shared `SheetActions` (DL-117, DL-190); consumers must NOT restate `max-w-*` overrides (the admin
 `AdminDialogStandard.guard` test fails ad-hoc `max-w-*` on AdminDialog). Only a hand-rolled
-modal (avoid building these) needs `max-w-[calc(100vw-2rem)] sm:max-w-lg` to survive 375px.
+modal (avoid building these) needs `max-w-[calc(100vw-2rem)] sm:max-w-lg` to survive 320px.
 
 A Hub dialog's or flow's footer is the shared `SheetActions` bar (DL-189): 40px buttons 8px apart,
 the main action on top when they stack below 640px and rightmost from it, Cancel outlined, Back

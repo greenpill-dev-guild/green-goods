@@ -35,7 +35,6 @@ import {
   inspectPinnedSubmodules,
   majorVersion,
   profileRequiresContractSubmodules,
-  readEnginesNodeFloor,
   readPinnedBunVersion,
   readPinnedNodeVersion,
 } from "../lib/dev-shared.js";
@@ -48,7 +47,6 @@ const projectRoot = path.resolve(__dirname, "../..");
 const requiredFoundryVersion = readPinnedFoundryVersion(projectRoot);
 const requiredNodeVersion = readPinnedNodeVersion(projectRoot);
 const requiredBunVersion = readPinnedBunVersion(projectRoot);
-const minimumNodeVersion = readEnginesNodeFloor(projectRoot);
 
 
 const profileLabels = {
@@ -229,9 +227,9 @@ function checkPlatform() {
   });
 }
 
-// A Node outside the range package.json engines accepts is a failure, not a
-// warning: CI installs the pinned major only, and the validation policy blocks
-// every local check whose toolchain differs from it. An unreadable version
+// Any Node other than the exact .mise.toml pin is a failure, not a warning: CI
+// installs that version only, and the validation selector blocks every local
+// check whose toolchain differs from it. An unreadable version
 // warns instead, because it is not evidence of a wrong Node.
 const nodeLevels = { matched: "pass", mismatched: "fail", unknown: "warn" };
 const nodeTitles = {
@@ -241,7 +239,7 @@ const nodeTitles = {
 };
 
 function checkPinnedNode() {
-  const node = inspectPinnedNode({ pinned: requiredNodeVersion, minimum: minimumNodeVersion });
+  const node = inspectPinnedNode({ pinned: requiredNodeVersion });
   if (node.runtimeNote) {
     add("info", "Bun is running this check", node.runtimeNote, "", { check: "runtime:bun" });
   }

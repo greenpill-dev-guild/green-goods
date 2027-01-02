@@ -192,6 +192,19 @@ export function createPwaShellAssetsPlugin(): Plugin {
         }
       }
 
+      // A script a shell chunk loads by address, not by import, is an emitted asset the chunk
+      // graph does not reach: the photo compressor's worker library. Preparing a photo offline
+      // needs it, so it rides the offline-ready tier.
+      const shellCode = [...criticalFiles, ...priorityFiles, ...tailFiles].map(
+        (fileName) => chunksByFile.get(fileName)?.code ?? ""
+      );
+      for (const { type, fileName } of entries) {
+        if (type !== "asset" || !fileName.endsWith(".js")) continue;
+        // A build served from any folder names the file without its path.
+        const name = fileName.slice(fileName.lastIndexOf("/") + 1);
+        if (shellCode.some((code) => code.includes(name))) priorityFiles.add(fileName);
+      }
+
       // Anything required by the boot and signed-in route closure remains
       // critical even when a deferred feature happens to share the chunk, and
       // an asset the offline-ready tier needs is never left to the tail.

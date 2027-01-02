@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildGardenJoinProofMessage,
+  buildGardenJoinRequestPath,
+  buildGardenJoinRequestResolvePath,
   decodeGardenJoinAuthorization,
   encodeGardenJoinAuthorization,
+  GARDEN_JOIN_REQUEST_ROUTES,
   validateCreateGardenJoinRequest,
   validateGardenJoinProofEnvelope,
 } from "../../public-contracts/join-requests";
@@ -23,6 +26,40 @@ const proof = {
   expiresAt: issuedAt + 300,
   signature: `0x${"cd".repeat(65)}` as const,
 };
+
+describe("garden join request routes", () => {
+  // Written out on purpose: deployed browsers and the Agent already speak these paths.
+  it("keeps the published paths", () => {
+    expect(GARDEN_JOIN_REQUEST_ROUTES).toEqual({
+      availability: "/public/features/garden-join-requests",
+      collection: "/public/gardens/:garden/join-requests",
+      count: "/public/gardens/:garden/join-requests/count",
+      mine: "/public/gardens/:garden/join-requests/me",
+      resolve: "/public/gardens/:garden/join-requests/:requestId/resolve",
+      stewardGrant: "/public/join-requests/steward-grant",
+    });
+  });
+
+  it("fills the garden in lower case and keeps the request ID's own case", () => {
+    const mixedCase = "0xABCDEFabcdef1111111111111111111111111111" as const;
+    const base = `/public/gardens/${mixedCase.toLowerCase()}/join-requests`;
+    expect(buildGardenJoinRequestPath("collection", mixedCase)).toBe(base);
+    expect(buildGardenJoinRequestPath("count", mixedCase)).toBe(`${base}/count`);
+    expect(buildGardenJoinRequestPath("mine", mixedCase)).toBe(`${base}/me`);
+    expect(buildGardenJoinRequestResolvePath(mixedCase, "Request-1")).toBe(
+      `${base}/Request-1/resolve`
+    );
+  });
+
+  it("keeps a request ID with reserved or replacement characters in one segment", () => {
+    for (const requestId of ["a/b?c#d", ":garden", "$&$'", "50% ñ"]) {
+      const segments = buildGardenJoinRequestResolvePath(garden, requestId).split("/");
+      expect(segments).toHaveLength(7);
+      expect(segments[3]).toBe(garden);
+      expect(decodeURIComponent(segments[5]!)).toBe(requestId);
+    }
+  });
+});
 
 describe("garden join request public contract", () => {
   it("preserves the exact legacy membership signing bytes when kind is omitted", () => {
