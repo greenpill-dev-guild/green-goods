@@ -1,6 +1,39 @@
 # V3 Web Performance and Device Test Plan
 
-**1 January 2027. Review proposal, not a release decision.** The App is slow even in today's fast mobile lab. Building all seven slices by 3 January is an implementation target; it does not establish performance, recovery, safety, or pilot readiness. This companion to [the V3 plan](../plan.todo.md) and [evaluation](../eval.md) records what is known, what to build first and what needs proof. It does not change D97, D139, E26, E47, E44, any other acceptance gate, or the existing browser minimum. No product code changed for this audit.
+**1 January 2027. Eight owner decisions confirmed; implementation and release proof remain open.** The App is slow even in today's fast mobile lab. Building all seven slices by 3 January is an implementation target; it does not establish performance, recovery, safety, or pilot readiness. This companion to [the V3 plan](../plan.todo.md) and [evaluation](../eval.md) records what is known, what to build first and what needs proof. It records the approved V3 browser-floor direction separately from the currently shipped minimum. D97, E26, E47, E44 and all other acceptance gates remain unchanged. No product code changed for this audit.
+
+## Owner Decisions — 1 January 2027
+
+All eight selections in the Performance & Device Atlas decision export were confirmed as intentional. These are approved directions, not completed implementation or qualification.
+
+| Decision | Scope and next proof |
+| --- | --- |
+| 1 · Real 2 GB phone speed check | Advisory/non-blocking performance observation only. Measure repeatable speed and memory on one physical 2 GB target; existing functional offline, device, hotspot, custody, privacy and release gates remain independent and mandatory. |
+| 2 · Higher V3 browser floor | Approve D139's Chromium 137 and iOS 18.4; Firefox 128 unchanged. Ship an accessible translated update/fallback path for unsupported devices, feature-detect capabilities and preserve manual/native interactions. Do not change the current deployed V2 floor or infer OS/update support from version; verify actual browsers. |
+| 3 · Real elapsed E26 | Fourteen actual days regardless of January 3 implementation target, not accelerated or simulated. |
+| 4 · December 30 speed fixes into alpha | Approved integration direction now, through normal reviewed PR/current-head CI protection. Verify exact changes and avoid unrelated diff, no automatic merge or deployment. |
+| 5 · Private photo execution boundary | No third-party executable code near private photos. Self-host the compressor worker and offline assets; add a strict CSP, verify metadata stripping and no network fallback, preserve native photo handling. |
+| 6 · Hold PRD-1764 | Explain mock-auth Home regression (3.47 to 6.63 s), rerun signed-in/cold/warm cases before closure; keep existing startup cap and normal regressions. |
+| 7 · RxDB installation direction | Owner approves proceeding in principle with RxDB structured records plus bounded resumable media lane. First reconcile pinned RxDB 17.8.0 / Dexie 4.4.7 peer/storage paths and known dependency/security findings; frozen lockfile, portability and formal E26/E47 proof remain prerequisites to adoption, with independent receipt/authority/device gates. No dependency install or product build is performed by this report. |
+| 8 · Optional model on <4 GB devices | Offer only if integrated App device memory/heat/battery, accuracy and offline lifecycle tests pass. TinyASR is the separately approved first implementation candidate; no forced load, unsafe-eval or cloud fallback. Always retain original audio, manual review and typed capture. |
+
+[Unified Green Goods V3 project](https://linear.app/green-goods/project/green-goods-v3-6791e32f4fcf) holds the original interface milestones and seven build slices; Grove and release gates remain separate.
+
+### Complete ranked improvement list
+
+1. Self-host photo compression worker and strict CSP (PRD-1763).
+2. Retry persistent-storage request after install/standalone launch; preserve refusal and fallback (slices 1/5).
+3. Save recording chunks incrementally; evaluate 32 kbps in EN/ES/PT, optional wake lock (PRD-803).
+4. Add calibrated budget-phone CI profile, keep existing lab trend (PRD-1040/PRD-1654).
+5. Render useful sign-in HTML first (PRD-1764).
+6. Tune shell asset concurrency only after verifying responsiveness (PRD-1764).
+7. Use shared abort helper for public steward claims (PRD-1489 is historical Done; follow-up remains a proposal unless covered in a current issue).
+8. Translate recorder controls for ES/PT (PRD-803 / Slice 1 scope).
+9. Trust write failure over estimated quota; truthful saved state and recovery (slices 1/5).
+10. Evaluate non-urgent list filtering/search updates after profiling (PRD-1040).
+11. Compare Hub tab-rail scroll timeline with fallback, preserving accessibility (RESR-134).
+
+No new issue is implied by this list. Confirm uncovered items against existing V3 slice scopes before creating a bounded follow-up.
 
 ## Baseline and proposed budgets
 
@@ -32,15 +65,15 @@ There is **no controlled measurement across any of the ten evidence areas on a r
 | 5 | Render sign-in as useful HTML before optional JS; lazy-load nonessential paths; tune shell fetching | [PRD-1764](https://linear.app/green-goods/issue/PRD-1764), slices 1 and 7 | Do not raise startup cap; PR #2274's local mock-auth Home readiness regressed from 3.47 to 6.63 s while Login improved. Explain before closure. Retest wallet/older passkeys, returning sessions, account switch, offline reload, locales, drafts and explicit queued upload. Report offline readiness and first wallet open, not just LCP. Fetch batches only if first interaction does not regress. |
 | 6 | Prefer platform features with progressive, tested fallbacks rather than more framework code | [RESR-134](https://linear.app/green-goods/issue/RESR-134), slices 2 and 6 | For Hub tab fade, compare scroll timeline with existing behavior, no CSS scroll-state-only dependency. Use shared abort fallback for the public claim form. Defer list re-renders only after traces. Preserve native touch/scroll/pull-to-refresh, zoom, focus return, keyboard access, reduced motion and all locales. |
 
-The code audit was pinned to [develop d4f33bc3](https://github.com/greenpill-dev-guild/green-goods/tree/d4f33bc3b65c032c584cf4e20226fb6bb0a9edb0). Later changes through b0ccb7959 were tests/docs/QA, not a fresh performance proof. The audited alpha was behind develop and lacked recent speed fixes; taking those fixes into alpha is a separate integration decision, not authorized by this document.
+The code audit was pinned to [develop d4f33bc3](https://github.com/greenpill-dev-guild/green-goods/tree/d4f33bc3b65c032c584cf4e20226fb6bb0a9edb0). Later changes through b0ccb7959 were tests/docs/QA, not a fresh performance proof. The audited alpha was behind develop and lacked recent speed fixes; the owner has approved bringing the December 30 speed fixes into alpha now through ordinary reviewed PR and CI gates; this report does not merge or deploy them.
 
 ## Device and browser evidence
 
-The existing supported minimum (Chromium 111, Firefox 128, iOS 16.4) stays unchanged. V3's proposed Chromium 137 and iOS 18.4 floor remains open until compatibility tests and explicit decision. New HTML/CSS/browser APIs must use feature detection and accessible fallback. In particular, iPhone 8/X stop at iOS 16; WebGPU availability depends on OS, GPU and browser, not just CPU or RAM. Do not depend on WebGPU or on-device speech for basic use. Preserve typing, local capture and manual sharing; model download is optional and shown before consent. Audio remains the original record.
+The currently shipped supported minimum remains Chromium 111, Firefox 128 and iOS 16.4. The owner approved the V3 direction of Chromium 137 and iOS 18.4 (D139); Firefox 128 is unchanged by that choice. This requires compatibility and translated unsupported-browser update-screen proof before any target change. It is a browser capability floor, not a guarantee of device performance or an Android OS support/update commitment. New HTML/CSS/browser APIs must use feature detection and accessible fallback. In particular, iPhone 8/X stop at iOS 16; WebGPU availability depends on OS, GPU and browser, not just CPU or RAM. Do not depend on WebGPU or on-device speech for basic use. Preserve typing, local capture and manual sharing; model download is optional and shown before consent. Audio remains the original record.
 
 Suggested physical test devices (not tested, not a buying decision): one 2 GB Android from 2020–2023 and one 3–4 GB Android, test iOS/WebKit supported minimum and one current Android; existing [device benchmarks guidance](https://developer.android.com/topic/performance/benchmarking/benchmarking-in-ci). Examples in the audit include Redmi 9A, Galaxy A03 Core, Redmi A1, Galaxy A04e and Moto E13. Verify the actual device's OS/browser version and RAM at test time. No claim about prevalence.
 
-A physical phone check is proposed as a **non-blocking performance supplement** to D97's approved computer-based test plan. Obtain the device decision before scheduling it. CI/browser profiles can show logical behavior with repeatable network/clock and stand-ins; emulators/simulators can test installed lifecycle/permissions; real devices are needed to measure speed, camera/microphone, memory pressure, battery/heat and hotspot sync. Do not treat any of these as interchangeable or waive an existing rehearsal gate. Record fixture/build, browser/OS, installed or tab mode, storage free, network, battery, p50/p75/p90 and sample counts where applicable. No raw recordings, wallet identifiers, or private journal contents in evidence.
+The owner approved one real 2 GB phone speed check as a **non-blocking performance supplement** to D97's approved computer-based test plan. No device purchase or scheduling is authorized by this report. Functional physical-device, offline, hotspot, custody, privacy and release proofs remain mandatory where the existing plan requires them. CI/browser profiles can show logical behavior with repeatable network/clock and stand-ins; emulators/simulators can test installed lifecycle/permissions; real devices are needed to measure speed, camera/microphone, memory pressure, battery/heat and hotspot sync. Do not treat any of these as interchangeable or waive an existing rehearsal gate. Record fixture/build, browser/OS, installed or tab mode, storage free, network, battery, p50/p75/p90 and sample counts where applicable. No raw recordings, wallet identifiers, or private journal contents in evidence.
 
 ## Add performance checks by slice
 
