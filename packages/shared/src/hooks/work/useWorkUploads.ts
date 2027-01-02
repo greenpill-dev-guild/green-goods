@@ -43,7 +43,7 @@ import { type PressAccount, pressAccount, pressedByCurrentAccount } from "./work
  */
 export type ItemPreparation = "working" | "retrying" | "data-saver" | "connection" | "app-update";
 
-/** How many of a queued work's files have uploaded. */
+/** How many of a queued work's files have uploaded, identical files each counted. */
 export interface UploadProgress {
   uploaded: number;
   total: number;
@@ -104,10 +104,14 @@ const tapAttempts = new WeakMap<UploadTapRequest, PressAccount & { attemptId: st
 
 function uploadProgress(job: Job): UploadProgress | undefined {
   const checkpoint = (job.payload as WorkJobPayload).uploadCheckpoint;
-  if (checkpoint?.expectedFiles === undefined) return undefined;
-  const total = checkpoint.expectedFiles;
-  // Files uploaded before the work was edited stay in the checkpoint.
-  return { uploaded: Math.min(Object.keys(checkpoint.files).length, total), total };
+  if (!checkpoint?.expectedHashes) return undefined;
+  const { expectedHashes, files } = checkpoint;
+  // Each file the person added counts, though identical ones upload once. A file uploaded
+  // before the work was edited stays in the checkpoint and does not count.
+  return {
+    uploaded: expectedHashes.filter((hash) => files[hash]).length,
+    total: expectedHashes.length,
+  };
 }
 
 function summarize(

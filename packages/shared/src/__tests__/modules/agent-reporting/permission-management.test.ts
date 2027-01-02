@@ -3,6 +3,7 @@ import {
   custom,
   decodeFunctionData,
   encodeFunctionResult,
+  padHex,
   zeroAddress,
 } from "viem";
 import { arbitrum } from "viem/chains";
@@ -11,8 +12,13 @@ import {
   createPermissionReader,
   invalidatePermissionCall,
   KERNEL_PERMISSION_ABI,
+  KERNEL_REVOCATION_PIN,
   permissionValidationId,
 } from "../../../modules/agent-reporting/permission-management";
+import {
+  getPasskeyAccountRecipe,
+  KERNEL_033_PASSKEY_PROFILE,
+} from "../../../modules/auth/account-profile";
 
 const ACCOUNT = "0x00000000000000000000000000000000000000a1";
 const PERMISSION = "0x12345678";
@@ -58,7 +64,37 @@ function reader(
   return createPermissionReader(client as unknown as Parameters<typeof createPermissionReader>[0]);
 }
 
+function pinReader(
+  implementation: `0x${string}`,
+  getCode: () => Promise<`0x${string}` | undefined>
+) {
+  return createPermissionReader({
+    getStorageAt: async () => padHex(implementation, { size: 32 }),
+    getCode,
+    readContract: async () => 0,
+    getBlockNumber: async () => 0n,
+    getBlock: async () => ({ timestamp: 0n }),
+    getLogs: async () => [],
+  });
+}
+
 describe("independent Kernel owner recovery", () => {
+  // The revoke-all call raises the account's nonce. On Kernel 0.3.3, the version passkey recovery
+  // supports, that also breaks the owner's message signing, so the pin must refuse the account.
+  it("refuses a Kernel 0.3.3 account by its implementation address alone", async () => {
+    const { accountLogicAddress } = getPasskeyAccountRecipe(KERNEL_033_PASSKEY_PROFILE, 42161);
+    const direct = pinReader(accountLogicAddress as `0x${string}`, async () => {
+      throw new Error("the implementation address must refuse this account first");
+    });
+    await expect(direct.assertKernel(ACCOUNT)).rejects.toThrow("unsupported_account");
+  });
+  it.each([
+    ["missing", undefined],
+    ["different", "0x6000"],
+  ] as const)("refuses the pinned implementation when its code is %s", async (_, code) => {
+    const direct = pinReader(KERNEL_REVOCATION_PIN.implementation, async () => code);
+    await expect(direct.assertKernel(ACCOUNT)).rejects.toThrow("unsupported_account");
+  });
   it("rejects installed permissions without Kernel execution authority", async () => {
     expect((await reader({ executionAllowed: false }).permission(ACCOUNT, PERMISSION)).active).toBe(
       false

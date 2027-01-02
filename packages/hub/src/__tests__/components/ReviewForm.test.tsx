@@ -61,14 +61,6 @@ vi.mock("@green-goods/shared/components/ErrorBoundary/ErrorBoundary", () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@green-goods/shared/components/Form/ConfidenceSelector", () => ({
-  ConfidenceSelector: ({ onChange }: { value: number; onChange: (value: number) => void }) => (
-    <button type="button" onClick={() => onChange(2)}>
-      Set medium confidence
-    </button>
-  ),
-}));
-
 vi.mock("@green-goods/shared/components/Form/ControlPrimitives", () => ({
   Textarea: ({
     surface: _surface,
@@ -265,7 +257,7 @@ describe("ReviewForm", () => {
     expect(screen.queryByRole("button", { name: "Human verification" })).not.toBeInTheDocument();
     expect(screen.getByText("Confidence level")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
@@ -297,7 +289,7 @@ describe("ReviewForm", () => {
 
     renderReviewForm();
 
-    fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
@@ -314,7 +306,7 @@ describe("ReviewForm", () => {
     mockApprovalMutation.mutateAsync.mockRejectedValue(new Error("Transaction failed"));
 
     renderReviewForm(TEST_WORK, onSuccess);
-    fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
@@ -331,7 +323,7 @@ describe("ReviewForm", () => {
     mockApprovalMutation.mutateAsync.mockRejectedValue(new Error("User rejected the request"));
 
     renderReviewForm(TEST_WORK, onSuccess);
-    fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
@@ -347,7 +339,7 @@ describe("ReviewForm", () => {
     const onSuccess = vi.fn();
 
     renderReviewForm(TEST_WORK, onSuccess);
-    fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
@@ -358,7 +350,7 @@ describe("ReviewForm", () => {
     mockApprovalMutation.mutateAsync.mockReturnValue(new Promise((resolve) => (land = resolve)));
     const onSuccess = vi.fn();
     const { unmount } = renderReviewForm(TEST_WORK, onSuccess);
-    fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(mockApprovalMutation.mutateAsync).toHaveBeenCalledOnce());
 
@@ -375,7 +367,7 @@ describe("ReviewForm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
 
     expect(screen.queryByText("Choose a confidence level to approve.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
@@ -433,6 +425,30 @@ describe("ReviewForm", () => {
     });
   });
 
+  it("ADM-012 keeps the review and sends nothing when the reason is cancelled and the work closed", async () => {
+    const onSuccess = vi.fn();
+    const { unmount } = renderReviewForm(TEST_WORK, onSuccess);
+    fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Feedback/ }), {
+      target: { value: "Beds checked" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reject Work" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Reject Work" })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("radio", { name: "Medium confidence" })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: /Feedback/ })).toHaveValue("Beds checked");
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+
+    unmount();
+    expect(mockApprovalMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
   describe("with a batch to add to", () => {
     const addToBatch = () => screen.getByRole("button", { name: "Add to Batch" });
 
@@ -452,7 +468,7 @@ describe("ReviewForm", () => {
       renderReviewForm(TEST_WORK, onSuccess);
       expect(addToBatch()).toBeDisabled();
 
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
       fireEvent.change(screen.getByRole("textbox", { name: /Feedback/ }), {
         target: { value: "Lovely" },
       });
@@ -499,7 +515,7 @@ describe("ReviewForm", () => {
 
     it("uploads an audio note when the decision is made, so only its link is kept", async () => {
       renderReviewForm();
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
       fireEvent.click(screen.getByTestId("audio-recorder"));
       fireEvent.click(addToBatch());
 
@@ -527,7 +543,7 @@ describe("ReviewForm", () => {
         </IntlProvider>
       );
       const { rerender } = render(form(false));
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
       fireEvent.click(screen.getByTestId("audio-recorder"));
       fireEvent.click(addToBatch());
       await waitFor(() => expect(mockUploadFile).toHaveBeenCalledOnce());
@@ -555,7 +571,7 @@ describe("ReviewForm", () => {
         </IntlProvider>
       );
       const { rerender } = render(form(TEST_WORK));
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
       fireEvent.click(screen.getByTestId("audio-recorder"));
       fireEvent.click(addToBatch());
       await waitFor(() => expect(mockUploadFile).toHaveBeenCalledOnce());
@@ -585,7 +601,7 @@ describe("ReviewForm", () => {
         </IntlProvider>
       );
       const { rerender } = render(form(TEST_WORK, false));
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
       fireEvent.click(screen.getByTestId("audio-recorder"));
       fireEvent.click(addToBatch());
       await waitFor(() => expect(mockUploadFile).toHaveBeenCalledOnce());
@@ -606,7 +622,7 @@ describe("ReviewForm", () => {
       mockUploadFile.mockReturnValue(new Promise((resolve) => (finishUpload = resolve)));
       const onSuccess = vi.fn();
       const { unmount } = renderReviewForm(TEST_WORK, onSuccess);
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
       fireEvent.click(screen.getByTestId("audio-recorder"));
       fireEvent.click(addToBatch());
       await waitFor(() => expect(mockUploadFile).toHaveBeenCalledOnce());
@@ -623,7 +639,7 @@ describe("ReviewForm", () => {
       mockUploadFile.mockRejectedValue(new Error("offline"));
       const onSuccess = vi.fn();
       renderReviewForm(TEST_WORK, onSuccess);
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
       fireEvent.click(screen.getByTestId("audio-recorder"));
       fireEvent.click(addToBatch());
 
@@ -639,7 +655,7 @@ describe("ReviewForm", () => {
     ])("waits for %s before sending anything", (_name, state) => {
       Object.assign(mockReviewBatch, state);
       renderReviewForm();
-      fireEvent.click(screen.getByRole("button", { name: "Set medium confidence" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Medium confidence" }));
 
       expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();

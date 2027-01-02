@@ -3,7 +3,12 @@ import { encodeFunctionData, encodeFunctionResult, parseAbi } from "viem";
 import deployment from "../../packages/contracts/deployments/11155111-latest.json" with {
   type: "json",
 };
-import { mockClientBackend } from "../helpers/mock-backend";
+import {
+  MOCK_CLIENT_GARDEN,
+  mockClientBackend,
+  mockWorkEvidence,
+  mockWorkWithEvidence,
+} from "../helpers/mock-backend";
 import { AdminTestHelper, seedAcceptedUploadTerms, TEST_URLS } from "../helpers/test-utils";
 
 const ADMIN_URL = TEST_URLS.hub;
@@ -144,5 +149,68 @@ test.describe("Admin Production Flows CI", () => {
       timeout: 15000,
     });
     helper.backend.assertSatisfied();
+  });
+
+  // ADM-012 up to its send, at the catalog's window size. The case also wants both decisions on
+  // screen without scrolling; here they still need a scroll, so this does not assert it.
+  test("a steward inspects pending evidence, starts a review and leaves without sending it", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1084, height: 637 });
+    const garden = { ...MOCK_CLIENT_GARDEN, operators: [MOCK_STEWARD_ADDRESS] };
+    const workUID = `0x${"42".repeat(32)}`;
+    const helper = new AdminTestHelper(page);
+    await seedAcceptedUploadTerms(page.context(), ADMIN_URL, ["steward"]);
+    const backend = await mockClientBackend(page, {
+      garden,
+      attestations: [mockWorkWithEvidence(workUID, garden.id)],
+      required: ["indexer: Gardens", "eas: WorkListPage"],
+    });
+    await mockWorkEvidence(page);
+    const sent: string[] = [];
+    page.on("request", (request) => {
+      if (
+        /eth_send|wallet_send/.test(request.postData() ?? "") ||
+        /\/uploads\//.test(request.url())
+      )
+        sent.push(request.url());
+    });
+
+    await page.goto(helper.buildMockAuthPath(`/review/work?gardenId=${garden.id}`, "steward"));
+    const queue = page.locator("section.review-results-shell");
+    const row = queue.getByRole("button").filter({ hasText: /pending/i });
+    await expect(row).toHaveCount(1, { timeout: 30000 });
+    await row.click();
+
+    const detail = page.getByRole("dialog").filter({ hasText: "Steward Review" });
+    await expect(detail.getByRole("button", { name: /photo 1 of 1$/ })).toBeVisible({
+      timeout: 15000,
+    });
+    await expect
+      .poll(() =>
+        detail
+          .getByRole("button", { name: /photo 1 of 1$/ })
+          .locator("img")
+          .evaluateAll((photos) => photos.map((photo) => (photo as HTMLImageElement).naturalWidth))
+      )
+      .toEqual([1]);
+    await expect(detail.getByRole("heading", { name: "Audio notes" })).toBeVisible();
+    await expect(detail.getByText("Three trees planted")).toBeVisible();
+
+    const approve = detail.getByRole("button", { name: "Approve", exact: true });
+    await expect(approve).toBeDisabled();
+    await detail.getByRole("radio", { name: "Medium confidence" }).click();
+    await expect(approve).toBeEnabled();
+    await expect(detail.getByRole("button", { name: "Reject", exact: true })).toBeEnabled();
+    await test
+      .info()
+      .attach("review-actions", { body: await page.screenshot(), contentType: "image/png" });
+
+    await detail.getByTestId("admin-dialog-close").click();
+    await expect(detail).toBeHidden();
+    await expect(row).toHaveCount(1);
+    expect(sent).toEqual([]);
+    backend.assertSatisfied();
   });
 });

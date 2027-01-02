@@ -1213,8 +1213,25 @@
         white-space: nowrap;
       }
 
+      /* The lede paints before Inter arrives on a slow connection. Set in the bare system
+         face it took a line less than in Inter, so the card grew when Inter swapped in, and
+         the app's taller copy of the lede counted as the page's largest paint seconds later.
+         This is the device's own Arial (Roboto on Android) at Inter's width and line box.
+         107% is the smallest whole step at which Arial never takes fewer lines than Inter,
+         measured on home's lede in all three languages from 320px to 480px wide; the
+         overrides are Inter's ascent and descent (96.875% and 24.12%) divided by it. */
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Roboto"), local("Roboto-Regular");
+        size-adjust: 107%;
+        ascent-override: 90.54%;
+        descent-override: 22.54%;
+        line-gap-override: 0%;
+      }
+
       /* mt-4 max-w-prose, EditorialLede: text-base leading-[1.6] md:text-lg text-text-sub-600 */
       .boot-hero-lede {
+        font-family: Inter, "Inter Fallback", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         max-width: 65ch;
         margin-top: 16px !important;
         color: rgb(var(--text-sub-600, 87 83 78));
