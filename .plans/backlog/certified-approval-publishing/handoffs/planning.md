@@ -25,8 +25,8 @@ live account, grant or external report was created during planning.
 
 Resolve phase 0 with the provider and Green Goods owners, recording evidence for each dependency.
 Accept a bounded runtime implementation scope before opening implementation lanes. Preserve the
-parked draft PR's keep-open intent. At that planning checkpoint RESR-69 was described as Backlog; the live issue is now In Progress
-and its current conformance scope/project are recorded in the Linear map.
+parked draft PR's keep-open intent. At that planning checkpoint RESR-69 was described as Backlog; the live issue is now Done,
+and the issues that own its unrun provider tests are recorded in the Linear map.
 
 ## Validation receipt
 

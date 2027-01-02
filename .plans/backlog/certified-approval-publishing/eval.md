@@ -48,7 +48,8 @@ is accepted; they are not claims that every lifecycle trigger belongs in the fir
 ## Evidence still required
 
 The [1 January 2027 verdict](./spec.md#conformance-verdict-1-january-2027) rests on source,
-documentation and public reads. None of the checks below has run. An unanswered check stays
+documentation and public reads, and its research issue, RESR-69, is Done. None of the checks below has
+run; PRD-1244, PRD-1248 and PRD-1251 now own them. An unanswered check stays
 "unknown"; it does not become a pass.
 
 **Certified staging, with labeled synthetic public data (D1–D3, D5; AC1, AC6, AC9):**
