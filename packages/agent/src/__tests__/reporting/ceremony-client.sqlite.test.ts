@@ -26,10 +26,13 @@ afterEach(() => {
   harness.close();
 });
 
-function browserClient(): CeremonyClient {
+/** `loseAnswer` drops the first answer from that route, after the Agent has acted on the request. */
+function browserClient(loseAnswer?: string): CeremonyClient {
   const cookies = new Map<string, string>();
+  let losing = loseAnswer;
   return new CeremonyClient({
     basePath: "/messaging",
+    reservationRetryMs: [0],
     fetch: async (input, init) => {
       const headers = new Headers(init.headers);
       headers.set("origin", "https://greengoods.test");
@@ -42,6 +45,10 @@ function browserClient(): CeremonyClient {
         const [name = "", value = ""] = pair.split("=");
         if (value) cookies.set(name.trim(), value);
         else cookies.delete(name.trim());
+      }
+      if (losing && input.endsWith(losing)) {
+        losing = undefined;
+        throw new TypeError("Failed to fetch");
       }
       return response;
     },
@@ -72,7 +79,8 @@ describe("browser ceremony client against the Agent API", () => {
     const consent = await harness.say(ADA, `PAIR ${proven.pairingCode}`);
     await harness.say(ADA, `PUBLISH ${/PUBLISH (\d{4})/.exec(consent.join("\n"))?.[1]}`);
 
-    const page = browserClient();
+    // This page never hears back from its first reservation, and publishes the report regardless.
+    const page = browserClient("/attempts");
     const challenge = await page.openChallenge(requestIdOf(latestLink(harness)));
     expect((await prove(page, challenge.challengeId, adaAccount)).state).toBe("paired");
     const access = await page.access(challenge.challengeId);
