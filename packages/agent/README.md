@@ -273,6 +273,34 @@ bun run --cwd packages/agent typecheck    # TypeScript type check
 | Commands | 20 | 1 min |
 | Approvals | 30 | 1 min |
 
+## Beta Gas Sponsorship
+
+`POST /api/beta/sponsorship` asks Pimlico to cover network fees for one test wallet on
+`beta.greengoods.app`. It runs on the staging Agent only. Every other account and site, the Hub
+included, still asks Pimlico from the browser, where only Pimlico's own policy can enforce a limit.
+
+| Check | Rule |
+|:------|:-----|
+| Caller | The operator token, or the beta site with a five-minute signature from the test wallet |
+| Network | Arbitrum and EntryPoint 0.7 |
+| First operation | Kernel 0.3.1 and 0.3.3 factories, which covers older passkeys, newer passkeys and email accounts |
+| Calls | One to eight: join the root garden, or `transfer` USDC or DAI. No ETH, and one disallowed call refuses the batch |
+| Gas | At most 6.5 million for the operation and 6 million for the paymaster, at up to 1 gwei: 0.0125 ETH in all |
+| Rate | 30 requests a minute for the operator and 30 for the beta site, counted in memory, so a restart resets them |
+
+The Agent reads its settings at startup, so a change needs a restart.
+
+- **Pause the beta site:** clear `BETA_SPONSORSHIP_WALLET`. The operator token still works.
+- **Pause everything:** clear `PIMLICO_BETA_API_KEY`, `BETA_SPONSORSHIP_POLICY_ID` or
+  `BETA_SPONSORSHIP_TOKEN`. The route then answers 404.
+
+While the route is paused, the test wallet cannot send on Arbitrum from the beta site. The site does
+not fall back to the browser key until it is built without `VITE_BETA_SPONSORSHIP_WALLET`.
+
+The Agent logs an error only when it cannot check the wallet's signature. It does not track spending,
+or raise an alert on refusals or failed sponsor requests. Total spend is capped only in Pimlico's
+dashboard, which this repository cannot check.
+
 ## Testing
 
 Uses **Vitest** for unit tests with an in-memory SQLite mock for database operations.
