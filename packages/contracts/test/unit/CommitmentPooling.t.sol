@@ -379,6 +379,24 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
         );
     }
 
+    function testCommitmentPooling_onlyTheOfferTakerConfirmsByDefault() public {
+        address steward = address(0xA001);
+        hats.setOperator(POOL_GARDEN, steward, true);
+        uint256 commitmentId = _createOffer(keccak256("offer-taker-confirms"));
+        _acceptOffer(commitmentId);
+        _readyWithCreditedLead(commitmentId);
+
+        vm.expectRevert(abi.encodeWithSelector(ICommitmentPoolingModule.NotConfirmer.selector, steward));
+        vm.prank(steward);
+        module.confirmFulfillment(commitmentId);
+
+        vm.prank(CLAIMANT);
+        module.confirmFulfillment(commitmentId);
+        assertEq(
+            uint256(module.getCommitment(commitmentId).state), uint256(ICommitmentPoolingModule.CommitmentState.Fulfilled)
+        );
+    }
+
     function testCommitmentPooling_namedConfirmerOnTheTeamCannotConfirm() public {
         address teamConfirmer = address(0xA001);
         address otherConfirmer = address(0xA002);
@@ -425,6 +443,10 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
         module.addContributor(commitmentId, teamSteward);
         vm.stopPrank();
         _readyWithCreditedLead(commitmentId);
+
+        vm.expectRevert(ICommitmentPoolingModule.SelfConfirmation.selector);
+        vm.prank(CLAIMANT);
+        module.confirmFulfillment(commitmentId);
 
         vm.expectRevert(ICommitmentPoolingModule.SelfConfirmation.selector);
         vm.prank(teamSteward);
