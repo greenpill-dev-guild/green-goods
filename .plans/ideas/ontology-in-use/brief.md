@@ -13,12 +13,12 @@ at the moment they need them.
 
 ## Problem
 
-- **The rules are left out.** The full ontology holds 21 rules and 6 lifecycles. The agent manifest,
+- **The rules are left out.** The full ontology holds 22 rules and 6 lifecycles. The agent manifest,
   the version agents and local builds read, holds neither.
 - **The flow is not connected.** Needs, Promise, Work and Support are documented, and so is what each
   role does. Neither is linked to the rules.
-- **Some rules are incomplete.** The ontology does not say that garden owners can approve work, or
-  that work can no longer be approved or sent back once its action has ended. The contracts
+- **Some rules were incomplete.** Until step 3, the ontology did not say that garden owners can approve
+  work, or that work can no longer be approved or sent back once its action has ended. The contracts
   enforce both.
 - **Agents often skip it.** In the last 30 days on one machine, 8 Claude sessions changed domain code.
   Two opened the ontology before their first edit. The sample is small and leaves out Codex.
