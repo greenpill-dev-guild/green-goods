@@ -12,7 +12,18 @@ interface ViteEnv {
   VITE_ENVIO_INDEXER_URL?: string;
 }
 
-/** Default network timeout for GraphQL queries (12 seconds) */
+/**
+ * How long one `GQLClient.query` request may take, to EAS or the indexer. A read that sends several
+ * in a row gives each its own 12 s, so its total can be longer.
+ *
+ * Measured on 15 December 2026 (production 2.1.3, signed-in Chrome): two single EAS requests
+ * answered in 8.9 s and 10.4 s, so 12 s left 1.6 s above the slower one. Six in a row took over
+ * 45 s together; that is a total, not one request's time, and no reason to raise this. Two samples
+ * set no upper bound, and the indexer was not measured: measure again before changing it.
+ *
+ * By default the query client retries a timed-out read once, after 1 s (`config/react-query`), so
+ * a single request that never answers shows its error after about 25 s.
+ */
 export const GRAPHQL_TIMEOUT_MS = 12_000;
 
 /**

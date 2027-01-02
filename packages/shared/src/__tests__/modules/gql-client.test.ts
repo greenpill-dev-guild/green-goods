@@ -103,6 +103,32 @@ describe("Factory functions", () => {
 
       expect(client).toBeInstanceOf(GQLClient);
     });
+
+    // The slower of the two EAS answers timed on 15 December 2026. The timeout is each request's own,
+    // so six in a row at that pace (62.4 s together) all answer.
+    it("waits out six answers in a row that each take 10.4 s", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(fetch).mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              const answer = new Response(JSON.stringify({ data: { attestations: [] } }), {
+                headers: { "Content-Type": "application/json" },
+              });
+              setTimeout(() => resolve(answer), 10_400);
+            })
+        );
+        const client = createEasClient("11155111");
+
+        for (let request = 0; request < 6; request += 1) {
+          const read = client.query("query Attestations { attestations { id } }");
+          await vi.advanceTimersByTimeAsync(10_400);
+          expect(await read).toEqual({ data: { attestations: [] } });
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe("createIndexerClient", () => {
