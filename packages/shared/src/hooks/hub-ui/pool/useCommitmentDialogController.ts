@@ -8,15 +8,12 @@
  * @module hooks/hub-ui/pool/useCommitmentDialogController
  */
 
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { CommitmentDialogController, DisputeResolutionKey } from "./controller.types";
 
-import { INDEXER_LAG_SCHEDULE_MS, STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
-import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
+import { INDEXER_LAG_SCHEDULE_MS } from "../../../config/query-keys/constants";
 import { selectCommitmentActKind } from "../../../modules/commitment-pooling/acts";
 import { selectNextWorkDecisionSyncBatch } from "../../../modules/commitment-pooling/work-decisions";
-import { getViewerConfirmedCommitmentIds } from "../../../modules/commitment-pooling/data";
 import {
   selectCommitmentSeat,
   selectConfirmationEligibility,
@@ -46,6 +43,7 @@ import {
 import { useClaimDecisions } from "./useClaimDecisions";
 import { useCommitmentQueuedSends } from "./useCommitmentQueuedSends";
 import { useEditsTermsFromGroup } from "./useEditsTermsFromGroup";
+import { useViewerConfirmation } from "./useViewerConfirmation";
 import { claimActKey } from "../../../modules/transactions/act-phase";
 import {
   useCommitmentWorkDecisions,
@@ -63,7 +61,6 @@ import { useCommitmentReason } from "../../commitment-pooling/useCommitmentReaso
 import { useProtocolPool } from "../../commitment-pooling/useProtocolPool";
 import { useGardenRoles } from "../../roles/useGardenRoles";
 import { useProgressiveInvalidation } from "../../utils/useTimeout";
-import { reviewRefreshOptions } from "../../commitment-pooling/review-refresh";
 import { useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 
 // A request's TSV reward sits in the same inspector, on this leaf (PRD-1678).
@@ -139,19 +136,13 @@ export function useCommitmentDialogController(input: {
     attributions: detail?.workAttributions ?? [],
     enabled: Boolean(detail),
   });
-  // What this reader already signed: `confirmFulfillment` reverts
-  // `AlreadyConfirmed` on a repeat, and a threshold above one keeps the record
-  // ready in between. Same key as the Review queue's read, so both share one answer.
-  const confirmed = useQuery({
-    queryKey: commitmentPoolingKeys.activity(chainId, {
-      actor: viewer,
-      eventType: "CONFIRMATION_RECORDED",
-    }),
-    queryFn: () => getViewerConfirmedCommitmentIds({ chainId, viewer: viewer as Address }),
-    enabled: Boolean(viewer) && commitment?.onchainState === "READY_FOR_CONFIRMATION",
-    staleTime: STALE_TIME_MEDIUM,
-    ...reviewRefreshOptions(true),
+  const ownConfirmation = useViewerConfirmation({
+    chainId,
+    commitmentId,
+    viewer,
+    enabled: commitment?.onchainState === "READY_FOR_CONFIRMATION",
   });
+  const { alreadyConfirmed, refetch: refetchOwnConfirmation } = ownConfirmation;
 
   const activeContributors = useMemo<Address[]>(
     () => (detail?.contributors ?? []).filter((row) => row.active).map((row) => row.contributor),
@@ -195,7 +186,7 @@ export function useCommitmentDialogController(input: {
             state: commitment.onchainState,
             viewer,
             contributors: activeContributors,
-            alreadyConfirmed: (confirmed.data ?? []).includes(commitment.commitmentId.toString()),
+            alreadyConfirmed,
             ordinaryEligible:
               seat !== null && selectCommitmentActKind({ commitment, seat }) === "confirm",
             ordinaryReachable,
@@ -212,7 +203,7 @@ export function useCommitmentDialogController(input: {
       ordinaryReachable,
       isLocalSteward,
       isProtocolSteward,
-      confirmed.data,
+      alreadyConfirmed,
     ]
   );
 
@@ -302,7 +293,12 @@ export function useCommitmentDialogController(input: {
   const pendingReadback = readbackStatus === "pending";
   const { start: scheduleReconciliationReadback, cancel: cancelReconciliationReadback } =
     useProgressiveInvalidation(() => {
-      void Promise.all([detailQuery.refetch(), activity.refetch(), workDecisions.refetch()]);
+      void Promise.all([
+        detailQuery.refetch(),
+        activity.refetch(),
+        workDecisions.refetch(),
+        refetchOwnConfirmation(),
+      ]);
     }, INDEXER_LAG_SCHEDULE_MS);
   useEffect(() => {
     setSubmittedDecisions([]);
@@ -415,13 +411,19 @@ export function useCommitmentDialogController(input: {
       cycleQuery.refetch(),
       workDecisions.refetch(),
       refetchMarkReady?.(),
+      refetchOwnConfirmation(),
     ]);
 
   // A query that never ran leaves no record; that is unavailable, not missing.
   const unavailable = detailQuery.availability.status !== "available";
   // The pool and the cycle carry gates of their own, so a failure in either is
   // a failed read of this record rather than a detail the panel may render past.
-  const readFailed = detailQuery.isError || activity.isError || poolUnread || cycleUnread;
+  const readFailed =
+    detailQuery.isError ||
+    activity.isError ||
+    poolUnread ||
+    cycleUnread ||
+    ownConfirmation.readFailed;
   // A refetch that fails keeps the last good data (TanStack Query flags the error beside it), and
   // the panel refetches on its own: a record already read stays on screen with a refresh note,
   // instead of a load error replacing it (PRD-1648). Only a read with nothing to show is an error.

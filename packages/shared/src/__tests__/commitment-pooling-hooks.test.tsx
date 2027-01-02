@@ -1117,6 +1117,52 @@ describe("useCommitmentDialogController", () => {
     expect(again.result.current.can.confirmOrdinary).toBe(false);
   });
 
+  // PRD-1619: the reader's own confirmations are evidence of what they may still do, so they are
+  // read again with the record, and an answer that is missing or failed offers nothing.
+  it("holds Confirm Kept until the reader's own confirmations are read, and rereads them with the record", async () => {
+    mocks.getCommitmentDetail.mockResolvedValue(
+      detail({
+        onchainState: "READY_FOR_CONFIRMATION",
+        state: "READY_FOR_CONFIRMATION",
+        derivedState: "READY_FOR_CONFIRMATION",
+        direction: "REQUEST",
+        creator: STEWARD,
+        leadProvider: TAKER,
+        counterparty: TAKER,
+        confirmationThreshold: 2,
+        contributorsFrozen: true,
+      })
+    );
+    let answer!: (ids: string[]) => void;
+    mocks.getViewerConfirmedCommitmentIds.mockReturnValueOnce(
+      new Promise<string[]>((resolve) => (answer = resolve))
+    );
+    const { result } = render();
+
+    await waitFor(() => expect(result.current.confirmation.reason).toBe("confirmation-unread"));
+    expect(result.current.can.confirmOrdinary).toBe(false);
+    await act(async () => answer([]));
+    await waitFor(() => expect(result.current.can.confirmOrdinary).toBe(true));
+
+    // A failed reread leaves the last answer on hand; it no longer says they may confirm.
+    mocks.getViewerConfirmedCommitmentIds.mockRejectedValueOnce(new Error("indexer down"));
+    await act(async () => void (await result.current.refetch()));
+    await waitFor(() => expect(result.current.confirmation.reason).toBe("confirmation-unread"));
+    expect(result.current.can.confirmOrdinary).toBe(false);
+    expect(result.current.refreshFailed).toBe(true);
+
+    // Confirmed from another device: the same refresh that rereads the record finds it.
+    mocks.getViewerConfirmedCommitmentIds.mockResolvedValue(["9"]);
+    await act(async () => void (await result.current.refetch()));
+    await waitFor(() => expect(result.current.confirmation.reason).toBe("already-confirmed"));
+    expect(result.current.refreshFailed).toBe(false);
+
+    // A confirmation is never taken back, so a later failed read does not reopen it.
+    mocks.getViewerConfirmedCommitmentIds.mockRejectedValueOnce(new Error("indexer down"));
+    await act(async () => void (await result.current.refetch()));
+    expect(result.current.confirmation.reason).toBe("already-confirmed");
+  });
+
   // CreditLib.isOrdinaryConfirmer takes a Request's creator by account while nobody
   // is named, so a garden role lost before the queue sends must not hold it. Once a
   // group is named the creator is not taken by account, and the membership check stays.
