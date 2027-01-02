@@ -137,7 +137,7 @@ export function CommunityMembersDialogs({
         closesByRoute
         tone="community"
         roleMembers={roleMembers}
-        canManage={canManageMembers}
+        canManage={canManage}
         viewerIsOwner={isOwner}
         viewerCanManageStewards={canManageStewards}
         allowedRoles={allowedRoles}

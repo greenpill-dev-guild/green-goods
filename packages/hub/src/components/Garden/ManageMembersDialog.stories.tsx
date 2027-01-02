@@ -184,6 +184,29 @@ export const StewardChoosing: Story = {
   },
 };
 
+/**
+ * A steward who is also on the protocol team: the team seat opens other stewards' Steward role, and
+ * the owner's row stays as locked as any steward finds it, with no role to add (PRD-1619).
+ */
+export const StewardOnTeamChoosing: Story = {
+  args: { viewerCanManageStewards: true },
+  play: async () => {
+    await dialogSettled();
+    await expect(
+      await body().findByText("Only an owner can change an owner's roles.")
+    ).toBeVisible();
+    await expect(
+      body().getByRole("checkbox", { name: "Remove Steward from kwame-mensah.eth" })
+    ).toBeEnabled();
+    const ownerRow = body()
+      .getByText("Only an owner can change an owner's roles.")
+      .closest<HTMLElement>("[data-component=ManageRolesPersonRow]");
+    await expect(
+      within(ownerRow as HTMLElement).queryByRole("button", { name: /Add role for/ })
+    ).not.toBeInTheDocument();
+  },
+};
+
 /** An owner's view: every other person's roles are open; their own Owner and Steward roles are not. */
 export const OwnerChoosing: Story = {
   args: { viewerIsOwner: true, viewerAddress: RIOLAB },

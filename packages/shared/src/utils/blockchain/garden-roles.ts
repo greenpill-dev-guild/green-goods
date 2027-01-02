@@ -201,6 +201,9 @@ export const GARDEN_ROLE_I18N_KEYS: Record<GardenRole, { singular: string; plura
  *   removes a steward.
  * - `last-owner`: the garden's only Owner role. A garden keeps at least one owner.
  *
+ * The protocol team removes Steward from anyone, but a viewer who is also this garden's steward
+ * answers to the garden's own rank on an owner: `owner-only` (PRD-1619).
+ *
  * `owner-only` and `owner-steward` follow the garden's role ranks; `own-access` and
  * `last-owner` are the Hub's own guards against locking a garden out of its management.
  */
@@ -215,8 +218,9 @@ export interface GardenRoleRemovalInput {
   /** Who is looking: the account the Hub signs with. */
   viewer?: string | null;
   viewerIsOwner: boolean;
-  /** Owners and stewards manage roles. */
+  /** The viewer's rank in this garden, owner or steward; never a seat on the protocol team. */
   viewerCanManage: boolean;
+  /** The garden's owners and the protocol team. */
   viewerCanManageStewards?: boolean;
   person: string;
   /** Every role the person holds in the garden. */
@@ -240,11 +244,9 @@ export function gardenRoleRemovalBlock({
     return "no-access";
   const isSelf = Boolean(viewer) && viewer?.toLowerCase() === person.toLowerCase();
   if (isSelf && (role === "owner" || role === "steward")) return "own-access";
+  if (viewerCanManage && !viewerIsOwner && personRoles.includes("owner")) return "owner-only";
   if (role === "steward" && viewerCanManageStewards) return null;
-  if (!viewerIsOwner) {
-    if (personRoles.includes("owner")) return "owner-only";
-    if (role === "steward") return "owner-steward";
-  }
+  if (!viewerIsOwner && role === "steward") return "owner-steward";
   if (role === "owner" && ownerCount <= 1) return "last-owner";
   return null;
 }

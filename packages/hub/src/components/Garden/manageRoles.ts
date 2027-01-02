@@ -64,7 +64,9 @@ export function memberMatchesSearch(
 export interface ManageRolesViewer {
   address?: Address | null;
   isOwner: boolean;
+  /** Their rank in this garden, owner or steward; never a seat on the protocol team. */
   canManage: boolean;
+  /** The garden's owners and the protocol team. */
   canManageStewards?: boolean;
   allowedRoles?: readonly GardenRole[];
 }
@@ -86,14 +88,16 @@ export function grantableRoles(
 
 /**
  * Whether this viewer may add roles to this person. A Steward never changes an Owner (PRD-1391),
- * so an Owner's row offers a Steward nothing; an Owner, or the protocol team granting Steward,
- * may add to anyone.
+ * so an Owner's row offers a Steward nothing, whether or not they are also on the protocol team
+ * (PRD-1619); an Owner, or the team alone granting Steward, may add to anyone.
  */
 function canAddRolesTo(
   person: Pick<MemberPerson, "roles">,
-  viewer: Pick<ManageRolesViewer, "isOwner" | "canManageStewards">
+  viewer: Pick<ManageRolesViewer, "isOwner" | "canManage" | "canManageStewards">
 ): boolean {
-  return viewer.isOwner || Boolean(viewer.canManageStewards) || !person.roles.includes("owner");
+  if (viewer.isOwner) return true;
+  if (viewer.canManage) return !person.roles.includes("owner");
+  return Boolean(viewer.canManageStewards);
 }
 
 /** Why each of a person's roles cannot be removed by this viewer, for the roles that cannot. */

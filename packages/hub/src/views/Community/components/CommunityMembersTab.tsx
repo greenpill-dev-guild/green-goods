@@ -84,11 +84,11 @@ export function CommunityMembersTab({
     () => ({
       address: removal.account,
       isOwner,
-      canManage: canManageMembers,
+      canManage,
       canManageStewards,
       allowedRoles: grantableRoles({ isOwner, canManage, canManageStewards }),
     }),
-    [canManage, canManageMembers, canManageStewards, isOwner, removal.account]
+    [canManage, canManageStewards, isOwner, removal.account]
   );
 
   useEffect(() => {
