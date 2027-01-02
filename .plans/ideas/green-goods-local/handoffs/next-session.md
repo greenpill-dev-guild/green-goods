@@ -1,5 +1,7 @@
 # Continue: Green Goods, fully local, with Grove
 
+**Continuing the showcase design work?** Open the [MAR-59 visual handoff](showcase-design.md) for paired website and Explore captures. Start with the solar workshop comparison. The choice of direction remains open.
+
 **25 December 2026.** Start with decisions D64 to D204 in [the decision log](../spec.md#decision-log), then [scarce things offline](../spec.md#scarce-things-offline), then [the order of the plan](../plan.todo.md#mvp-order). This copy of the hub was assembled from the committed hub, the 16 December working draft, checkpoint J6 from the Codex draft and the 4 December device plan. The owner's rulings were then added, and on 25 December the documents below were rewritten as the specification for a local garden. In short: the Hub holds the garden's records and decides. The extension holds the link to phones, the models and a carried copy. Nothing unshared leaves the phone. A phone pairs once, and a scan per visit is the fallback. A garden may have several computers, and each scarce thing has a home on the one it was made on. Local operation is tested at the alpha addresses and lives at the main ones. A garden can bring its past public and onchain, and both of those are outlines.
 
 Written as the specification for a local garden, in line with D64 to D84:

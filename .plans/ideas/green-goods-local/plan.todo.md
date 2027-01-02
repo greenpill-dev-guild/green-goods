@@ -389,6 +389,8 @@ A credential and a badge are made in one issuing step from one garden record, wi
 
 ## Alongside: the visual base
 
+For the editorial website and showcase, see the [MAR-59 design comparison](handoffs/showcase-design.md). The owner is reviewing photography, palette and annotations at phone and desktop sizes. The clickable studies belong to MAR-59 (D192). The App and Hub still follow the decisions and checks below.
+
 The screens the design work draws sit on a new visual base that is not in the product. It comes in as this lane (D141). It starts before slice 1's first screen, lands ahead of each slice only the pieces that slice's screens need, and ships behind the same switch as local operation (1.1), so today's App and Hub keep today's look until go-live. Where a task, a step or a gate says a function is built through the existing screens, read the screens the design work draws for it, on this base, which is the plan's reading and changes how D34 is read. Certificates are not drawn or built (D142). The screens this plan leaves out are drawn again for a garden that is onchain now, before go-live as the plan reads it, and no task here carries that yet (D201).
 
 - [ ] **V.1 The earlier decisions.** The owner answered them on 27 December (D165). Writing each answer in the log is what remains. The product's design decision log holds earlier decisions that the new screens go against, among them one sans face with no serif, one white card surface, and where the main button sits in a sheet. The answer on the filled button has two exceptions since 30 December (D176). No token moves before the answers are there, which is the plan's reading.
