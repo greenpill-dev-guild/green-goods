@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,22 +27,6 @@ describe("--encoder-phases", () => {
     [["--encoder-phases", "wasm", "--encoder-phases", "node"], "given 2 times"],
   ])("rejects %j", (argv, message) => {
     expect(() => parseEncoderPhases(argv)).toThrow(message);
-  });
-
-  it.each([
-    [["--only", "encoder", "--encoder-phases", ""], "empty phase"],
-    [["--only", "model", "--encoder-phases", "wasm"], "needs encoder in --only"],
-  ])("stops the real command before it launches anything: %j", (args, message) => {
-    const rig = new URL("../run-g0.mjs", import.meta.url).pathname;
-    let failure = null;
-    try {
-      execFileSync(process.execPath, [rig, ...args], { encoding: "utf8", stdio: "pipe" });
-    } catch (error) {
-      failure = error;
-    }
-    expect(failure?.status).toBe(1);
-    expect(failure.stderr).toContain(message);
-    expect(failure.stdout).not.toContain("preflight");
   });
 });
 

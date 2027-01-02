@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fixturePath } from "./fake-browser.mjs";
 
+// @direct-test-command ../run-g0.mjs
 // Runs the real command, copied beside a synthetic browser driver, model library and system tools.
 // It writes only inside its own temporary directory: the real g0/out may hold a measured sheet.
 const rigDir = new URL("..", import.meta.url).pathname;
@@ -51,7 +52,7 @@ describe("the g0 command", () => {
        export const launchBrowser = ({ userDataDir }) => launch(basename(userDataDir));
        export const waitForTarget = async () => ({ url: "chrome-extension://synthetic/worker.js", targetId: "worker" });`,
     );
-    const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, "g0", "run-g0.mjs"), "--only", "encoder", ...args], {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, "g0", "run-g0.mjs"), ...args], {
       encoding: "utf8",
       env: { ...process.env, PATH: `${join(root, "bin")}:${process.env.PATH}` },
     });
@@ -59,19 +60,29 @@ describe("the g0 command", () => {
   };
   const readSheet = () => JSON.parse(readFileSync(join(root, "g0", "out", "observations.json"), "utf8"));
 
+  it.each([
+    [["--only", "encoder", "--encoder-phases", ""], "empty phase"],
+    [["--only", "model", "--encoder-phases", "wasm"], "needs encoder in --only"],
+  ])("stops before it launches anything: %j", (args, message) => {
+    const { status, output } = g0({}, ...args);
+    expect(status).toBe(1);
+    expect(output).toContain(message);
+    expect(output).not.toContain("preflight");
+  });
+
   it("exits 0 when every phase passes, and merges a partial rerun that passes too", () => {
-    const full = g0({});
+    const full = g0({}, "--only", "encoder");
     expect(full.output).toContain("failures: 0");
     expect(full.status).toBe(0);
     const { encoder } = readSheet().results;
     expect(encoder.node).toMatchObject({ weights: { status: "verified", sha256: encoder.pinned.weights.sha256 }, comparisons: { wasm: expect.any(Array), webgpu: expect.any(Array) } });
-    const partial = g0({}, "--encoder-phases", "constrained");
+    const partial = g0({}, "--only", "encoder", "--encoder-phases", "constrained");
     expect(partial.status).toBe(0);
     expect(readSheet().results.encoder.reruns).toHaveLength(1);
   });
 
   it("exits 1 after a full run with a failed phase, and still writes the sheet that records it", () => {
-    const { status, output } = g0({ weights: { "encoder-webgpu": "other bytes" } });
+    const { status, output } = g0({ weights: { "encoder-webgpu": "other bytes" } }, "--only", "encoder");
     expect(status).toBe(1);
     expect(output).toContain("failures: 3");
     const sheet = readSheet();
@@ -81,9 +92,9 @@ describe("the g0 command", () => {
   });
 
   it("exits 1 and leaves the sheet alone when a partial rerun used other weights", () => {
-    g0({});
+    g0({}, "--only", "encoder");
     const before = readSheet();
-    const { status, output } = g0({ weights: { "encoder-wasm": "other bytes" } }, "--encoder-phases", "constrained");
+    const { status, output } = g0({ weights: { "encoder-wasm": "other bytes" } }, "--only", "encoder", "--encoder-phases", "constrained");
     expect(status).toBe(1);
     expect(output).toContain("NOT MERGED");
     expect(readSheet()).toEqual(before);
