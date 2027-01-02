@@ -54,6 +54,35 @@ describe("shared record destinations", () => {
       expect(getSharedRecordPath(invalid, "home")).toBeNull();
     }
   });
+  it("stores a record's route and its expiry, and nothing else", () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_000);
+    for (const [opened, stored] of [
+      [`/gardens/${garden}`, `/home/${garden}`],
+      [path, path],
+    ] as const) {
+      localStorage.clear();
+      rememberSharedLink(opened);
+      expect(localStorage).toHaveLength(1);
+      expect(JSON.parse(localStorage.getItem(localStorage.key(0)!)!)).toEqual({
+        path: stored,
+        expiresAt: 1_000 + 60 * 60 * 1000,
+      });
+    }
+  });
+  it("stores nothing for a link that is not exactly a record's route", () => {
+    for (const invalid of [
+      `${path}?token=secret`,
+      `${path}#secret`,
+      `/home/${garden}/certificate/1`,
+      `/home/${garden}/work/0x1`,
+      JSON.stringify({ title: "Certificate", owner: garden }),
+      "/home/ridge-garden",
+      "",
+    ]) {
+      rememberSharedLink(invalid);
+    }
+    expect(localStorage).toHaveLength(0);
+  });
   it("resumes an installation at the shared record once, before login", async () => {
     rememberSharedLink(`/gardens/${garden}/work/${work}`);
     const response = (await runLoader(pwaAppRoutes, "/home")) as Response;

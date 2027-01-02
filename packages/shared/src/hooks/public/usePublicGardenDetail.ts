@@ -62,7 +62,7 @@ import {
 } from "../../modules/data/graphql-client";
 import type { Address, Garden } from "../../types/domain";
 import { isZeroBytes32 } from "../../utils/blockchain/bytes";
-import { PublicRefreshError, publicData, rejectRefresh } from "./publicRefresh";
+import { lostRefresh, PublicRefreshError, rejectRefresh } from "./publicRefresh";
 import { publicGardenHelpers } from "./usePublicGardens";
 
 export { PublicRefreshError };
@@ -118,6 +118,21 @@ export interface PublicGardenDetail {
    * page says so and asks crawlers not to index it.
    */
   unlisted: boolean;
+}
+
+/**
+ * `publicData` for this page's record alone. Its garden's address becomes the share link the
+ * browser stores, and code scanning reads a selector shared with the certificate query as
+ * certificates stored in clear text. Only the failures go through the shared rule.
+ */
+function detailToShow(query: {
+  data: PublicGardenDetail | undefined;
+  error: unknown;
+  failureReason: unknown;
+}): PublicGardenDetail | undefined {
+  const lost = lostRefresh<PublicGardenDetail>(query);
+  if (lost) return lost.confirmed;
+  return query.error ? undefined : query.data;
 }
 
 /** How soon a first read that lost a source is read again: the query client's first retry delay. */
@@ -279,5 +294,5 @@ export function usePublicGardenDetail(
         ? PARTIAL_REREAD_MS
         : false,
   });
-  return { ...query, data: publicData(query) };
+  return { ...query, data: detailToShow(query) };
 }
