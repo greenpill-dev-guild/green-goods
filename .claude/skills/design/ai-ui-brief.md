@@ -68,7 +68,7 @@ Surface rules:
 - Docs: readable reference surface. Preserve Docusaurus structure, long-form readability, compact callouts, concrete commands and paths.
 
 Done when:
-- The UI fits and reads clearly at mobile, tablet, desktop, and the relevant container widths.
+- The UI fits and reads clearly at the sizes and in the languages root [`DESIGN.md` § Viewport and Language Checks](../../../DESIGN.md#viewport-and-language-checks) marks for the surface, and at the relevant container widths.
 - Text does not overflow or overlap controls.
 - Keyboard and screen-reader paths are clear.
 - The validation path is explicit and uses the lightest repo checks that prove the changed surface.
@@ -84,7 +84,7 @@ Done when:
 - Which information is glance, scan, engage, and deep dive?
 - Is every surface solid? (Only the Hub's nav dock is translucent, DL-108.)
 - What should move, why should it move, and what is the reduced-motion equivalent?
-- What must be true at 320-375px, tablet, desktop, and inside a narrow container?
+- What must be true at 320px and 375px, on a phone held sideways, at tablet and desktop widths, in Spanish and Portuguese, and inside a narrow container?
 - Which story, test, or browser proof will show the result is real?
 
 ## What Not To Do
