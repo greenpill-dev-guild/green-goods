@@ -2,7 +2,7 @@
 
 **Feature Slug**: `certified-approval-publishing`  
 **Status**: BACKLOG — architecture proposed; runtime execution pending phase 0  
-**Created / Last Updated**: 2026-10-15 / 2027-01-01 Pacific
+**Created / Last Updated**: 2026-10-15 / 2027-01-02 Pacific
 **PR**: [#640](https://github.com/greenpill-dev-guild/green-goods/pull/640)  
 **Related research**: [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69), In Progress; [verdict recorded 1 January 2027](./spec.md#conformance-verdict-1-january-2027), live test and partner answers open
 
@@ -43,6 +43,42 @@ external account, provider record, or live publishing policy is changed by the p
 | All nine actions map to the ontology | Planning PR, 2, 14 | Crosswalk names authoritative sources, valid triggers, native representations and deferred gates |
 | Shared AT records do not duplicate across apps | 8–11, 14 | Stable semantic record identity; per-application visibility and explicit distinct-repository copies |
 | Unresolved dependencies remain visible in PR | Every checkpoint | Core D gates plus G/A, S/M/H, SI/B/R extension gates with observed evidence |
+
+## Checkpoint readiness, 2 January 2027
+
+**No checkpoint is complete, and no Certified or Ma Earth integration exists in `packages/`.**
+Checkpoint 1 is partly done: the [verdict](./spec.md#conformance-verdict-1-january-2027) is recorded, and none of its
+[live tests](./eval.md#evidence-still-required) has run. Read at `bb06b7517f`. Linear was not
+reachable, so blockers come from the [Linear map](./linear-map.md).
+
+**Start gate.** The project starts once v2.2.0 is verified in production, without waiting for Green
+Goods v3, and RESR-69 comes first ([recorded 23 December](../linear-workspace-cleanup/plan.todo.md)).
+The latest release is v2.1.3. The verdict permits staging work; it does not lift this gate or add to
+the seven local v3 slices.
+
+"Reusable" names code built and tested for other features. It is not evidence about Certified.
+
+| Checkpoint | Status | Reusable today | Still needed | Next to validate |
+|---|---|---|---|---|
+| 1 · [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) | Part done: public reads only | Ontology terms checked against lexicon v2.1.0 record type names, without its schemas | **Provider fixture:** an authorized staging identity, group and project. Ma Earth's agreement to a test environment | Integration engineer with Certified; product lead with Ma Earth |
+| 2 · [PRD-1242](https://linear.app/greenpill-dev-guild/issue/PRD-1242) | Not started, no blocker in Linear | None | Decisions on D2, D6 to D8, S1 and S2. **Community consent:** none for Certified publication is recorded in this repository | Product lead with a Garden steward |
+| 3 · [PRD-1243](https://linear.app/greenpill-dev-guild/issue/PRD-1243) | Blocked by 1 and 2 | Wallet and smart-account signature checks; single-use proofs in join requests | Certified sign-in, its own proof message, and the wallet, passkey and embedded matrix | Auth maintainer with Certified |
+| 4 · [PRD-1244](https://linear.app/greenpill-dev-guild/issue/PRD-1244) | Blocked by 3 | Encrypted records and key rotation in the Agent | **Provider fixture:** group key limits, revocation and a refused write (D3). Custody decision (D7) | Agent maintainer with Certified |
+| 5 · [PRD-1245](https://linear.app/greenpill-dev-guild/issue/PRD-1245) | Blocked by 4 | None | **Provider fixture:** create, read back and recover a project in a group whose email the garden controls (D9). The redirect and reconnect fallback is also unproven | Garden owner with Certified |
+| 6 · [PRD-1246](https://linear.app/greenpill-dev-guild/issue/PRD-1246) | Blocked by 2 only | EAS work and decision readers; an event search for one known report | A scanner with a cursor, finality, reorg handling and recorded gaps. No provider needed | Agent maintainer |
+| 7 · [PRD-1247](https://linear.app/greenpill-dev-guild/issue/PRD-1247) | Blocked by 5 and 6 | Work visibility policy, which refuses to guess when a read fails | A declared Shared export for that policy, schema fixtures, reviewer and report consent (D5, D8) | Product lead with a Garden steward |
+| 8 · [PRD-1248](https://linear.app/greenpill-dev-guild/issue/PRD-1248) | Blocked by 1 and 7 | None | **Provider fixture:** the six staging tests in `eval.md` | Integration engineer with Certified |
+| 9 · [PRD-1249](https://linear.app/greenpill-dev-guild/issue/PRD-1249) | Blocked by 8 | Fenced leases, restart recovery and uncertain-send handling in chat reporting | A publication worker, fault tests after each external write, and S2 | Agent maintainer |
+| 10 · [PRD-1250](https://linear.app/greenpill-dev-guild/issue/PRD-1250) | Blocked by 9 | None | Preview, status and repair controls | Hub owner, to be assigned |
+| 11 · [PRD-1251](https://linear.app/greenpill-dev-guild/issue/PRD-1251) | Blocked by 10. Ma Earth discovery failed for the one project checked (D4) | None | **Provider fixture:** the five Ma Earth tests in `eval.md`, with the partner's consent | Product lead with Ma Earth |
+| 12 · [PRD-1252](https://linear.app/greenpill-dev-guild/issue/PRD-1252) | Blocked by 11 | A persistent volume configured for the Agent database | Restore, revoke and disconnect drills, then both QA passes | Agent maintainer, then QA |
+| 13 · [PRD-1253](https://linear.app/greenpill-dev-guild/issue/PRD-1253) | Blocked by 12 | None | A proven correction on Ma Earth (D6) and each garden's own opt-in | Product lead with each garden |
+| 14 · [RESR-102](https://linear.app/greenpill-dev-guild/issue/RESR-102) | Research only | None | A separate decision before any pilot | Research owner of each provider |
+
+**Next, once the start gate opens.** The policy decisions in checkpoint 2 need neither a provider nor earlier work, and they
+open checkpoint 6. The staging tests can run alongside once an identity is authorized. Before
+checkpoint 8 starts, finish the open architecture step in checkpoint 1: the public page still
+suggests `createRecord`, which the verdict replaced.
 
 ## Scope and implementation boundaries
 

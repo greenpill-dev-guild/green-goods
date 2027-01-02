@@ -52,7 +52,7 @@ historical matching, correction and lost-response recovery; provider acceptance 
 - [RESR-49](https://linear.app/greenpill-dev-guild/issue/RESR-49) owns remaining baseline/standards research; it blocks assessment adoption [PRD-1254](https://linear.app/greenpill-dev-guild/issue/PRD-1254).
 - [RESR-77](https://linear.app/greenpill-dev-guild/issue/RESR-77) owns report/certificate claims; it blocks report exports [PRD-1258](https://linear.app/greenpill-dev-guild/issue/PRD-1258).
 - [PRD-744](https://linear.app/greenpill-dev-guild/issue/PRD-744) retains its documentation-residual scope and relates to canonical assessment adoption.
-- Independent social track: its issues now sit in this project, [Impact Publishing and Sharing](https://linear.app/green-goods/project/impact-publishing-and-sharing-8f362015ebda), since Impact Sharing and Report Exports was canceled as merged on 21 December 2026; [owning plan](../impact-sharing-report-exports/plan.todo.md).
+- Independent social track: its issues left this project for Impact Sharing & Storytelling on 23 December 2026; [owning plan](../impact-sharing-report-exports/plan.todo.md).
 
 ## Synchronization contract
 
