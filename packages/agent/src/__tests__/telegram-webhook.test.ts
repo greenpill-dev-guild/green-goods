@@ -23,6 +23,39 @@ function postUpdate(app: Hono, headers: Record<string, string> = {}) {
   });
 }
 
+const LIMIT_BYTES = 1024 * 1024;
+const CHUNK_BYTES = 64 * 1024;
+
+/** An update filled with trailing spaces to an exact size in bytes. */
+function updateOf(bytes: number): Uint8Array {
+  const body = new Uint8Array(bytes).fill(0x20);
+  body.set(new TextEncoder().encode(JSON.stringify(update)));
+  return body;
+}
+
+/** Posts a body in chunks, and counts the chunks the route asked for. */
+async function postInChunks(app: Hono, bytes: Uint8Array, headers: Record<string, string>) {
+  let chunksRead = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const start = chunksRead * CHUNK_BYTES;
+        chunksRead += 1;
+        controller.enqueue(bytes.subarray(start, start + CHUNK_BYTES));
+        if (start + CHUNK_BYTES >= bytes.byteLength) controller.close();
+      },
+    },
+    { highWaterMark: 0 }
+  );
+  const response = await app.request(TELEGRAM_WEBHOOK_PATH, {
+    method: "POST",
+    headers,
+    body,
+    duplex: "half",
+  } as RequestInit);
+  return { status: response.status, body: await response.json(), chunksRead };
+}
+
 describe("Telegram webhook secret", () => {
   it("refuses an update whose secret does not match and never hands it to the bot", async () => {
     const { app, handleUpdate } = webhookApp({ secret: SECRET, isProduction: true });
@@ -69,5 +102,48 @@ describe("Telegram webhook secret", () => {
 
     expect(response.status).toBe(200);
     expect(handleUpdate).toHaveBeenCalledExactlyOnceWith(update);
+  });
+});
+
+describe("Telegram webhook body limit", () => {
+  const signed = { "x-telegram-bot-api-secret-token": SECRET };
+
+  it("takes an update of exactly 1 MB and refuses one byte more", async () => {
+    const { app, handleUpdate } = webhookApp({ secret: SECRET, isProduction: true });
+
+    expect(await postInChunks(app, updateOf(LIMIT_BYTES), signed)).toMatchObject({
+      status: 200,
+      body: { ok: true },
+    });
+    expect(handleUpdate).toHaveBeenCalledExactlyOnceWith(update);
+
+    const refused = await postInChunks(app, updateOf(LIMIT_BYTES + 1), signed);
+    expect(refused).toMatchObject({ status: 413, body: { ok: false } });
+    expect(handleUpdate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["no declared length", {}, LIMIT_BYTES / CHUNK_BYTES + 1],
+    ["a length declared too small", { "content-length": "64" }, LIMIT_BYTES / CHUNK_BYTES + 1],
+    ["its true length declared", { "content-length": String(LIMIT_BYTES * 4) }, 0],
+  ])("stops reading an oversized update with %s", async (_case, length, chunksRead) => {
+    const { app, handleUpdate } = webhookApp({ secret: SECRET, isProduction: true });
+
+    const refused = await postInChunks(app, updateOf(LIMIT_BYTES * 4), { ...signed, ...length });
+
+    expect(refused).toMatchObject({ status: 413, chunksRead });
+    expect(handleUpdate).not.toHaveBeenCalled();
+  });
+
+  it("answers an oversized update without the secret as any other, reading none of it", async () => {
+    const { app, handleUpdate } = webhookApp({ secret: SECRET, isProduction: true });
+
+    expect(
+      await postInChunks(app, updateOf(LIMIT_BYTES * 4), {
+        "x-telegram-bot-api-secret-token": "guessed",
+        "content-length": String(LIMIT_BYTES * 4),
+      })
+    ).toEqual({ status: 401, body: { error: "Unauthorized" }, chunksRead: 0 });
+    expect(handleUpdate).not.toHaveBeenCalled();
   });
 });

@@ -38,14 +38,18 @@ export async function reportUntilSummary(
   return harness.say(person, "3 hours");
 }
 
-/** Confirms the summary, links the account through the browser and chat, and consents to publish. */
+/**
+ * Confirms the summary `report` ends with, links the account through the browser and chat, and
+ * consents to publish.
+ */
 export async function confirmLinkAndPublish(
   harness: Harness,
   person: Person = ADA,
-  account = adaAccount
+  account = adaAccount,
+  report = reportUntilSummary
 ): Promise<TestBrowser> {
   harness.chain.grantRole(TAS.address, account.address, { gardener: true });
-  const summary = await reportUntilSummary(harness, person);
+  const summary = await report(harness, person);
   await harness.say(person, `CONFIRM ${summaryToken(summary)}`);
   const linking = new TestBrowser(harness.app);
   await linking.open(latestLink(harness));
