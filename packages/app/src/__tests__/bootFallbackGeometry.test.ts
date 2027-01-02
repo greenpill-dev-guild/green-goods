@@ -582,6 +582,22 @@ describe("boot skeleton geometry parity", () => {
     expect(rule(".boot-hero-lede")).toContain("font-size: calc(var(--boot-lede-lh) / 1.6);");
     expect(rule(".boot-hero-lede")).toContain("margin-top: 16px !important;");
     expect(rule(".boot-hero-lede")).toContain("max-width: 65ch;");
+    // Until Inter arrives the lede is set in a local face scaled to Inter, so it keeps its
+    // line count, and the card its height, when Inter swaps in.
+    expect(rule(".boot-hero-lede")).toContain('font-family: Inter, "Inter Fallback", system-ui');
+    const fallbackFace = BOOT_CSS.match(
+      /@font-face \{\s*font-family: "Inter Fallback";([^}]*)\}/
+    )?.[1];
+    expect(fallbackFace).toContain('local("Arial")');
+    expect(fallbackFace).toContain('local("Roboto")');
+    expect(fallbackFace).not.toContain("url(");
+    const percent = (name: string) =>
+      Number(fallbackFace?.match(new RegExp(`${name}: ([\\d.]+)%;`))?.[1]);
+    const scale = percent("size-adjust") / 100;
+    expect(scale).toBe(1.07);
+    // Inter's own ascent and descent, as a share of the font size.
+    expect(percent("ascent-override") * scale).toBeCloseTo(96.875, 1);
+    expect(percent("descent-override") * scale).toBeCloseTo(24.12, 1);
 
     expect(ATOMS_SOURCE).toContain(
       '"font-mono text-[11px] font-medium uppercase tracking-[0.16em]"'
