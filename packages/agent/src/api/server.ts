@@ -5,6 +5,7 @@
  */
 
 import { publicProviderProofRegistry } from "@green-goods/shared/public-contracts";
+import { GARDEN_JOIN_REQUEST_ROUTES } from "@green-goods/shared/public-contracts/join-requests";
 import { Hono } from "hono";
 import * as db from "../services/db";
 import { withFundingAttemptAnalytics } from "../services/funding-attempt-analytics";
@@ -242,9 +243,8 @@ export function createServer(deps: ServerDeps): AgentServer {
     savedOfferStore: deps.savedOfferStore,
     savedOffersSessionStore: deps.savedOffersSessionStore,
   });
-  const joinRequestAvailabilityRoute = "/public/features/garden-join-requests";
-  app.options(joinRequestAvailabilityRoute, (c) => publicBrowserCorsPreflight(c, deps));
-  app.get(joinRequestAvailabilityRoute, (c) =>
+  app.options(GARDEN_JOIN_REQUEST_ROUTES.availability, (c) => publicBrowserCorsPreflight(c, deps));
+  app.get(GARDEN_JOIN_REQUEST_ROUTES.availability, (c) =>
     publicBrowserCorsResponse(c, deps, {
       ok: true,
       enabled: joinRequestsAvailable,

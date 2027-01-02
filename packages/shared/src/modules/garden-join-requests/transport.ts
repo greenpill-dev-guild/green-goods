@@ -1,7 +1,10 @@
 import {
+  buildGardenJoinRequestPath,
+  buildGardenJoinRequestResolvePath,
   encodeGardenJoinAuthorization,
   encodeGardenJoinCountAuthorization,
   encodeGardenJoinStewardAuthorization,
+  GARDEN_JOIN_REQUEST_ROUTES,
   type CreateGardenJoinRequestInput,
   type GardenJoinRequestAvailabilityResponse,
   type GardenJoinProofEnvelope,
@@ -19,8 +22,6 @@ import type { MemberEmailApiErrorCode } from "../../public-contracts/member-emai
 import type { Address } from "../../types/domain";
 
 const REQUEST_TIMEOUT_MS = 10_000;
-const AVAILABILITY_ROUTE = "/public/features/garden-join-requests";
-const STEWARD_GRANT_ROUTE = "/public/join-requests/steward-grant";
 
 export class GardenJoinRequestTransportError extends Error {
   constructor(
@@ -139,10 +140,6 @@ function apiBaseUrl(): string {
   );
 }
 
-function collectionRoute(gardenAddress: Address): string {
-  return `/public/gardens/${encodeURIComponent(gardenAddress.toLowerCase())}/join-requests`;
-}
-
 function scopedRoute(path: string, proof: GardenJoinProofEnvelope): string {
   return proof.kind ? `${path}?kind=${encodeURIComponent(proof.kind)}` : path;
 }
@@ -256,7 +253,7 @@ async function request<T>(
     ) {
       throw new Error("Invalid garden request resolution.");
     }
-    if (!proof && path === AVAILABILITY_ROUTE) {
+    if (!proof && path === GARDEN_JOIN_REQUEST_ROUTES.availability) {
       if (
         !("enabled" in payload) ||
         typeof payload.enabled !== "boolean" ||
@@ -287,7 +284,7 @@ async function request<T>(
 export const gardenJoinRequestTransport = {
   availability(baseUrl = apiBaseUrl()) {
     return request<GardenJoinRequestAvailabilityResponse>(
-      AVAILABILITY_ROUTE,
+      GARDEN_JOIN_REQUEST_ROUTES.availability,
       null,
       { method: "GET" },
       baseUrl
@@ -310,7 +307,7 @@ export const gardenJoinRequestTransport = {
       );
     }
     return request<GardenJoinRequestSelfResponse>(
-      collectionRoute(gardenAddress),
+      buildGardenJoinRequestPath("collection", gardenAddress),
       proof,
       { method: "POST", body: JSON.stringify(input) },
       baseUrl
@@ -319,7 +316,7 @@ export const gardenJoinRequestTransport = {
 
   mine(gardenAddress: Address, proof: GardenJoinProofEnvelope, baseUrl?: string) {
     return request<GardenJoinRequestSelfResponse>(
-      scopedRoute(`${collectionRoute(gardenAddress)}/me`, proof),
+      scopedRoute(buildGardenJoinRequestPath("mine", gardenAddress), proof),
       proof,
       { method: "GET" },
       baseUrl
@@ -328,7 +325,7 @@ export const gardenJoinRequestTransport = {
 
   withdraw(gardenAddress: Address, proof: GardenJoinProofEnvelope, baseUrl?: string) {
     return request<{ ok: true }>(
-      scopedRoute(`${collectionRoute(gardenAddress)}/me`, proof),
+      scopedRoute(buildGardenJoinRequestPath("mine", gardenAddress), proof),
       proof,
       { method: "DELETE" },
       baseUrl
@@ -345,7 +342,7 @@ export const gardenJoinRequestTransport = {
     if (options.cursor) params.set("cursor", options.cursor);
     if (proof.kind) params.set("kind", proof.kind);
     return request<GardenJoinRequestQueueResponse>(
-      `${collectionRoute(gardenAddress)}?${params}`,
+      `${buildGardenJoinRequestPath("collection", gardenAddress)}?${params}`,
       proof,
       { method: "GET" },
       baseUrl
@@ -366,7 +363,7 @@ export const gardenJoinRequestTransport = {
     if (options.cursor) params.set("cursor", options.cursor);
     if (options.kind !== "garden_membership") params.set("kind", options.kind);
     const response = await request<GardenJoinRequestQueueResponse>(
-      `${collectionRoute(gardenAddress)}?${params}`,
+      `${buildGardenJoinRequestPath("collection", gardenAddress)}?${params}`,
       null,
       { method: "GET", headers: { Authorization: encodeGardenJoinStewardAuthorization(token) } },
       baseUrl
@@ -378,7 +375,7 @@ export const gardenJoinRequestTransport = {
   /** Trade the steward's sign-in signature for a steward read grant. */
   async stewardGrant(proof: GardenJoinStewardGrantProof, baseUrl?: string) {
     const response = await request<GardenJoinRequestStewardGrantResponse>(
-      STEWARD_GRANT_ROUTE,
+      GARDEN_JOIN_REQUEST_ROUTES.stewardGrant,
       null,
       { method: "POST", body: JSON.stringify({ proof }) },
       baseUrl
@@ -405,7 +402,7 @@ export const gardenJoinRequestTransport = {
         ? encodeGardenJoinStewardAuthorization(token)
         : encodeGardenJoinCountAuthorization(token);
     const response = await request<GardenJoinRequestCountResponse>(
-      `${collectionRoute(gardenAddress)}/count${query}`,
+      `${buildGardenJoinRequestPath("count", gardenAddress)}${query}`,
       null,
       { method: "GET", headers: { Authorization: authorization } },
       baseUrl
@@ -429,7 +426,7 @@ export const gardenJoinRequestTransport = {
       pendingOnchainMembership?: boolean;
       pendingOnchainRole?: boolean;
     }>(
-      `${collectionRoute(gardenAddress)}/${encodeURIComponent(requestId)}/resolve`,
+      buildGardenJoinRequestResolvePath(gardenAddress, requestId),
       proof,
       { method: "POST", body: JSON.stringify(input) },
       baseUrl

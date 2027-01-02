@@ -22,6 +22,42 @@ export const PUBLIC_AGENT_ROUTES = {
   thirdwebWebhook: "/webhooks/thirdweb",
 } as const;
 
+/**
+ * Every garden join-request route. The Agent registers these templates and the browser transport
+ * fills them through the builders below, so neither side writes a path of its own.
+ */
+export const GARDEN_JOIN_REQUEST_ROUTES = {
+  /** Registered even when the service is off, so a browser can ask before it offers a request. */
+  availability: "/public/features/garden-join-requests",
+  collection: "/public/gardens/:garden/join-requests",
+  count: "/public/gardens/:garden/join-requests/count",
+  mine: "/public/gardens/:garden/join-requests/me",
+  resolve: "/public/gardens/:garden/join-requests/:requestId/resolve",
+  /** Names no garden: the grant it issues reads any garden the account stewards. */
+  stewardGrant: "/public/join-requests/steward-grant",
+} as const;
+
+/** The path of a join-request route that names only a garden. */
+export function buildGardenJoinRequestPath(
+  route: "collection" | "count" | "mine",
+  gardenAddress: Address
+): string {
+  return GARDEN_JOIN_REQUEST_ROUTES[route].replace(
+    ":garden",
+    encodeURIComponent(gardenAddress.toLowerCase())
+  );
+}
+
+/** The path that answers one join request. The request ID is encoded and keeps its case. */
+export function buildGardenJoinRequestResolvePath(
+  gardenAddress: Address,
+  requestId: string
+): string {
+  return GARDEN_JOIN_REQUEST_ROUTES.resolve
+    .replace(":garden", encodeURIComponent(gardenAddress.toLowerCase()))
+    .replace(":requestId", encodeURIComponent(requestId));
+}
+
 export function buildPublicCommitmentImpactPath(chainId: number): string {
   return `/public/commitments/${encodeURIComponent(String(chainId))}/impact`;
 }
