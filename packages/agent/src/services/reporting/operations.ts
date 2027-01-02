@@ -165,14 +165,16 @@ export function upsertOperation(
       .query(
         `UPDATE execution_operations
          SET resource_revision = $revision, confirmation_id = $confirmation, authorization_mode = $mode,
-             payload_digest = NULL, prepared_envelope_ciphertext = NULL, state = 'preparing', failure_code = NULL,
-             version = version + 1, updated_at = $now
+             chain_id = $chain, garden_address = $garden, payload_digest = NULL, prepared_envelope_ciphertext = NULL,
+             state = 'preparing', failure_code = NULL, version = version + 1, updated_at = $now
          WHERE id = $id`
       )
       .run({
         id: existing.id,
         revision: input.revision,
         confirmation: input.confirmationId,
+        chain: input.chainId,
+        garden: input.gardenAddress,
         mode: input.mode,
         now,
       });

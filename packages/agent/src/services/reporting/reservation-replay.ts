@@ -1,9 +1,9 @@
 import { reportingDigest } from "@green-goods/shared/modules/agent-reporting";
 import { latestAttempt } from "./attempts";
-import { currentConfirmation } from "./confirmations";
 import { readControl } from "./controls";
 import { operationSubject } from "./operation-subjects";
 import type { OperationRecord } from "./operations";
+import { confirmationStands } from "./publication-target";
 import type { ReportingCore } from "./runtime";
 import type { BrowserSession } from "./sessions";
 
@@ -116,13 +116,8 @@ export function replayReservation(
   const subject = operationSubject(core, operation);
   if (subject?.revision !== operation.resourceRevision)
     return { ok: false, errorCode: "stale_revision" };
-  const confirmation = currentConfirmation(
-    core,
-    subject.kind === "draft" ? { draftId: subject.id } : { reviewIntentId: subject.id }
-  );
   if (
-    confirmation?.id !== operation.confirmationId ||
-    !subject.consented(confirmation.summaryDigest) ||
+    !confirmationStands(core, operation, subject) ||
     attempt.identityEpoch !== session.identityEpoch
   )
     return { ok: false, errorCode: "forbidden" };

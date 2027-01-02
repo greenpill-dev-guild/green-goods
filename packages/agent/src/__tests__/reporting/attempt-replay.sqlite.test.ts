@@ -1,6 +1,9 @@
-import type {
-  PublicationEnvelope,
-  ResourceView,
+import {
+  buildEnvelope,
+  envelopePayloadDigest,
+  type PublicationEnvelope,
+  type ResourceView,
+  type ReviewEnvelope,
 } from "@green-goods/shared/modules/agent-reporting";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setControl } from "../../services/reporting/controls";
@@ -15,7 +18,7 @@ import {
   reportUntilSummary,
   reserve,
 } from "./support/flows";
-import { TAS } from "./support/fixtures";
+import { AIYELOJA, TAS } from "./support/fixtures";
 import { ADA, BOLA, Harness, summaryToken } from "./support/harness";
 
 /**
@@ -92,6 +95,61 @@ const corrupt = (sql: string) =>
   run(`PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON; ${sql};
     PRAGMA ignore_check_constraints = OFF; PRAGMA foreign_keys = ON`);
 
+/** The person changes the report's garden and confirms it again, which re-points its operation. */
+async function confirmAgainForAiyeloja(): Promise<Page> {
+  harness.chain.grantRole(AIYELOJA.address, adaAccount.address, { gardener: true });
+  harness.clock.advance(60_000);
+  await harness.say(ADA, "EDIT");
+  await harness.press(ADA, "Garden");
+  await harness.say(ADA, AIYELOJA.label);
+  const summary = await harness.press(ADA, "Tree planting");
+  await harness.say(ADA, `CONFIRM ${summaryToken(summary)}`);
+  return openSigningPage(harness);
+}
+
+/** Stores another envelope for the page's operation, its digest recomputed so only its terms differ. */
+function refreeze(change: Partial<PublicationEnvelope>): void {
+  const body = { ...page.envelope, ...change } as PublicationEnvelope;
+  const envelope = { ...body, payloadDigest: envelopePayloadDigest(body) };
+  const id = page.view.operation?.operationId as string;
+  harness.core.db
+    .query(
+      "UPDATE execution_operations SET prepared_envelope_ciphertext = $sealed, payload_digest = $digest WHERE id = $id"
+    )
+    .run({
+      id,
+      sealed: harness.core.keyring.seal(
+        JSON.stringify(envelope),
+        `execution_operations.envelope:${id}`
+      ),
+      digest: envelope.payloadDigest,
+    });
+  page = { ...page, envelope };
+}
+
+/** A whole, well-formed decision in place of the page's report, for the same operation and garden. */
+function decision(): PublicationEnvelope {
+  const { operationId, revision, chainId, accountAddress, gardenAddress } = page.envelope;
+  return buildEnvelope<ReviewEnvelope>(harness.chain.deployment, {
+    kind: "review",
+    operationId,
+    revision,
+    chainId,
+    accountAddress,
+    gardenAddress,
+    reviewContentDigest: `0x${"ab".repeat(32)}`,
+    fields: {
+      actionUID: "1",
+      workUID: `0x${"cd".repeat(32)}`,
+      approved: true,
+      feedback: "",
+      confidence: 1,
+      verificationMethod: 1,
+      reviewNotesCID: "",
+    },
+  });
+}
+
 const unlinkAccount = () => run("UPDATE account_bindings SET status = 'revoked'");
 const recoverAccount = () => run("UPDATE participants SET identity_epoch = identity_epoch + 1");
 
@@ -101,7 +159,7 @@ function publish(from: Page): `0x${string}` {
 }
 
 describe("a permission's first report", () => {
-  it("is not reserved again under its key, which would skip the permission's own checks", async () => {
+  beforeEach(async () => {
     harness.chain.kernels.add(KERNEL);
     harness.reportedBefore(KERNEL);
     harness.chain.grantRole(TAS.address, KERNEL, { gardener: true });
@@ -113,6 +171,26 @@ describe("a permission's first report", () => {
     });
     await confirmedKernelReport(harness);
     await harness.press(ADA, "Allow reporting in chat");
+  });
+
+  it.each([
+    ["garden", `garden_address = '${AIYELOJA.address}'`],
+    ["chain", "chain_id = 11155111"],
+    ["person", "participant_id = 'someone-else'"],
+    ["account", "account_binding_id = 'another-account'"],
+  ])("is refused when its permission is for another %s by the end of the chain reads", async (_field, edit) => {
+    const { browser } = await prepareActivation(harness, {
+      beforeReserve: () => duringChainRead(() => corrupt(`UPDATE execution_grants SET ${edit}`)),
+      expectedReservationStatus: 403,
+    });
+    expect(browser.csrf).not.toBeNull();
+    expect(attempts()).toEqual([]);
+    expect(rows("SELECT state, submissions_reserved FROM execution_grants")).toEqual([
+      { state: "owner_authorization_pending", submissions_reserved: 0 },
+    ]);
+  });
+
+  it("is not reserved again under its key, which would skip the permission's own checks", async () => {
     const { browser, path, operation, signatureBody } = await prepareActivation(harness);
 
     const again = await browser.request("POST", `${path}/attempts`, {
@@ -137,13 +215,14 @@ describe("a first reservation", () => {
     page = await openSigningPage(harness);
   });
 
-  it.each<[string, Change]>([
-    ["the person signs out", signOut],
-    ["the account is unlinked", unlinkAccount],
-    ["the account is recovered", recoverAccount],
-  ])("is refused when %s during its chain reads", async (_change, change) => {
+  it.each<[string, string, Change]>([
+    ["the person signs out", "forbidden", signOut],
+    ["the account is unlinked", "forbidden", unlinkAccount],
+    ["the account is recovered", "forbidden", recoverAccount],
+    ["the report is confirmed again for another garden", "stale_revision", confirmAgainForAiyeloja],
+  ])("is refused when %s during its chain reads", async (_change, errorCode, change) => {
     duringChainRead(change);
-    expect(await ask()).toMatchObject({ status: 403, body: { errorCode: "forbidden" } });
+    expect((await ask()).body).toEqual({ ok: false, errorCode });
     expect(attempts()).toEqual([]);
     expect(rows("SELECT state, attempt_version FROM execution_operations")).toEqual([
       { state: "prepared", attempt_version: 0 },
@@ -327,7 +406,6 @@ describe("a reservation whose answer was lost", () => {
   ];
 
   it.each([
-    ["the operation is for another payload", "execution_operations SET payload_digest = '0xcd'"],
     ["the attempt is for another payload", "execution_attempts SET payload_digest = '0xcd'"],
     ["the attempt is another account's", "execution_attempts SET expected_account = '0xcd'"],
     ["the attempt was not the owner's", "execution_attempts SET authorization_mode = 'delegated'"],
@@ -404,5 +482,229 @@ describe("a reservation whose answer was lost", () => {
     expect(await ask()).toMatchObject({ status, body: { ok: false, errorCode } });
     expect(ledger()).toEqual(changed);
     expect(attempts()).toMatchObject([{ state: "wallet_pending" }]);
+  });
+});
+
+describe("a report confirmed again for another garden", () => {
+  beforeEach(async () => {
+    await confirmLinkAndPublish(harness);
+    const first = await openSigningPage(harness);
+    page = await confirmAgainForAiyeloja();
+    expect(page.view.operation?.operationId).toBe(first.view.operation?.operationId);
+    expect(page.envelope.gardenAddress).toBe(AIYELOJA.address);
+  });
+
+  const leave = (garden: typeof TAS) =>
+    harness.chain.grantRole(garden.address, adaAccount.address, { gardener: false });
+
+  it("needs only that garden's role, and is given back under its key across a restart", async () => {
+    leave(TAS);
+    const first = await ask();
+    expect(first.status).toBe(200);
+    const reserved = ledger();
+    harness.restart();
+    expect(await ask()).toMatchObject({ status: 200, body: first.body });
+    expect(ledger()).toEqual(reserved);
+    expect(rows("SELECT chain_id, garden_address FROM execution_operations")).toEqual([
+      { chain_id: AIYELOJA.chainId, garden_address: AIYELOJA.address },
+    ]);
+  });
+
+  it("is refused without that garden's role, though the first garden's remains", async () => {
+    leave(AIYELOJA);
+    const prepared = ledger();
+    expect(await ask()).toMatchObject({ status: 403, body: { errorCode: "forbidden" } });
+    expect(ledger()).toEqual(prepared);
+  });
+
+  it("is not given back once that garden's role is gone, though the first garden's remains", async () => {
+    await ask();
+    const reserved = ledger();
+    leave(AIYELOJA);
+    expect(await ask()).toMatchObject({ status: 403, body: { errorCode: "forbidden" } });
+    expect(ledger()).toEqual(reserved);
+  });
+});
+
+describe("a reservation for something other than what was confirmed", () => {
+  const operation = (edit: string) => () => corrupt(`UPDATE execution_operations SET ${edit}`);
+  const confirmation = (edit: string) => () => corrupt(`UPDATE confirmations SET ${edit}`);
+  const elsewhere = `garden_address = '${AIYELOJA.address}'`;
+
+  const mismatches: Array<[string, string, () => void]> = [
+    // What confirming again for another garden left behind before it re-pointed the operation.
+    ["the operation names another garden", "stale_revision", operation(elsewhere)],
+    ["the operation names another chain", "stale_revision", operation("chain_id = 11155111")],
+    [
+      "the operation is for another payload",
+      "stale_revision",
+      operation("payload_digest = '0xcd'"),
+    ],
+    ["the envelope is gone", "stale_revision", operation("prepared_envelope_ciphertext = NULL")],
+    ["the confirmation was for another garden", "forbidden", confirmation(elsewhere)],
+    [
+      "the confirmation was for another chain",
+      "forbidden",
+      confirmation("garden_chain_id = 11155111"),
+    ],
+    [
+      "the confirmation was for another revision",
+      "forbidden",
+      confirmation("revision = revision + 1"),
+    ],
+    [
+      "the confirmation was for another account",
+      "forbidden",
+      confirmation("account_binding_id = 'other'"),
+    ],
+    [
+      "the envelope is for another report",
+      "stale_revision",
+      () => refreeze({ operationId: "another" }),
+    ],
+    ["the envelope is for a steward's decision", "stale_revision", () => refreeze(decision())],
+    ["the envelope is for another revision", "stale_revision", () => refreeze({ revision: 99 })],
+    [
+      "the envelope is for another account",
+      "stale_revision",
+      () => refreeze({ accountAddress: KERNEL }),
+    ],
+    [
+      "the envelope calls another contract",
+      "stale_revision",
+      () => refreeze({ call: { ...page.envelope.call, to: KERNEL } }),
+    ],
+    [
+      "every record names a garden its call does not",
+      "stale_revision",
+      () => {
+        refreeze({ gardenAddress: AIYELOJA.address });
+        operation(elsewhere)();
+        confirmation(elsewhere)();
+      },
+    ],
+    [
+      "every record names a chain the Agent does not publish on",
+      "stale_revision",
+      () => {
+        refreeze({ chainId: 11155111 });
+        operation("chain_id = 11155111")();
+        confirmation("garden_chain_id = 11155111")();
+      },
+    ],
+  ];
+
+  beforeEach(async () => {
+    await confirmLinkAndPublish(harness);
+    // A role in both gardens, so only the mismatch can refuse.
+    harness.chain.grantRole(AIYELOJA.address, adaAccount.address, { gardener: true });
+    page = await openSigningPage(harness);
+  });
+
+  it("is made for an envelope stored again unchanged", async () => {
+    refreeze({});
+    expect((await ask()).status).toBe(200);
+  });
+
+  it.each(mismatches)("is not made when %s", async (_mismatch, errorCode, change) => {
+    change();
+    const changed = ledger();
+    expect((await ask()).body).toEqual({ ok: false, errorCode });
+    expect(ledger()).toEqual(changed);
+  });
+
+  it.each(mismatches)("is not given back when %s", async (_mismatch, errorCode, change) => {
+    await ask();
+    change();
+    const changed = ledger();
+    expect((await ask()).body).toEqual({ ok: false, errorCode });
+    expect(ledger()).toEqual(changed);
+  });
+
+  it.each(
+    mismatches
+  )("is not made when %s by the end of its chain reads", async (_mismatch, errorCode, change) => {
+    const asked = page;
+    let changed: ReturnType<typeof ledger> | undefined;
+    duringChainRead(() => {
+      change();
+      changed = ledger();
+    });
+    expect((await ask(KEY, asked)).body).toEqual({ ok: false, errorCode });
+    expect(ledger()).toEqual(changed);
+  });
+});
+
+describe("an access that is no longer the one the request came with", () => {
+  const access = (edit: string) => () => corrupt(`UPDATE app_access_grants SET ${edit}`);
+  const adasAccount = (edit: string) => () =>
+    corrupt(
+      `UPDATE account_bindings SET ${edit} WHERE account_address = '${adaAccount.address.toLowerCase()}'`
+    );
+  const bolas = (column: string) =>
+    `(SELECT ${column} FROM account_bindings WHERE account_address = '${bolaAccount.address.toLowerCase()}')`;
+
+  /** Ada's account now belongs to Bola, whose own link ended: a person has one account here. */
+  const accountTaken = () => {
+    corrupt(`UPDATE account_bindings SET status = 'revoked' WHERE id = ${bolas("id")}`);
+    adasAccount(`participant_id = ${bolas("participant_id")}`)();
+  };
+
+  const changes: Array<[string, () => void]> = [
+    [
+      "person, who took the account along,",
+      () => {
+        access(`participant_id = ${bolas("participant_id")}`)();
+        accountTaken();
+      },
+    ],
+    ["account's person", accountTaken],
+    [
+      "account link, made again for the same account,",
+      () => {
+        adasAccount("id = id || '-next'")();
+        access("account_binding_id = account_binding_id || '-next'")();
+      },
+    ],
+    [
+      "person and account",
+      access(`participant_id = ${bolas("participant_id")}, account_binding_id = ${bolas("id")}`),
+    ],
+    ["request", access("request_id = request_id || '-next'")],
+    ["report", access("resource_id = resource_id || '-next'")],
+    [
+      "identity epoch",
+      () => {
+        recoverAccount();
+        access("identity_epoch = identity_epoch + 1")();
+      },
+    ],
+    ["account address", adasAccount(`account_address = '${KERNEL}'`)],
+    ["account kind", adasAccount("account_kind = 'kernel'")],
+  ];
+
+  beforeEach(async () => {
+    await confirmLinkAndPublish(harness, BOLA, bolaAccount);
+    await confirmLinkAndPublish(harness);
+    page = await openSigningPage(harness);
+  });
+
+  it.each(
+    changes
+  )("reserves nothing when its %s changed during the chain reads", async (_field, change) => {
+    const prepared = ledger();
+    duringChainRead(change);
+    expect(await ask()).toMatchObject({ status: 403, body: { errorCode: "forbidden" } });
+    expect(ledger()).toEqual(prepared);
+  });
+
+  it.each(
+    changes
+  )("is given nothing back when its %s changed during the chain reads", async (_field, change) => {
+    await ask();
+    const reserved = ledger();
+    duringChainRead(change);
+    expect(await ask()).toMatchObject({ status: 403, body: { errorCode: "forbidden" } });
+    expect(ledger()).toEqual(reserved);
   });
 });

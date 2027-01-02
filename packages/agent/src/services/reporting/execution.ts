@@ -12,7 +12,6 @@ import {
   updateAttempt,
 } from "./attempts";
 import type { ReportingChain } from "./chain";
-import { confirmationById } from "./confirmations";
 import { grantById, releaseGrantBudget } from "./grants-store";
 import { inTransaction } from "./database";
 import { enqueueJob } from "./jobs";
@@ -20,6 +19,7 @@ import { participantWriter } from "./notify";
 import { operationSubject } from "./operation-subjects";
 import { operationById, setOperationState } from "./operations";
 import { audit, participantEpoch } from "./participants";
+import { confirmationStands, sendableEnvelope } from "./publication-target";
 import { SAFE_CHECK_PASSES, SAFE_CHECK_PAYLOAD } from "./reconciliation";
 import { keepReservation, replayReservation, type ReservationAnswer } from "./reservation-replay";
 import type { ReportingCore } from "./runtime";
@@ -63,17 +63,19 @@ export async function reserveOwnerAttempt(
   const operation = scopedOperation(core, input.operationId, input.session);
   if (!operation || operation.authorizationMode !== "owner")
     return { ok: false, errorCode: "unavailable" };
+  const target = sendableEnvelope(core, operation, input.session.account);
+  if (!target) return { ok: false, errorCode: "stale_revision" };
   const requiresOperator = operation.kind === "review";
   let fromBlock: bigint;
   try {
     const roles = await chain.gardenRoles(
-      operation.chainId,
-      operation.gardenAddress as `0x${string}`,
+      target.chainId,
+      target.gardenAddress,
       input.session.account
     );
     const allowed = requiresOperator ? roles.operator : roles.gardener || roles.operator;
     if (!allowed) return { ok: false, errorCode: "forbidden" };
-    fromBlock = await chain.blockNumber(operation.chainId);
+    fromBlock = await chain.blockNumber(target.chainId);
   } catch {
     return { ok: false, errorCode: "dependency_unavailable" };
   }
@@ -86,6 +88,10 @@ export async function reserveOwnerAttempt(
     const fresh = scopedOperation(core, operation.id, input.session);
     if (!fresh || fresh.authorizationMode !== "owner")
       return { ok: false as const, errorCode: "unavailable" as const };
+    // The role was read for one garden. A report confirmed again meanwhile needs a read of its own.
+    const envelope = sendableEnvelope(core, fresh, input.session.account);
+    if (envelope?.payloadDigest !== target.payloadDigest)
+      return { ok: false as const, errorCode: "stale_revision" as const };
     // A permission's first report is never replayed: that would skip the grant's checks below.
     const request =
       input.idempotencyKey && !input.activation
@@ -99,12 +105,11 @@ export async function reserveOwnerAttempt(
         : null;
     const replay = request ? replayReservation(core, request, fresh) : null;
     if (replay) return replay.ok ? { ok: true as const, ...replay.answer } : replay;
-    const subject = operationSubject(core, operation);
-    const confirmation = confirmationById(core, operation.confirmationId);
-    if (!subject?.awaitingOwner || subject.revision !== operation.resourceRevision) {
+    const subject = operationSubject(core, fresh);
+    if (!subject?.awaitingOwner || subject.revision !== fresh.resourceRevision) {
       return { ok: false as const, errorCode: "stale_revision" as const };
     }
-    if (!confirmation || !subject.consented(confirmation.summaryDigest)) {
+    if (!confirmationStands(core, fresh, subject)) {
       return { ok: false as const, errorCode: "forbidden" as const };
     }
     const activationGrant = input.activation ? grantById(core, input.activation.grantId) : null;
@@ -112,6 +117,7 @@ export async function reserveOwnerAttempt(
       input.activation &&
       (!activationGrant ||
         activationGrant.state !== "owner_authorization_pending" ||
+        activationGrant.participantId !== input.session.participantId ||
         activationGrant.accountBindingId !== input.session.accountBindingId ||
         activationGrant.identityEpoch !== input.session.identityEpoch ||
         participantEpoch(core, input.session.participantId) !== input.session.identityEpoch ||
@@ -120,8 +126,9 @@ export async function reserveOwnerAttempt(
           .query("SELECT id FROM channel_bindings WHERE id = $id AND status = 'active'")
           .get({ id: activationGrant.channelBindingId }) ||
         activationGrant.channelBindingId !== input.session.request.bindingId ||
-        activationGrant.gardenAddress !== operation.gardenAddress.toLowerCase() ||
-        activationGrant.purpose !== (operation.kind === "work" ? "reporting" : "review") ||
+        activationGrant.chainId !== envelope.chainId ||
+        activationGrant.gardenAddress !== envelope.gardenAddress.toLowerCase() ||
+        activationGrant.purpose !== (fresh.kind === "work" ? "reporting" : "review") ||
         core.clock.now() < activationGrant.validAfter ||
         core.clock.now() >= activationGrant.validUntil)
     )

@@ -113,14 +113,31 @@ const LIVE_SESSION = `
   WHERE g.state = 'active' AND g.expires_at > $now`;
 
 /**
- * Whether a session resolved earlier still stands. Work that awaited a chain read asks again in
- * the transaction that acts on it: a sign-out, unlink or recovery may have committed meanwhile.
+ * Whether a session resolved earlier still stands, as the same access: its participant, account,
+ * request, resource and identity epoch are all the ones it was resolved with. Work that awaited a
+ * chain read asks again in the transaction that acts on it: a sign-out, unlink or recovery may
+ * have committed meanwhile, and the read answered only for the account it was made for.
  */
 export function sessionStands(core: ReportingCore, session: BrowserSession): boolean {
   return (
     core.db
-      .query(`SELECT g.id ${LIVE_SESSION} AND g.id = $id`)
-      .get({ id: session.accessId, now: core.clock.now() }) !== null
+      .query(
+        `SELECT g.id ${LIVE_SESSION} AND g.id = $id AND g.participant_id = $participant
+           AND g.account_binding_id = $binding AND g.request_id = $request AND g.resource_id IS $resource
+           AND g.identity_epoch = $epoch AND a.participant_id = g.participant_id
+           AND a.account_address = $account AND a.account_kind = $kind`
+      )
+      .get({
+        id: session.accessId,
+        participant: session.participantId,
+        binding: session.accountBindingId,
+        request: session.request.id,
+        resource: session.request.resourceId,
+        epoch: session.identityEpoch,
+        account: session.account,
+        kind: session.accountKind,
+        now: core.clock.now(),
+      }) !== null
   );
 }
 
