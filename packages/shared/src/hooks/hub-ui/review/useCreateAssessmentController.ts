@@ -142,7 +142,11 @@ export function useCreateAssessmentController() {
     currentStep,
     steps: stepConfigs,
     stepFields: assessmentStepFields,
-    trigger: (fields, options) => trigger(fields as Parameters<typeof trigger>[0], options),
+    // Copied per check, never per keystroke: that hit React's update limit and lost keys (PRD-1775).
+    trigger: (fields, options) => {
+      resetValidationForm(useCreateAssessmentStore.getState().form);
+      return trigger(fields as Parameters<typeof trigger>[0], options);
+    },
     onValidNext: nextStep,
     onBack: previousStep,
     clearValidationAfterValidNext: true,
@@ -175,10 +179,6 @@ export function useCreateAssessmentController() {
   const isSubmitting = state.matches("submitting");
   const hasError = state.matches("error");
   const isSent = state.matches("success");
-
-  useEffect(() => {
-    resetValidationForm(form);
-  }, [form, resetValidationForm]);
 
   const initializedRef = useRef(false);
   useEffect(() => {
