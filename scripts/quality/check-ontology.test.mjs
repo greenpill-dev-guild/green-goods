@@ -2952,7 +2952,7 @@ test("the gate fails when a rule names a test that does not exist or would not r
       function helper_revertsWhenOff() public {}
       // function test_onlyInAComment() public {}
     `],
-    ["y.test.ts", `
+    ["y.test.tsx", `
       it("sums to 10000", () => {});
       test('uses single quotes', () => {});
       ${skip}("is switched off", () => {});
@@ -2976,35 +2976,43 @@ test("the gate fails when a rule names a test that does not exist or would not r
     checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), (path) => files.get(path) ?? null).errors;
 
   assert.deepEqual(missing("y.t.sol", "test_revertsWhenOff"), []);
-  assert.deepEqual(missing("y.test.ts", "sums to 10000"), []);
-  assert.deepEqual(missing("y.test.ts", "uses single quotes"), []);
+  assert.deepEqual(missing("y.test.tsx", "sums to 10000"), []);
+  assert.deepEqual(missing("y.test.tsx", "uses single quotes"), []);
   // An escaped quote or backslash in a title is compared as the runner reports it.
-  assert.deepEqual(missing("y.test.ts", "doesn't approve its own work"), []);
-  assert.deepEqual(missing("y.test.ts", "splits a\\b"), []);
-  assert.deepEqual(missing("y.test.ts", "comes after an apostrophe"), []);
-  assert.deepEqual(missing("y.test.ts", "complete title"), []);
+  assert.deepEqual(missing("y.test.tsx", "doesn't approve its own work"), []);
+  assert.deepEqual(missing("y.test.tsx", "splits a\\b"), []);
+  assert.deepEqual(missing("y.test.tsx", "comes after an apostrophe"), []);
+  assert.deepEqual(missing("y.test.tsx", "complete title"), []);
   assert.deepEqual(missing("y.t.sol", "test_renamed"), ['[rule-test] constraint "x" names a test the gate cannot find in y.t.sol: test_renamed']);
   // Foundry runs neither a helper nor a comment, and a skipped test proves nothing.
   for (const [file, name] of [
     ["y.t.sol", "helper_revertsWhenOff"],
     ["y.t.sol", "test_onlyInAComment"],
     ["y.t.sol", "test_reverts"],
-    ["y.test.ts", "is switched off"],
-    ["y.test.ts", "only in a comment"],
-    ["y.test.ts", "sums to"],
-    ["y.test.ts", "doesn\\'t approve its own work"],
+    ["y.test.tsx", "is switched off"],
+    ["y.test.tsx", "only in a comment"],
+    ["y.test.tsx", "sums to"],
+    ["y.test.tsx", "doesn\\'t approve its own work"],
     // Text that only looks like a test is a sample.
-    ["y.test.ts", "only in a sample"],
-    ["y.test.ts", "nested in a title"],
-    ["y.test.ts", "can't"],
+    ["y.test.tsx", "only in a sample"],
+    ["y.test.tsx", "nested in a title"],
+    ["y.test.tsx", "can't"],
     ["sample.t.sol", "test_onlyInASample"],
   ]) {
     assert.equal(missing(file, name).length, 1, `${file}: ${name}`);
   }
 });
 
-const findsTest = (file, source, name) =>
-  checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), () => source).errors.length === 0;
+const ruleTestErrors = (file, source, name) =>
+  checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), () => source).errors;
+const findsTest = (file, source, name) => ruleTestErrors(file, source, name).length === 0;
+
+// The titles JavaScript itself registers when it runs the source.
+function registeredTitles(source) {
+  const titles = [];
+  new Function("it", "ok", source)((title) => titles.push(title), false);
+  return titles;
+}
 
 test("a sample laid out over several lines is not a test, and hides none of the real ones after it", () => {
   const page = [
@@ -3036,6 +3044,120 @@ test("a sample laid out over several lines is not a test, and hides none of the 
   assert.ok(!findsTest("y.t.sol", contract, "test_inAString"));
 });
 
+// Read as a division, the slash before this pattern lets it close the function, its parentheses and the
+// substitution. The template then ends where the one inside begins, and the sample comes out as code.
+const CLOSES = String.raw`/}\)}/`;
+const quotedBehind = (code) => [
+  "const fixture = `${(() => {",
+  code,
+  "  return `",
+  '    it("false sample inside nested template", () => {});',
+  "  `;",
+  "})()}`;",
+  'it("real", () => {});',
+].join("\n");
+
+test("what comes before a slash decides whether it opens a pattern, so no sample comes out of a nested template", () => {
+  for (const code of [
+    'if (ok) /}}/.test("x");',
+    `if (ok) ${CLOSES}.test("x");`,
+    `if (((ok))) /* why */ ${CLOSES}.test("x");`,
+    `while (ok) ${CLOSES}.test("x");`,
+    `for (; ok; ) ${CLOSES}.test("x");`,
+    `for (const part of ${CLOSES}[Symbol.split]("x")) part;`,
+    `for (const of of ${CLOSES}[Symbol.split]("x")) of;`,
+    `if (ok) ok; else ${CLOSES}.test("x");`,
+    `do ${CLOSES}.test("x"); while (ok)`,
+    `do ok; while (ok) ${CLOSES}.test("x");`,
+    `if (ok) {} ${CLOSES}.test("x");`,
+    `if (ok) !${CLOSES}.test("x");`,
+    `switch (ok) {} ${CLOSES}.test("x");`,
+    `const arrow = () => {}\n${CLOSES}.test("x");`,
+    '/[/}}`]/.test("x");',
+    // These divide. Read as a pattern, each would end in the string and leave a quote open.
+    'const o = { if: (n) => n }; o.if (4) / 2; "/";',
+    'class A { #if(n) { return this.#if (n) / 2 + "/"; } }',
+    'let n = 4; n++ / 2; "/";',
+    'ok; !{} / 2; "/";',
+    'const of = 4; of / 2; "/";',
+    'const n = {} / 2; "/";',
+    'const list = [4]; list[0] / 2; "/";',
+  ]) {
+    const source = quotedBehind(code);
+    assert.deepEqual(registeredTitles(source), ["real"], code);
+    assert.ok(findsTest("y.test.ts", source, "real"), code);
+    assert.ok(!findsTest("y.test.ts", source, "false sample inside nested template"), code);
+  }
+});
+
+test("a file with a slash that could be read both ways proves nothing, and the error says where", () => {
+  for (const code of [
+    `function f() {} ${CLOSES}.test("x");`,
+    `class A {} ${CLOSES}.test("x");`,
+    `ok: {} ${CLOSES}.test("x");`,
+    `void ${CLOSES}.test("x");`,
+    // TypeScript ends a type at the line, and JavaScript reads on.
+    `type A = string[]\n${CLOSES}.test("x");`,
+    `type A = { b: 1 }\n${CLOSES}.test("x");`,
+    `let f: () => void\n${CLOSES}.test("x");`,
+    "const n = b as A<1> / 2; 4 / 2;",
+    "const n = b as { c: 1 } / 2; 4 / 2;",
+  ]) {
+    const line = 2 + code.split("\n").length - 1;
+    for (const name of ["real", "false sample inside nested template"]) {
+      assert.deepEqual(ruleTestErrors("y.test.ts", quotedBehind(code), name), [
+        `[rule-test] constraint "x" names a test in y.test.ts, but the gate cannot tell code from text at line ${line}: ${name}`,
+      ], code);
+    }
+  }
+  // So does a quote or a bracket that never closes, and a comment only an old script allows.
+  for (const code of ["const a = 'b;", "const a = (1;", "const a = `b;", "<!-- b", "ok\n--> b"]) {
+    assert.match(ruleTestErrors("y.test.ts", `it("real", () => {});\n${code}`, "real")[0] ?? "", /cannot tell code from text/, code);
+  }
+});
+
+test("page text and attributes are text, and a type parameter is not a page", () => {
+  const sample = 'it("false sample", 1);';
+  const templated = ["const fixture = `", sample, "`;"];
+  for (const lines of [
+    ["const page = <p>", sample, "</p>;"],
+    ["const page = <p title='", sample, "' />;"],
+    ["const page = <p>`</p>;", ...templated],
+    ["const page = <p title='\\' lang='`'>// it's `</p>;", ...templated],
+    ["const page = <>{ok && <b>`</b>}{/* ` */}</>;", ...templated],
+    ["const page = <p // `", "  /* ` */ lang=<b>`</b>></p>;", ...templated],
+    ["const page = <List<Map<string, () => void>> lang={ok}>`</List>;", ...templated],
+    ["const n = 4 <<b> `</b>`.length;", ...templated],
+    ["const f = <T,>(a: T) => a;", "type F = <T>(a: T) => T;", "const end = '</T>';", ...templated],
+    ["const f = <T extends 1>(a: T, b: '{') => a;", ...templated],
+  ]) {
+    const source = [...lines, 'it("real", () => {});'].join("\n");
+    assert.ok(findsTest("y.test.tsx", source, "real"), lines[0]);
+    assert.ok(!findsTest("y.test.tsx", source, "false sample"), lines[0]);
+  }
+  // A .ts file has no pages, so this is a type and then a template.
+  const cast = ["const a = <any>b, c = `</any>`;", "const d = <any>b, e = `</any>`;", ...templated, 'it("real", () => {});'].join("\n");
+  assert.ok(findsTest("y.test.ts", cast, "real"));
+  assert.ok(!findsTest("y.test.ts", cast, "false sample"));
+});
+
+test("a declaration starts its own line, however the lines end and whatever opens the file", () => {
+  for (const source of [
+    "#!/usr/bin/env `node`'\nit('real', () => {});",
+    "\uFEFFit('real', () => {});",
+    "// don't\rit('real', () => {});",
+    "// don't\u2028it('real', () => {});",
+    "// don't\r\nit('real', () => {});\r\n",
+  ]) {
+    assert.ok(findsTest("y.test.ts", source, "real"), JSON.stringify(source));
+  }
+  // This one belongs to another object, and this one may never be registered.
+  assert.ok(!findsTest("y.test.ts", "runner.\nit('real', () => {});", "real"));
+  assert.ok(!findsTest("y.test.ts", "ok && it('real', () => {});", "real"));
+  // A slash only ever divides in Solidity, whatever the name before it.
+  assert.ok(findsTest("y.t.sol", "function half() { yield / 2; } // it's / 2\nfunction test_real() public {}", "test_real"));
+});
+
 test("a title is compared as the runner reports it, and one the source does not settle matches nothing", () => {
   const finds = (literal, name) => findsTest("y.test.ts", `it(${literal}, () => {});`, name);
   for (const [literal, title] of [
@@ -3045,9 +3167,19 @@ test("a title is compared as the runner reports it, and one the source does not 
     ["'split \\\nover lines'", "split over lines"],
     ["`keeps \\${this}`", "keeps ${this}"],
     ["'keeps ${this}'", "keeps ${this}"],
+    // A template ends its lines with \n, whatever the file uses. An escaped \r stays one.
+    ["`one\r\ntwo`", "one\ntwo"],
+    ["`one\rtwo\r\n\r\n`", "one\ntwo\n\n"],
+    ["`one\\\r\ntwo\\\rthree`", "onetwothree"],
+    ["'one\\\r\ntwo'", "onetwo"],
+    ["`one\\r\\ntwo`", "one\r\ntwo"],
+    ["`one\u2028two`", "one\u2028two"],
   ]) {
+    assert.deepEqual(registeredTitles(`it(${literal})`), [title], literal);
     assert.ok(finds(literal, title), literal);
   }
+  assert.ok(!finds("`one\r\ntwo`", "one\r\ntwo"));
+  assert.ok(!finds("`one\rtwo`", "one\rtwo"));
   // Half-decoded text is not a title.
   assert.ok(!finds(String.raw`"doesn\'t\u0020approve"`, String.raw`doesn't\u0020approve`));
   // A template with a value in it, and escapes JavaScript refuses.
