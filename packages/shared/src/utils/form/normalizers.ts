@@ -9,7 +9,7 @@
  */
 
 /** Digits with at most one decimal point or comma: no exponent, grouping or unit. */
-const TYPED_NUMBER = /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)$/;
+const TYPED_NUMBER = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
 
 /** "1,500" and "1.500" are one and a half to some people and fifteen hundred to others. */
 const THOUSANDS_OR_DECIMALS = /^[+-]?[1-9]\d{0,2}[.,]\d{3}$/;
