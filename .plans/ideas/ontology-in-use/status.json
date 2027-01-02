@@ -263,7 +263,7 @@
       "lane": "system",
       "status": "step_3_done",
       "branch": null,
-      "note": "Step 3 is done: the maintainer approved the wording of three corrected rules and one new one, and each names its tests. Three new contract tests are still to be connected. The other six steps wait for the maintainer's go-ahead."
+      "note": "Step 3 is done: the maintainer approved the wording of three corrected rules and one new one, and each names its tests. Four contract tests were missing and landed first. The other six steps wait for the maintainer's go-ahead."
     }
   ]
 }

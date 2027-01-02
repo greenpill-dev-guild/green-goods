@@ -5123,6 +5123,10 @@
         {
           "file": "packages/contracts/test/unit/GardenAccount.t.sol",
           "test": "testGardenAccount_evaluatorHoldsNoOtherRole"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "testGardenAccount_gardenerHoldsNoOtherRole"
         }
       ],
       "applies_to": ["public-chain"],
@@ -5269,6 +5273,10 @@
           "test": "testOnAttestRevertsForExpiredAction"
         },
         {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testWorkApprovalResolver_revertsWhenRejectingAfterActionEnds"
+        },
+        {
           "file": "packages/contracts/test/unit/GardenAccount.t.sol",
           "test": "test_isOperator_returnsTrueForOwner"
         },
@@ -5341,6 +5349,10 @@
           "test": "testV3DeltaRequiresEvaluator"
         },
         {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testAssessmentResolver_acceptsEvaluatorFollowUp"
+        },
+        {
           "file": "packages/contracts/test/unit/GardenAccount.t.sol",
           "test": "test_isEvaluator_returnsTrueForEvaluator"
         },
@@ -5351,6 +5363,10 @@
         {
           "file": "packages/contracts/test/unit/GardenAccount.t.sol",
           "test": "test_isEvaluator_returnsTrueForOwner"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "testGardenAccount_gardenerHoldsNoOtherRole"
         }
       ],
       "applies_to": ["public-chain"],
