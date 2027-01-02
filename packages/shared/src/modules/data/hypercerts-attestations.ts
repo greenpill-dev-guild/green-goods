@@ -42,63 +42,54 @@ export async function getWorkActionDomains(
  * Fetches specific attestations by their UIDs.
  *
  * @param uids - Array of attestation UIDs (work approval UIDs) to fetch
- * @returns Array of approved work attestations matching the UIDs
+ * @returns Array of approved work attestations matching the UIDs. Rejects when they cannot be read.
  */
 export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAttestation[]> {
   if (uids.length === 0) return [];
 
-  try {
-    // Fetch only the specific approvals by UID
-    const approvals = await getWorkApprovalsByUIDs(uids);
-    if (approvals.length === 0) return [];
+  // Fetch only the specific approvals by UID
+  const approvals = await getWorkApprovalsByUIDs(uids);
+  if (approvals.length === 0) return [];
 
-    // Filter to only approved ones
-    const approvedApprovals = approvals.filter((approval) => approval.approved);
-    if (approvedApprovals.length === 0) return [];
+  // Filter to only approved ones
+  const approvedApprovals = approvals.filter((approval) => approval.approved);
+  if (approvedApprovals.length === 0) return [];
 
-    // Get the work UIDs we need
-    const workUIDs = approvedApprovals.map((a) => a.workUID);
-    const works = await getWorksByUIDs(workUIDs);
+  // Get the work UIDs we need
+  const workUIDs = approvedApprovals.map((a) => a.workUID);
+  const works = await getWorksByUIDs(workUIDs);
 
-    const worksByUID = new Map(works.map((w) => [w.id, w]));
-    const workDomains = await getWorkActionDomains(works, DEFAULT_CHAIN_ID);
+  const worksByUID = new Map(works.map((w) => [w.id, w]));
+  const workDomains = await getWorkActionDomains(works, DEFAULT_CHAIN_ID);
 
-    const attestations: HypercertAttestation[] = [];
-    for (const approval of approvedApprovals) {
-      const work = worksByUID.get(approval.workUID);
-      if (!work) continue;
+  const attestations: HypercertAttestation[] = [];
+  for (const approval of approvedApprovals) {
+    const work = worksByUID.get(approval.workUID);
+    if (!work) continue;
 
-      const metadata = extractWorkMetadata(work.metadata);
-      attestations.push({
-        id: approval.id,
-        uid: approval.id,
-        workUid: work.id,
-        gardenId: work.gardenAddress,
-        title: work.title || "Untitled work",
-        actionType: metadata.actionType,
-        domain: workDomains.get(work.actionUID),
-        workScope: metadata.workScope ?? [],
-        gardenerAddress: work.gardenerAddress,
-        gardenerName: null, // ENS lookup would need separate query
-        mediaUrls: work.media ?? [],
-        metrics: metadata.metrics ?? null,
-        createdAt: work.createdAt,
-        approvedAt: approval.createdAt,
-        approvedBy: approval.stewardAddress,
-        feedback: approval.feedback || null,
-      });
-    }
-
-    // Sort by approvedAt descending (most recent first)
-    attestations.sort((a, b) => b.approvedAt - a.approvedAt);
-
-    return attestations;
-  } catch (error) {
-    logger.error("Failed to fetch attestations by UIDs from EAS", {
-      source: "getAttestationsByUIDs",
-      uidCount: uids.length,
-      error: error instanceof Error ? error.message : String(error),
+    const metadata = extractWorkMetadata(work.metadata);
+    attestations.push({
+      id: approval.id,
+      uid: approval.id,
+      workUid: work.id,
+      gardenId: work.gardenAddress,
+      title: work.title || "Untitled work",
+      actionType: metadata.actionType,
+      domain: workDomains.get(work.actionUID),
+      workScope: metadata.workScope ?? [],
+      gardenerAddress: work.gardenerAddress,
+      gardenerName: null, // ENS lookup would need separate query
+      mediaUrls: work.media ?? [],
+      metrics: metadata.metrics ?? null,
+      createdAt: work.createdAt,
+      approvedAt: approval.createdAt,
+      approvedBy: approval.stewardAddress,
+      feedback: approval.feedback || null,
     });
-    return [];
   }
+
+  // Sort by approvedAt descending (most recent first)
+  attestations.sort((a, b) => b.approvedAt - a.approvedAt);
+
+  return attestations;
 }

@@ -1,18 +1,22 @@
-import { Alert } from "@green-goods/shared/components/Alert";
 import type { HypercertRecord } from "@green-goods/shared/types/hypercerts";
 import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
 import { useIntl } from "react-intl";
 import { EnsAddressText } from "@/components/EnsAddressText";
+import { RetryAlert } from "@/components/RetryAlert";
 
 /** Linked evidence has its own read state; issuance facts remain available independently. */
 export function HypercertEvidence({
   attestations,
   isLoading,
   hasError,
+  isRetrying,
+  onRetry,
 }: {
   attestations: HypercertRecord["attestations"];
   isLoading: boolean;
   hasError: boolean;
+  isRetrying: boolean;
+  onRetry: () => void;
 }) {
   const { formatMessage } = useIntl();
   const untitledWork = formatMessage({ id: "app.admin.work.untitledWork" });
@@ -28,7 +32,9 @@ export function HypercertEvidence({
         </p>
       )}
       {hasError && (
-        <Alert variant="error">{formatMessage({ id: "app.hypercerts.attestations.error" })}</Alert>
+        <RetryAlert variant="error" isRetrying={isRetrying} onRetry={onRetry}>
+          {formatMessage({ id: "app.hypercerts.attestations.error" })}
+        </RetryAlert>
       )}
       {!isLoading && (
         <div className="mt-3 space-y-2">

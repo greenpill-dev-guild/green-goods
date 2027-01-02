@@ -39,6 +39,10 @@ interface ReviewStageContentProps {
   /** Any assessment read is running, a refresh included. */
   assessmentsFetching: boolean;
   hypercertsLoading: boolean;
+  /** The hypercerts listed are from an earlier read: the last refresh failed. */
+  hypercertsRefreshFailed: boolean;
+  /** Any hypercert read is running, a refresh included. */
+  hypercertsFetching: boolean;
   hasDataError: boolean;
   normalizedSearch: string;
   debouncedSearch: string;
@@ -82,6 +86,8 @@ export function ReviewStageContent({
   assessmentsRefreshFailed,
   assessmentsFetching,
   hypercertsLoading,
+  hypercertsRefreshFailed,
+  hypercertsFetching,
   hasDataError,
   normalizedSearch,
   debouncedSearch,
@@ -169,6 +175,8 @@ export function ReviewStageContent({
     <ReviewHypercertList
       items={hypercerts}
       isLoading={hypercertsLoading}
+      refreshFailed={hypercertsRefreshFailed}
+      isRefreshing={hypercertsFetching}
       hasDataError={hasDataError}
       searchQuery={normalizedSearch ? debouncedSearch : ""}
       onClearSearch={onClearSearch}

@@ -135,6 +135,8 @@ export const AssessmentsRefreshFailed: Story = {
 const hypercertArgs = {
   isLoading: false,
   hasDataError: false,
+  refreshFailed: false,
+  isRefreshing: false,
   searchQuery: "",
   createHref: "/review/certify?item=create-hypercert",
   onClearSearch: fn(),
@@ -143,6 +145,14 @@ const hypercertArgs = {
 
 export const Hypercerts: Story = {
   render: () => <ReviewHypercertList {...hypercertArgs} items={HYPERCERTS} />,
+};
+
+/** As with assessments, a refresh that failed keeps the last read listed and says so. */
+export const HypercertsRefreshFailed: Story = {
+  ...AssessmentsRefreshFailed,
+  render: () => (
+    <ReviewHypercertList {...hypercertArgs} items={HYPERCERTS} refreshFailed onRetry={fn()} />
+  ),
 };
 
 export const NoHypercerts: Story = {

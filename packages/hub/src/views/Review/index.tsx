@@ -301,6 +301,8 @@ export default function ReviewView() {
                   assessmentsRefreshFailed={review.assessmentsRefreshFailed}
                   assessmentsFetching={review.assessmentsFetching}
                   hypercertsLoading={review.hypercertsLoading}
+                  hypercertsRefreshFailed={review.hypercertsRefreshFailed}
+                  hypercertsFetching={review.hypercertsFetching}
                   hasDataError={review.workDay ? review.workDayUnread : review.hasDataError}
                   normalizedSearch={review.normalizedSearch}
                   debouncedSearch={review.debouncedSearch}

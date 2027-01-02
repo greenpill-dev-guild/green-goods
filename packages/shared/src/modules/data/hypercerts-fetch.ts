@@ -1,9 +1,5 @@
 import type { Address } from "viem";
-import type {
-  HypercertAttestation,
-  HypercertRecord,
-  HypercertStatus,
-} from "../../types/hypercerts";
+import type { HypercertRecord, HypercertStatus } from "../../types/hypercerts";
 import { logger } from "../app/logger";
 import { GQLClient, greenGoodsIndexer, type GraphQLReader } from "./graphql-client";
 import { hypercertExclusionClauses } from "./hypercerts-exclusions";
@@ -99,7 +95,8 @@ interface SdkHypercertResponse {
  * This is faster and more reliable than custom indexers for hypercert data.
  *
  * @param hypercertId - Format: "{chainId}-{tokenId}" e.g., "11155111-123456789"
- * @returns Partial HypercertRecord with data from SDK API, or null if not found
+ * @returns Partial HypercertRecord with data from SDK API, or null if it has none. Rejects when
+ * the read fails, so a caller can tell "could not load" from "not there".
  */
 export async function getHypercertFromSdkApi(
   hypercertId: string
@@ -120,7 +117,7 @@ export async function getHypercertFromSdkApi(
       hypercertId,
       error: error.message,
     });
-    return null;
+    throw error;
   }
 
   const items = data?.hypercerts?.data;
@@ -149,7 +146,6 @@ export async function getHypercertFromSdkApi(
     gardenId: "",
     txHash: "0x" as `0x${string}`,
     claimedUnits: 0n,
-    attestationCount: 0,
     status: "active" as HypercertStatus,
   };
 }
@@ -288,17 +284,17 @@ export async function hydrateHypercertRecords(
 /**
  * Fetches claims for a specific hypercert.
  * Envio doesn't support entity arrays, so we query HypercertClaim separately.
+ * Rejects when the read fails.
  */
 async function getHypercertClaims(
   hypercertId: string,
-  limit = 100,
-  reader: GraphQLReader = greenGoodsIndexer
+  reader: GraphQLReader
 ): Promise<
   { id: string; claimant: Address; units: bigint; claimedAt: number; txHash: `0x${string}` }[]
 > {
   const { data, error } = await reader.query(
     HYPERCERT_CLAIMS_QUERY,
-    { hypercertId, limit },
+    { hypercertId, limit: 100 },
     "getHypercertClaims"
   );
 
@@ -306,10 +302,9 @@ async function getHypercertClaims(
     logger.error("Indexer query failed", {
       source: "getHypercertClaims",
       hypercertId,
-      limit,
       error: error instanceof Error ? error.message : String(error),
     });
-    return [];
+    throw error;
   }
 
   const claims = (data as { HypercertClaim?: unknown[] } | undefined)?.HypercertClaim;
@@ -402,13 +397,42 @@ export async function getGardenHypercerts(
   return status ? records.filter((record) => record.status === status) : records;
 }
 
+/** The parts of a hypercert that are read on their own, after its record. */
+type HypercertParts = Pick<HypercertRecord, "attestations" | "allowlistEntries">;
+
+/**
+ * Reads a part of a hypercert. One that cannot be read is left out of the record, unless the
+ * caller already holds it: then the whole read rejects, rather than replace what is held with less.
+ */
+async function readPart<T>(
+  part: keyof HypercertParts,
+  read: Promise<T>,
+  held: T | undefined
+): Promise<T | undefined> {
+  try {
+    return await read;
+  } catch (error) {
+    if (held) throw error;
+    logger.warn("Hypercert shown without a part that could not be read", {
+      source: "getHypercertById",
+      part,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
+}
+
 /**
  * Fetches a hypercert by ID from Envio indexer.
  *
  * The Envio schema stores attestations as UIDs only, so their details are read from EAS.
+ * Resolves to null when the indexer has no such hypercert, and rejects when it cannot be read.
+ *
+ * @param held - The record the caller shows now, if any
  */
 export async function getHypercertById(
   hypercertId: string,
+  held?: HypercertParts | null,
   reader: GraphQLReader = greenGoodsIndexer
 ): Promise<HypercertRecord | null> {
   // Lazy import to avoid circular dependency (hypercerts-attestations imports from this file)
@@ -435,7 +459,7 @@ export async function getHypercertById(
       hypercertId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return null;
+    throw error;
   }
 
   const items = (data as { Hypercert?: unknown[] } | undefined)?.Hypercert;
@@ -445,24 +469,17 @@ export async function getHypercertById(
   const gardenId = (record.garden as string | undefined) ?? "";
   const hypercertIdStr = String(record.id ?? "");
 
-  // Fetch claims separately (Envio doesn't support entity arrays)
-  const claims = await getHypercertClaims(hypercertIdStr, 100, reader);
-
-  // attestationUIDs are stored but attestation details must be fetched from EAS
+  // Claims have their own table (Envio doesn't support entity arrays), and the record keeps only
+  // its attestations' UIDs, so both are read separately.
   const attestationUIDs = (record.attestationUIDs as string[] | null | undefined) ?? [];
-
-  let attestations: HypercertAttestation[] | undefined;
-  if (attestationUIDs.length > 0) {
-    try {
-      attestations = await getAttestationsByUIDs(attestationUIDs);
-    } catch (error) {
-      logger.warn("Failed to hydrate hypercert attestations", {
-        source: "getHypercertById",
-        hypercertId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
+  const [allowlistEntries, attestations] = await Promise.all([
+    readPart(
+      "allowlistEntries",
+      getHypercertClaims(hypercertIdStr, reader),
+      held?.allowlistEntries
+    ),
+    readPart("attestations", getAttestationsByUIDs(attestationUIDs), held?.attestations),
+  ]);
 
   return {
     id: hypercertIdStr,
@@ -478,6 +495,6 @@ export async function getHypercertById(
     attestations,
     attestationUIDs,
     status: normalizeHypercertStatus(record.status as string | null | undefined),
-    allowlistEntries: claims,
+    allowlistEntries,
   } satisfies HypercertRecord;
 }

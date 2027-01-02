@@ -77,6 +77,8 @@ function renderHypercertList(overrides: Partial<ReviewHypercertListProps> = {}) 
           isLoading={false}
           hasDataError={false}
           searchQuery=""
+          refreshFailed={false}
+          isRefreshing={false}
           onClearSearch={vi.fn()}
           onOpenHypercert={vi.fn()}
           {...overrides}
@@ -164,41 +166,68 @@ describe("ReviewAssessmentList once its read has failed for good", () => {
   });
 });
 
-describe("ReviewAssessmentList after a failed refresh", () => {
-  const held = {
-    items: [
-      {
-        id: "0xa",
-        title: "Ridge baseline",
-        description: "",
-        domain: 1,
-        startDate: null,
-        endDate: null,
-        createdAt: 1_760_000_000,
-      },
-    ],
-    refreshFailed: true,
+describe("a record list after a failed refresh", () => {
+  type RefreshProps = Pick<ReviewAssessmentListProps, "refreshFailed" | "isRefreshing" | "onRetry">;
+  const assessment = {
+    id: "0xa",
+    title: "Ridge baseline",
+    description: "",
+    domain: 1,
+    startDate: null,
+    endDate: null,
+    createdAt: 1_760_000_000,
   };
+  const hypercert = {
+    id: "42161-1",
+    title: "Ridge planting",
+    description: "",
+    workScopes: [],
+    mintedAt: 1_760_000_000,
+    attestationCount: 2,
+  };
+  const TABS = [
+    {
+      tab: "Assessments",
+      renderHeld: (props: Partial<RefreshProps>) =>
+        renderAssessmentList({ items: [assessment], refreshFailed: true, ...props }),
+      row: "Ridge baseline",
+      notice: "These assessments could not be refreshed",
+    },
+    {
+      tab: "Hypercerts",
+      renderHeld: (props: Partial<RefreshProps>) =>
+        renderHypercertList({ items: [hypercert], refreshFailed: true, ...props }),
+      row: "Ridge planting",
+      notice: "These hypercerts could not be refreshed",
+    },
+  ];
 
-  it("keeps the last read listed under a notice, and retries from it", () => {
+  it.each(TABS)("keeps the last read listed under a notice, and retries from it ($tab)", ({
+    renderHeld,
+    row,
+    notice,
+  }) => {
     const onRetry = vi.fn();
-    renderAssessmentList({ ...held, onRetry });
+    renderHeld({ onRetry });
 
-    expect(screen.getByText("Ridge baseline")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "These assessments could not be refreshed"
-    );
+    expect(screen.getByText(row)).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(notice);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByText(LOCALES[0].loadFailed)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps both while the retry runs, and a second press does not start it over", () => {
+  it.each(
+    TABS
+  )("keeps both while the retry runs, and a second press does not start it over ($tab)", ({
+    renderHeld,
+    row,
+  }) => {
     const onRetry = vi.fn();
-    renderAssessmentList({ ...held, isRefreshing: true, onRetry });
+    renderHeld({ isRefreshing: true, onRetry });
 
-    expect(screen.getByText("Ridge baseline")).toBeVisible();
+    expect(screen.getByText(row)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(onRetry).not.toHaveBeenCalled();
   });

@@ -5,7 +5,7 @@ import type { Address } from "@green-goods/shared/types/domain";
 import type { HypercertRecord } from "@green-goods/shared/types/hypercerts";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { formatDate } from "@green-goods/shared/utils/time";
-import { RiAwardLine, RiExternalLinkLine, RiMedalLine } from "@remixicon/react";
+import { RiAwardLine, RiErrorWarningLine, RiExternalLinkLine, RiMedalLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
 import { Link, useNavigate } from "react-router-dom";
 import { AdminCardTitle } from "@/components/AdminCard";
@@ -19,6 +19,8 @@ interface GardenHypercertsPanelProps {
   gardenAddress: Address;
   hypercerts: HypercertRecord[];
   isLoading: boolean;
+  /** The list could not be read, which is not a garden that has none. */
+  unread: boolean;
   canManage: boolean;
 }
 
@@ -27,6 +29,7 @@ export const GardenHypercertsPanel: React.FC<GardenHypercertsPanelProps> = ({
   gardenAddress,
   hypercerts,
   isLoading,
+  unread,
   canManage,
 }) => {
   const { formatMessage, locale } = useIntl();
@@ -53,6 +56,12 @@ export const GardenHypercertsPanel: React.FC<GardenHypercertsPanelProps> = ({
               <ItemRowSkeleton key={`hypercert-skeleton-${index}`} lead="icon" />
             ))}
           </div>
+        ) : unread ? (
+          <EmptyState
+            tone="error"
+            icon={<RiErrorWarningLine />}
+            title={formatMessage({ id: "app.garden.admin.hypercertsFailed" })}
+          />
         ) : hypercerts.length === 0 ? (
           <EmptyState
             icon={<RiAwardLine className="h-6 w-6" />}

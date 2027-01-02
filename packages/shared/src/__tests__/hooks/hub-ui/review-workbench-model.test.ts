@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildReviewStageModel,
+  getReviewRefreshFailures,
   hasReviewStageDataError,
   resolveReviewRouteState,
   resolveReviewSheetSelection,
@@ -67,6 +68,30 @@ describe("buildReviewStageModel stageCounts", () => {
     expect(evaluator.stageVisibility.confirm).toBe(false);
     // A stage the reader cannot see clamps to a visible one, never to an empty Confirm.
     expect(evaluator.stage).not.toBe("confirm");
+  });
+});
+
+describe("getReviewRefreshFailures", () => {
+  const failed = new Error("read failed");
+  const read = {
+    assessmentsError: null,
+    assessments: [{}],
+    hypercertsError: null,
+    hypercerts: [{}],
+  };
+
+  it.each([
+    ["nothing, while every read is current", {}, [false, false]],
+    ["only the assessments whose refresh failed", { assessmentsError: failed }, [true, false]],
+    ["only the hypercerts whose refresh failed", { hypercertsError: failed }, [false, true]],
+    [
+      "nothing for a tab with no earlier read to keep, which says it could not be read instead",
+      { hypercertsError: failed, hypercerts: [] },
+      [false, false],
+    ],
+  ])("marks %s", (_case, changes, marked) => {
+    const failures = getReviewRefreshFailures({ ...read, ...changes });
+    expect([failures.assessmentsRefreshFailed, failures.hypercertsRefreshFailed]).toEqual(marked);
   });
 });
 

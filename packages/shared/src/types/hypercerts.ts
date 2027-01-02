@@ -233,8 +233,9 @@ export interface HypercertRecord {
   txHash: Hex;
   totalUnits: bigint;
   claimedUnits: bigint;
-  attestationCount: number;
-  /** Full attestation data (optional, may require separate EAS fetch) */
+  /** Left out when only the public hypercerts registry, which does not count them, answered. */
+  attestationCount?: number;
+  /** Full attestation data, read separately from EAS. Left out when it could not be read. */
   attestations?: HypercertAttestation[];
   /** EAS attestation UIDs bundled into this hypercert (from Envio) */
   attestationUIDs?: string[];
@@ -242,6 +243,7 @@ export interface HypercertRecord {
   description?: string | null;
   workScopes?: string[] | null;
   status?: HypercertStatus;
+  /** Claims, read separately from the indexer. Left out when they could not be read. */
   allowlistEntries?: HypercertAllowlistClaim[];
 }
 
