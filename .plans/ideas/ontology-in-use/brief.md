@@ -13,7 +13,7 @@ at the moment they need them.
 
 ## Problem
 
-- **The rules are left out.** The full ontology holds 22 rules and 6 lifecycles. The agent manifest,
+- **The rules are left out.** The full ontology holds 23 rules and 6 lifecycles. The agent manifest,
   the version agents and local builds read, holds neither.
 - **The flow is not connected.** Needs, Promise, Work and Support are documented, and so is what each
   role does. Neither is linked to the rules.

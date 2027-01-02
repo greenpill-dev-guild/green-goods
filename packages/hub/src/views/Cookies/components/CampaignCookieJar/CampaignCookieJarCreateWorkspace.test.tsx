@@ -7,6 +7,7 @@
  */
 
 import type { CampaignCookieJar } from "@green-goods/shared/types/cookie-jar";
+import type { Garden } from "@green-goods/shared/types/domain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fireEvent, renderWithProviders, screen } from "../../../../__tests__/test-utils";
@@ -38,13 +39,17 @@ const payoutReads = vi.hoisted(() => ({
       >
     | undefined,
   customToken: undefined as { result?: number | string }[] | undefined,
+  gardens: [] as Pick<Garden, "id" | "name" | "tokenAddress" | "stewards">[],
 }));
 
 vi.mock("@green-goods/shared/hooks/auth/useUser", () => ({
   useUser: () => ({ primaryAddress: OWNER }),
 }));
 vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
-  useGardens: () => ({ data: [], isLoading: false }),
+  useGardens: () => ({ data: payoutReads.gardens, isLoading: false }),
+}));
+vi.mock("@green-goods/shared/hooks/blockchain/useEnsName", () => ({
+  useEnsName: () => ({ data: null }),
 }));
 vi.mock("@green-goods/shared/hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => 42161,
@@ -92,6 +97,7 @@ vi.mock("wagmi", () => ({
 }));
 vi.mock("@/components/EnsAddressText", () => ({
   EnsAddressText: ({ address }: { address: string }) => address,
+  formatEnsAddressName: (address: string) => address,
 }));
 
 import { CampaignCookieJarCreateWorkspace } from "./CampaignCookieJarCreateWorkspace";
@@ -105,6 +111,7 @@ beforeEach(() => {
   payoutReads.factoryConfigured = true;
   payoutReads.jar = undefined;
   payoutReads.customToken = undefined;
+  payoutReads.gardens = [];
 });
 
 describe("CampaignCookieJarCreateWorkspace", () => {
@@ -156,6 +163,52 @@ describe("CampaignCookieJarCreateWorkspace", () => {
         oneTimeWithdrawal: false,
         operatorPolicy: "weekly-stewards",
         allowlist: [OWNER],
+      }),
+      expect.anything()
+    );
+  });
+  it("lists every steward of the selected gardens once on the weekly roster", async () => {
+    const [north, south, west] = [
+      "0x2222222222222222222222222222222222222222",
+      "0x3333333333333333333333333333333333333333",
+      "0x4444444444444444444444444444444444444444",
+    ] as const;
+    const [first, shared, last, outside] = [
+      "0x5555555555555555555555555555555555555555",
+      "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      "0x6666666666666666666666666666666666666666",
+      "0x8888888888888888888888888888888888888888",
+    ] as const;
+    payoutReads.gardens = [
+      { id: north, name: "North", tokenAddress: JAR, stewards: [first, shared] },
+      {
+        id: south,
+        name: "South",
+        tokenAddress: JAR,
+        stewards: ["0xaf88d065e77c8cc2239327c5edb3a432268e5831", last],
+      },
+      { id: west, name: "West", tokenAddress: JAR, stewards: [outside] },
+    ];
+    renderWithProviders(<CampaignCookieJarCreateWorkspace onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Campaign name/), { target: { value: "Pilot" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(screen.getByLabelText("Claim schedule"), { target: { value: "weekly" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /North/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /South/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByText("Advanced", { selector: "summary" }));
+    fireEvent.change(await screen.findByLabelText("Extra allowlist addresses"), {
+      target: { value: first },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Cookie Jar" }));
+
+    expect(createJar.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceGardens: [north, south],
+        allowlist: [first, shared, last],
+        extraAllowlist: [first],
+        fixedAmount: 24_000_000n,
       }),
       expect.anything()
     );
