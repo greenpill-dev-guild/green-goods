@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { RequestHandler, ScenarioBuilder } from "./qa-injection";
 import {
+  caseIdOf,
   handlersOf,
   loadInjectedState,
   loadScenarioRegistries,
@@ -36,6 +37,21 @@ describe("injected-state discovery", () => {
       const { scenarios } = await loadInjectedState();
       const cases = registries.reduce((sum, r) => sum + Object.keys(r.scenarios).length, 0);
       expect(Object.keys(scenarios)).toHaveLength(cases);
+    },
+    LOADS_MODULES
+  );
+
+  // The walk never reconnects or uploads, so its pass must not be filed as DOCS-040's.
+  it(
+    "files the offline unsent-work walk, and its device rows, under its own name and not DOCS-040",
+    async () => {
+      const spec = readFileSync(join(SUITE, "docs.spec.ts"), "utf8");
+      const title = spec.match(/\btest\(`([^`]*on a device with unsent work)`/)?.[1] ?? "";
+      expect(title).toContain(" DOCS-040 ");
+      expect(caseIdOf(title)).toBe("QA-GUIDE-UNSENT-WORK");
+      const { scenarios } = await loadInjectedState();
+      expect(scenarios).toHaveProperty("QA-GUIDE-UNSENT-WORK");
+      expect(scenarios).not.toHaveProperty("DOCS-040");
     },
     LOADS_MODULES
   );

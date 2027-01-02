@@ -11,6 +11,8 @@
 // DOCS-040's steps need state on a signed-in device (work still on the phone, one upload that failed). That state
 // lives only on a device, so its walk runs on injected device rows (tests/fixtures/qa-injection-device.ts,
 // GREEN_GOODS_QA_INJECT=1); without them its labels and images are still judged, and its steps are Blocked.
+// The walk stays offline, so it is a supporting check with its own name, QA-GUIDE-UNSENT-WORK: its receipt is
+// never a DOCS-040 verdict, which needs a person to reconnect and upload.
 import type { Locator, Page } from "@playwright/test";
 import { activeInjection } from "../fixtures/qa-injection";
 import {
@@ -578,7 +580,7 @@ const PENDING_LABELS = [
  * opens the failed item, reads its notice and its bar, and takes Discard as far as Keep, then
  * through. Nothing here sends: Upload all, Upload now and Try Again are read, never pressed, and
  * Discard only removes the item from this device. A person walks the rest of DOCS-040: reconnecting,
- * reading that the saved Work still waits, and sending it.
+ * reading that the saved Work still waits, and sending it. The run lists that as a step not run.
  *
  * The device is offline from before the rows are written to the end, as the guide allows ("Looking
  * at what is waiting works offline"). Online, the App prepares saved work in the background, and a
@@ -601,6 +603,10 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
     notRun("steps 1 and 3", reason);
     return;
   }
+  notRun(
+    "DOCS-040's reconnect and manual upload",
+    "this walk stays offline and sends nothing, so a person must check that saved Work still waits after reconnecting and goes only with Upload all or Upload now"
+  );
   const off = (step: string, what: string) => drift.push(`${path}: ${step}: ${what}`);
 
   const home = new URL("/home", app.url()).href;
@@ -753,7 +759,8 @@ test.describe("guide walks", () => {
       await walkJoin(qa, joining.path, drift);
       judge(joining.path, drift);
     });
-    test(`${unsent.id} ${unsent.name} guide walks true: its labels ship, its images load and its steps hold on a device with unsent work`, async ({
+    // Named as a supporting check, like those in docs-work-dashboard.spec.ts: a pass is not DOCS-040's.
+    test(`QA-GUIDE-UNSENT-WORK DOCS-040 ${unsent.name} guide offline: its labels ship, its images load and its offline steps hold on a device with unsent work`, async ({
       qa,
     }) => {
       test.setTimeout(360_000);

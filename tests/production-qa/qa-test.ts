@@ -23,7 +23,7 @@ import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdraw
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
 import { takeWriteSafety } from "../fixtures/qa-write-safety";
 import { type Injection, installInjection } from "../fixtures/qa-injection";
-import { loadInjectedState } from "../fixtures/qa-registries";
+import { caseIdOf, loadInjectedState } from "../fixtures/qa-registries";
 import {
   isMemberEmailRead,
   KEPT_LOCAL,
@@ -212,7 +212,7 @@ export const test = base.extend<
     let allowed: RegExp[] = [];
     let keptLocal = 0;
     const address = identityAddress(identity);
-    const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+    const caseId = caseIdOf(testInfo.title);
     const withdrawal = writeCase && caseId === WITHDRAWAL_ID;
     if (
       withdrawal &&

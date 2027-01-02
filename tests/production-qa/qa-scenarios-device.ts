@@ -49,8 +49,9 @@ export const DEVICE_SCENARIOS: Record<string, ScenarioBuilder> = {
   // PWA-134's send of a Work saved on this device, read as far as the upload rules.
   "QA-SAVED-WORK-SEND": asItIs,
   // The guide's steps need work saved on the phone and an upload that failed; docs.spec.ts writes
-  // both rows once the App has opened its queue.
-  "DOCS-040": asItIs,
+  // both rows once the App has opened its queue. That walk stays offline, so it supports DOCS-040
+  // under its own name; DOCS-040 itself has no scenario, because a person must reconnect and upload.
+  "QA-GUIDE-UNSENT-WORK": asItIs,
   // "Queued only in another of your gardens" needs a second garden. When the QA gardener holds a
   // role in only the QA garden, they read as a gardener of the newest other visible garden too.
   "PWA-069": async (ctx) => {
