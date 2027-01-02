@@ -364,12 +364,12 @@ describe("WorkDetails", () => {
       });
     });
 
-    it("holds no weight for an entry that is not a number", async () => {
+    it("keeps an entry that is not a number as typed, for the form to refuse", async () => {
       renderDetails({ config: details, inputs: details.inputs });
 
       await userEvent.type(screen.getByTestId("input-estimatedWeightKg"), "2,5,1");
 
-      expect(screen.getByTestId("form-values")).not.toHaveTextContent("estimatedWeightKg");
+      expect(screen.getByTestId("form-values")).toHaveTextContent('"estimatedWeightKg":"2,5,1"');
     });
 
     it("folds the optional fields after the weight, under a full-height summary", () => {
@@ -385,13 +385,20 @@ describe("WorkDetails", () => {
       expect(summary).toHaveClass("min-h-11");
     });
 
-    it("leaves an ordinary action's fields unfolded and its number input as it was", () => {
+    it("leaves an ordinary action's fields unfolded and reads its numbers the same way", async () => {
       const ordinary = instructionTemplates["waste.transfer_receipt"].uiConfig.details;
       const { container } = renderDetails({ config: ordinary, inputs: ordinary.inputs });
 
       expect(container.querySelector("details")).toBeNull();
       const number = ordinary.inputs.find((input) => input.type === "number");
-      expect(screen.getByTestId(`input-${number?.key}`)).toHaveAttribute("type", "number");
+      for (const key of [number?.key, "timeSpentMinutes"]) {
+        const input = screen.getByTestId(`input-${key}`);
+        // A number input would drop the comma in an English browser.
+        expect(input).toHaveAttribute("type", "text");
+        expect(input).toHaveAttribute("inputmode", "decimal");
+        await userEvent.type(input, "1,5");
+        expect(screen.getByTestId("form-values")).toHaveTextContent(`"${key}":1.5`);
+      }
     });
   });
 });

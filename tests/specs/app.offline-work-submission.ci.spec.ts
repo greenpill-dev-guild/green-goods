@@ -109,9 +109,11 @@ test.describe("Offline Work Submission CI Tests", () => {
     await detailsButton.click();
 
     // The planting action requires both counts and a species.
-    await page.getByRole("spinbutton", { name: /^Seedlings Planted/ }).fill("3");
-    await page.getByRole("spinbutton", { name: /^Participants/ }).fill("2");
+    await page.getByRole("textbox", { name: /^Seedlings Planted/ }).fill("3");
+    await page.getByRole("textbox", { name: /^Participants/ }).fill("2");
     await page.getByRole("button", { name: "Fruit tree" }).click();
+    // Typed key by key in an English browser, where a number input would drop the comma.
+    await page.getByRole("textbox", { name: "Time Spent (hours)" }).pressSequentially("1,5");
     const reviewButton = page.getByRole("button", { name: "Review Work" });
     await expect(reviewButton).toBeEnabled();
     await reviewButton.click();
@@ -123,6 +125,7 @@ test.describe("Offline Work Submission CI Tests", () => {
     ).toBeVisible();
     const uploadButton = page.getByRole("button", { name: "Upload Work" });
     await expect(uploadButton).toBeEnabled();
+    await expect(page.getByText("1h 30m", { exact: true })).toBeVisible();
     await attachScreenshot(page, "review-step-offline");
     await uploadButton.click();
 

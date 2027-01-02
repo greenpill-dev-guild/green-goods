@@ -25,6 +25,8 @@ const messages = {
   "app.garden.details.selectRange": "Select Date Range",
   "app.common.add": "Add",
   "app.common.remove": "Remove",
+  "app.work.form.error.belowZero": "Enter 0 or more",
+  "app.work.form.error.unclearNumber": "Enter a number like 1.5 or 1500",
 };
 
 function GateHarness({ inputs }: { inputs: WorkInput[] }) {
@@ -97,6 +99,56 @@ describe("WorkDetails Review gate", () => {
     await user.click(screen.getByRole("option", { name: "Solar kW installed" }));
 
     await waitFor(() => expect(review).toBeEnabled());
+  });
+
+  it("says why a typed number holds Review, and lets go once it is clear", async () => {
+    const user = userEvent.setup();
+    render(
+      <GateHarness
+        inputs={[
+          {
+            key: "capacity",
+            title: "Capacity",
+            placeholder: "",
+            type: "number",
+            required: true,
+            options: [],
+          },
+        ]}
+      />
+    );
+    const review = screen.getByRole("button", { name: "Review Work" });
+
+    // An empty required number holds Review without an error, as every other field does.
+    await waitFor(() => expect(review).toBeDisabled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    for (const [name, rest] of [
+      ["Capacity*", "Time Spent (hours)"],
+      ["Time Spent (hours)", "Capacity*"],
+    ]) {
+      const field = screen.getByLabelText(name);
+      await user.clear(screen.getByLabelText(rest));
+      await user.type(screen.getByLabelText(rest), "2");
+
+      await user.clear(field);
+      await user.type(field, "1,500");
+      await waitFor(() =>
+        expect(field).toHaveAccessibleDescription("Enter a number like 1.5 or 1500")
+      );
+      expect(field).toHaveValue("1,500");
+      expect(review).toBeDisabled();
+
+      await user.clear(field);
+      await user.type(field, "-1");
+      await waitFor(() => expect(field).toHaveAccessibleDescription("Enter 0 or more"));
+      expect(review).toBeDisabled();
+
+      await user.clear(field);
+      await user.type(field, "1,5");
+      await waitFor(() => expect(review).toBeEnabled());
+      expect(field).not.toHaveAccessibleDescription();
+    }
   });
 
   it("keeps Review blocked until required scalar and single-choice fields are complete", async () => {

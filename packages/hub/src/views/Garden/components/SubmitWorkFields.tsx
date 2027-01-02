@@ -1,13 +1,10 @@
-import {
-  normalizeNumberDetail,
-  type useWorkForm,
-  WORK_FORM_ERROR_IDS,
-} from "@green-goods/shared/hooks/work/useWorkForm";
+import { type useWorkForm, WORK_FORM_ERROR_IDS } from "@green-goods/shared/hooks/work/useWorkForm";
 import { Button } from "@green-goods/shared/components/Button";
 import type { WorkInput } from "@green-goods/shared/types/domain";
+import { readTypedNumber } from "@green-goods/shared/utils/form/normalizers";
 import { useState } from "react";
 import { Controller, useFieldArray } from "react-hook-form";
-import { useIntl } from "react-intl";
+import { type IntlFormatters, useIntl } from "react-intl";
 import { AdminFieldGroup } from "@/components/AdminFieldGroup";
 import { AdminFilterChip } from "@/components/AdminFilterChip";
 import { AdminSelect, AdminTextArea, AdminTextField } from "@/components/AdminTextField";
@@ -21,7 +18,20 @@ const DETAIL_ERROR_MESSAGES: {
 } = {
   required: { id: "app.work.form.error.required", defaultMessage: "This field is required" },
   belowZero: { id: "app.work.form.error.belowZero", defaultMessage: "Enter 0 or more" },
+  unclearNumber: {
+    id: "app.work.form.error.unclearNumber",
+    defaultMessage: "Enter a number like 1.5 or 1500, with up to two decimals",
+  },
 };
+
+/** A work form error in the steward's language, when it is one of the form's own. */
+export function detailErrorText(
+  formatMessage: IntlFormatters["formatMessage"],
+  message: string | undefined
+): string | undefined {
+  const known = Object.values(DETAIL_ERROR_MESSAGES).find((entry) => entry.id === message);
+  return known ? formatMessage(known) : message;
+}
 
 interface SubmitWorkFieldsProps {
   inputs: WorkInput[];
@@ -112,7 +122,7 @@ export function SubmitWorkFields({
   const registerField = (input: WorkInput) =>
     register(input.key, {
       onBlur: () => markLeft(input.key),
-      setValueAs: input.type === "number" ? normalizeNumberDetail : undefined,
+      setValueAs: input.type === "number" ? readTypedNumber : undefined,
     });
   const errorText = (key: string) => {
     if (!showValidation && !leftFields[key]) return undefined;
@@ -124,9 +134,7 @@ export function SubmitWorkFields({
         errors
       );
     const message = field && typeof field === "object" ? Reflect.get(field, "message") : undefined;
-    if (typeof message !== "string") return undefined;
-    const known = Object.values(DETAIL_ERROR_MESSAGES).find((entry) => entry.id === message);
-    return known ? formatMessage(known) : message;
+    return typeof message === "string" ? detailErrorText(formatMessage, message) : undefined;
   };
   if (inputs.length === 0) return null;
 
@@ -154,12 +162,11 @@ export function SubmitWorkFields({
               key={input.key}
               label={input.title}
               id={input.key}
-              type={input.type}
               required={input.required}
               error={error}
               reserveMessage={input.type === "number"}
               placeholder={input.placeholder}
-              inputProps={input.type === "number" ? { step: "any", min: 0 } : undefined}
+              inputProps={input.type === "number" ? { inputMode: "decimal" } : undefined}
               {...registerField(input)}
             />
           );

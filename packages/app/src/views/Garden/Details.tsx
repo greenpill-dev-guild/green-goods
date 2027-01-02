@@ -1,11 +1,7 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { Chip } from "@green-goods/shared/components/Chip";
 import { Switch } from "@green-goods/shared/components/Form/ControlPrimitives";
-import {
-  normalizeNumberDetail,
-  useWorkLocation,
-  type WorkFormData,
-} from "@green-goods/shared/hooks/work/useWorkForm";
+import { useWorkLocation, type WorkFormData } from "@green-goods/shared/hooks/work/useWorkForm";
 import type { Action, WorkInput } from "@green-goods/shared/types/domain";
 import { RiAddLine, RiCloseLine, RiFileFill, RiMapPinLine } from "@remixicon/react";
 import React, { useCallback } from "react";
@@ -21,6 +17,7 @@ import { FormInfo } from "@/components/Cards";
 import { workInputLabel } from "@/components/Features/Work/workInputLabel";
 
 import { FormInput, FormSelect, FormText } from "@/components/Inputs";
+import { WorkNumberInput } from "./WorkNumberInput";
 
 interface WorkDetailsProps {
   config?: Action["details"];
@@ -31,10 +28,6 @@ interface WorkDetailsProps {
   /** The promise this work is for, after the heading (O9). */
   pinned?: React.ReactNode;
 }
-
-// Read from a text input: in an English browser a number input drops the comma, so "2,5" logs as 25.
-const readQuickLogNumber = (value: unknown) =>
-  normalizeNumberDetail(typeof value === "string" ? value.trim().replace(",", ".") : value);
 
 interface WorkRepeaterInputProps {
   input: WorkInput;
@@ -119,17 +112,27 @@ const WorkRepeaterInput: React.FC<WorkRepeaterInputProps> = ({
               );
             }
 
+            if (child.type === "number") {
+              return (
+                <WorkNumberInput
+                  key={child.key}
+                  name={fieldName}
+                  label={workInputLabel(child)}
+                  placeholder={child.placeholder}
+                  required={child.required}
+                  register={register}
+                  control={control}
+                />
+              );
+            }
+
             return (
               <FormInput
                 key={child.key}
-                {...register(
-                  fieldName,
-                  child.type === "number" ? { setValueAs: normalizeNumberDetail } : undefined
-                )}
+                {...register(fieldName)}
                 id={fieldName}
                 label={workInputLabel(child)}
-                type={child.type === "number" ? "number" : "text"}
-                inputMode={child.type === "number" ? "decimal" : undefined}
+                type="text"
                 placeholder={child.placeholder}
                 required={child.required}
               />
@@ -221,17 +224,14 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
   const quickLog = config?.quickLog === true;
 
   const timeSpentField = (
-    <FormInput
-      {...register("timeSpentMinutes")}
-      id="timeSpentMinutes"
+    <WorkNumberInput
+      name="timeSpentMinutes"
+      register={register}
+      control={control}
       label={intl.formatMessage({
         id: "app.garden.details.timeSpent",
         defaultMessage: "Time Spent (hours)",
       })}
-      type="number"
-      inputMode="decimal"
-      step="0.5"
-      min="0"
       placeholder={intl.formatMessage({
         id: "app.garden.details.timeSpentPlaceholder",
         defaultMessage: "e.g., 1.5 for 1h 30m",
@@ -326,24 +326,20 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
         } = input;
 
         const selectOptions = Array.isArray(options) ? options : [];
-        const readNumber = quickLog ? readQuickLogNumber : normalizeNumberDetail;
-        const registerOptions = type === "number" ? { setValueAs: readNumber } : undefined;
 
         // Cast key to Path for dynamic form fields
         const fieldKey = key;
 
         if (type === "number") {
           return (
-            <FormInput
+            <WorkNumberInput
               key={key}
-              {...register(fieldKey, registerOptions)}
-              id={key}
+              name={fieldKey}
               label={workInputLabel({ title, unit })}
-              type={quickLog ? "text" : "number"}
               placeholder={placeholder}
               required={required}
-              inputMode="decimal"
-              step={quickLog ? undefined : "any"}
+              register={register}
+              control={control}
             />
           );
         }
@@ -452,7 +448,7 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
           return (
             <FormInput
               key={key}
-              {...register(fieldKey, registerOptions)}
+              {...register(fieldKey)}
               id={key}
               label={title}
               placeholder={placeholder}
@@ -464,7 +460,7 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
           return (
             <FormText
               key={key}
-              {...register(fieldKey, registerOptions)}
+              {...register(fieldKey)}
               id={key}
               label={title}
               rows={3}
