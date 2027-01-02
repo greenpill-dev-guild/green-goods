@@ -1144,6 +1144,22 @@ describe("useCommitmentDialogController", () => {
     await act(async () => answer([]));
     await waitFor(() => expect(result.current.can.confirmOrdinary).toBe(true));
 
+    // A slow reread may be about to say they confirmed elsewhere, so the old no stops counting.
+    let answerAgain!: (ids: string[]) => void;
+    mocks.getViewerConfirmedCommitmentIds.mockReturnValueOnce(
+      new Promise<string[]>((resolve) => (answerAgain = resolve))
+    );
+    let rereading!: Promise<unknown>;
+    act(() => void (rereading = result.current.refetch()));
+    await waitFor(() => expect(result.current.confirmation.reason).toBe("confirmation-unread"));
+    expect(result.current.can.confirmOrdinary).toBe(false);
+    expect(result.current.refreshFailed).toBe(false);
+    await act(async () => {
+      answerAgain([]);
+      await rereading;
+    });
+    await waitFor(() => expect(result.current.can.confirmOrdinary).toBe(true));
+
     // A failed reread leaves the last answer on hand; it no longer says they may confirm.
     mocks.getViewerConfirmedCommitmentIds.mockRejectedValueOnce(new Error("indexer down"));
     await act(async () => void (await result.current.refetch()));
@@ -1157,7 +1173,17 @@ describe("useCommitmentDialogController", () => {
     await waitFor(() => expect(result.current.confirmation.reason).toBe("already-confirmed"));
     expect(result.current.refreshFailed).toBe(false);
 
-    // A confirmation is never taken back, so a later failed read does not reopen it.
+    // A confirmation is never taken back, so neither a slow reread nor a failed one reopens it.
+    mocks.getViewerConfirmedCommitmentIds.mockReturnValueOnce(
+      new Promise<string[]>((resolve) => (answerAgain = resolve))
+    );
+    act(() => void (rereading = result.current.refetch()));
+    await waitFor(() => expect(mocks.getViewerConfirmedCommitmentIds).toHaveBeenCalledTimes(5));
+    expect(result.current.confirmation.reason).toBe("already-confirmed");
+    await act(async () => {
+      answerAgain(["9"]);
+      await rereading;
+    });
     mocks.getViewerConfirmedCommitmentIds.mockRejectedValueOnce(new Error("indexer down"));
     await act(async () => void (await result.current.refetch()));
     expect(result.current.confirmation.reason).toBe("already-confirmed");

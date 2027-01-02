@@ -3,7 +3,7 @@
  *
  * `confirmFulfillment` reverts `AlreadyConfirmed` on a repeat, and a threshold above one keeps
  * the record ready in between. A confirmation is never taken back, so a yes holds however old
- * the read is; a no counts only while the read behind it is current.
+ * the read is; a no counts only while the read behind it is current and none is in flight.
  *
  * @module hooks/hub-ui/pool/useViewerConfirmation
  */
@@ -37,7 +37,9 @@ export function useViewerConfirmation(input: {
     ...reviewRefreshOptions(true),
   });
   const confirmed = read.data?.includes(commitmentId.toString()) ?? false;
-  const current = read.data !== undefined && !read.isError && !read.isStale;
+  // A read in flight, or one waiting for the network, may be about to answer yes.
+  const current =
+    read.data !== undefined && !read.isError && !read.isStale && read.fetchStatus === "idle";
   return {
     /** Null while no current read answers. */
     alreadyConfirmed: confirmed || (current ? false : null),
