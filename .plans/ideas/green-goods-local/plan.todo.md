@@ -23,6 +23,24 @@ This plan builds a local garden in seven slices. Each slice ends in something a 
 
 The order of the seven slices is the architecture work's proposal. The owner saw it on 25 December and asked for the plan to be written on it.
 
+## Development orchestration
+
+The owner sets direction and release decisions; the coordinator keeps the seven-slice dependency order, bounded work assignments, current-head evidence and issue links aligned. The role-to-model assignments below are initial allocations to calibrate against representative repository work, not claims about model quality or permission to use any provider or paid service. Machine assignments, credentials, private runner details and service access belong in private operational tracking, not in this repository.
+
+| Lane | Lead model | Independent check / handoff |
+|---|---|---|
+| Coordination, architecture and cross-slice decisions | Fable 5.2 | Astra 6.3 reviews architecture against the plan, ontology and acceptance gates; owner resolves new decisions. |
+| App, Hub and Grove interfaces | Opus 5.6 | Gemini Neon checks rendered UI and design-system alignment; Astra 6.3 reviews functionality, offline behavior and regressions. |
+| Shared domains, modules, hooks, workflows and state | Opus 5.6 | Astra 6.3 reviews rules, state transitions, public exports and regression proof; Fable 5.2 handles unresolved cross-surface contracts. |
+| Contracts and protocol refactor (later lane) | Opus 5.6 | Independent Astra 6.3 functional/invariant review and the separate protocol audit readiness gates; never infer authorization to broadcast. |
+| Indexer and connected-data adapters (later lane) | Astra 6.3 | Gemini Neon checks schema/data mapping and coverage as a complementary review; an independent reviewer verifies event/replay behavior. |
+| QA and release evidence | Astra 6.3 for functional review; Gemini Neon for UI review | Deterministic tests, QA catalog and independent proof at the exact candidate commit. Separate real-device, custody, external integration and contract proof. |
+| Showcase, growth, community and marketing | Separate non-runtime lane | Use synthetic examples and approved public disclosures; no runtime changes from prototypes. |
+
+**Working sequence.** The coordinator breaks a slice into small tasks with explicit inputs, acceptance criteria, a source commit, boundaries and a Linear reference. Implementers work in isolated worktrees against the approved interface and Shared contracts. Publish evidence with the PR: what changed, checked commands/results, exact build/commit, remaining gaps and next owner. The coordinator only advances after independent functional and UI review, as applicable, and the relevant current-head CI and risk-tier checks; avoid concurrent changes to the same shared contract or UI primitive. If a review fails or evidence is missing, return it to the responsible lane, resolve or escalate, and recheck the new head.
+
+The January 3 implementation target remains separate from release readiness. The three rehearsals, 14-day storage observation, privacy, authorization, device and other acceptance gates are not replaced by model review or simulated proof. No model can authorize dependency changes, deployment, live transactions, release protection changes or a merge. Follow the repository guides and D166–D168/D203. The coordinator updates existing slice issues and the build project rather than creating duplicate trackers.
+
 ## MVP order
 
 | Order | Slice | When it is done, a person can | Steps it carries | Gates | It waits for |
