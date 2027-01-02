@@ -175,26 +175,14 @@ export function ManageMembersDialog({
     []
   );
 
-  const { people, blocked, addable } = useMemo(
-    () =>
-      rosterForViewer(roleMembers, {
-        address: viewerAddress,
-        isOwner: viewerIsOwner,
-        canManage,
-        canManageStewards: viewerCanManageStewards,
-        outsideGarden: viewerOutsideGarden,
-        allowedRoles,
-      }),
-    [
-      canManage,
-      roleMembers,
-      viewerAddress,
-      viewerIsOwner,
-      viewerCanManageStewards,
-      viewerOutsideGarden,
-      allowedRoles,
-    ]
-  );
+  const { people, blocked, addable } = rosterForViewer(roleMembers, {
+    address: viewerAddress,
+    isOwner: viewerIsOwner,
+    canManage,
+    canManageStewards: viewerCanManageStewards,
+    outsideGarden: viewerOutsideGarden,
+    allowedRoles,
+  });
   const view = chooseView({
     people,
     blocked,

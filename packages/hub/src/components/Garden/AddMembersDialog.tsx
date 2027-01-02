@@ -166,9 +166,9 @@ export function AddMembersDialog({
   const busy = submitResolving || submitting || isLoading || entry.settingUpAccount;
   const rolesByAddress = useMemo(() => buildRolesByAddress(roleMembers), [roleMembers]);
   // Live membership overrides the roster; pending or failed reads retain its display value.
-  const typedRosterCheck = typedResolvedAddress
-    ? checkEntry(typedResolvedAddress, selectedRole, pending, rolesByAddress)
-    : null;
+  const checkMember = (address: Address, heldOnChain?: boolean) =>
+    checkEntry(address, selectedRole, pending, rolesByAddress, heldOnChain, ownersLocked);
+  const typedRosterCheck = typedResolvedAddress ? checkMember(typedResolvedAddress) : null;
   const { wearsHat: typedHeldOnChain } = useGardenRoleHat(
     gardenAddress,
     typedResolvedAddress,
@@ -176,14 +176,7 @@ export function AddMembersDialog({
     { enabled: typedRosterCheck !== null && typedRosterCheck.kind !== "staged" }
   );
   const typedCheck = typedResolvedAddress
-    ? checkEntry(
-        typedResolvedAddress,
-        selectedRole,
-        pending,
-        rolesByAddress,
-        typedHeldOnChain,
-        ownersLocked
-      )
+    ? checkMember(typedResolvedAddress, typedHeldOnChain)
     : null;
   const typedEntryCommitReady =
     allowedRoles.includes(selectedRole) &&
@@ -206,16 +199,7 @@ export function AddMembersDialog({
   const stageable = (address: Address) => {
     if (!allowedRoles.includes(selectedRole)) return false;
     const isTyped = address.toLowerCase() === typedResolvedAddress?.toLowerCase();
-    return canStage(
-      checkEntry(
-        address,
-        selectedRole,
-        pending,
-        rolesByAddress,
-        isTyped ? typedHeldOnChain : undefined,
-        ownersLocked
-      )
-    );
+    return canStage(checkMember(address, isTyped ? typedHeldOnChain : undefined));
   };
 
   /** The typed person as a list row, with the email they were added by; null after saying why not. */

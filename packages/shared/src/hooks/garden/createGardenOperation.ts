@@ -16,8 +16,11 @@ import {
   trackAdminMemberRemoveStarted,
   trackAdminMemberRemoveSuccess,
 } from "../../modules/app/analytics-events";
-import { logger } from "../../modules/app/logger";
-import { grantsToOwners, OWNER_ONLY } from "../../modules/garden/owner-rank";
+import {
+  grantsToOwners,
+  OWNER_ONLY,
+  targetAlreadyHoldsRole,
+} from "../../modules/garden/grant-preflight";
 import {
   gardenRoleGasHeadroom,
   roleNotifiesStewardObserver,
@@ -72,33 +75,6 @@ function trackOperationFailed(
   const tracker =
     operationType === "add" ? trackAdminMemberAddFailed : trackAdminMemberRemoveFailed;
   tracker({ gardenAddress, memberType, targetAddress, error });
-}
-
-/**
- * Pre-flight for adds. Granting a role the target already holds is a valid
- * transaction that changes nothing on chain, so the wallet must never be asked
- * for it. "Holds" means wears that exact hat, the test `grantRole` itself uses:
- * a steward without the gardener hat still gets one. Fails open: when the read
- * itself fails, the add continues exactly as it would without this check
- * (the owner-rank check, simulation, then the wallet prompt).
- */
-async function targetAlreadyHoldsRole(
-  hatsModuleAddress: Address,
-  gardenId: Address,
-  targetAddress: Address,
-  role: GardenRole,
-  chainId: number
-): Promise<boolean> {
-  try {
-    return await readGardenRoleHat(gardenId, targetAddress, role, chainId, hatsModuleAddress);
-  } catch (error) {
-    logger.warn("Role pre-flight read failed; continuing with the add", {
-      error,
-      gardenId,
-      role,
-    });
-    return false;
-  }
 }
 
 /**

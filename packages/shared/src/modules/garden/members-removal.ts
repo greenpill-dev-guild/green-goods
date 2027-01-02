@@ -9,7 +9,7 @@ import {
 import { simulateTransaction } from "../../utils/blockchain/simulation";
 import { logger } from "../app/logger";
 import { createGardenMembersChain, type GardenMemberRow } from "./members-batch";
-import { OWNER_ONLY } from "./owner-rank";
+import { OWNER_ONLY } from "./grant-preflight";
 
 /**
  * What became of one person-and-role pair a steward asked to remove.

@@ -15,7 +15,7 @@ import {
   UNKNOWN_BATCH_STATES,
 } from "../transactions/batch-types";
 import { onlyFunction, prepareBatch } from "../transactions/prepared-batch";
-import { grantsToOwners, OWNER_ONLY } from "./owner-rank";
+import { grantsToOwners, OWNER_ONLY } from "./grant-preflight";
 import {
   gardenRoleGasHeadroom,
   roleNotifiesStewardObserver,
