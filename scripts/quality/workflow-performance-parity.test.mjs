@@ -6,6 +6,7 @@ import { join, relative, resolve, sep } from "node:path";
 import test from "node:test";
 
 import { resolvePackageCommand } from "../dev/package-commands.mjs";
+import { isAcceptedNodeVersion, readEnginesNodeFloor, readPinnedBunVersion, readPinnedNodeVersion } from "../lib/dev-shared.js";
 import { needsOwnGraph, ownGraphReason, partitionNodeTests } from "../lib/vitest-shared-graph.mjs";
 
 import { classifySupplyChainChanges } from "./classify-supply-chain-changes.mjs";
@@ -34,7 +35,8 @@ function read(relativePath) {
   return readFileSync(join(root, relativePath), "utf8");
 }
 
-const { toolchain } = JSON.parse(read("scripts/data/validation-policy.json"));
+// .mise.toml is the authority; every other copy of these versions is a mirror this suite guards.
+const toolchain = { node: readPinnedNodeVersion(root), bun: readPinnedBunVersion(root) };
 
 function workflowEventBlock(source, event) {
   const marker = `  ${event}:\n`;
@@ -428,7 +430,7 @@ test("local hooks keep commit light and reuse the focused push contract", () => 
   // agent-hooks.test.mjs exercises advisory completion through real event fixtures.
 });
 
-test("local, CI, and container runtime pins match the validation toolchain", () => {
+test("CI, container, and manifest runtime pins mirror .mise.toml", () => {
   const setupPaths = [".github/actions/setup-js/action.yml", ".github/workflows/ci-gate.yml"];
   for (const [file, source] of [...workflowSources(), ...setupPaths.map((file) => [file, read(file)])]) {
     for (const match of source.matchAll(/node-version:\s*["']?([^\s"']+)/g)) {
@@ -438,10 +440,12 @@ test("local, CI, and container runtime pins match the validation toolchain", () 
       assert.equal(match[1], toolchain.bun, `${file} has a drifting Bun pin`);
     }
   }
-  const mise = read(".mise.toml");
-  assert.equal(mise.match(/^node = "([^"]+)"/m)?.[1], toolchain.node);
-  assert.equal(mise.match(/^bun = "([^"]+)"/m)?.[1], toolchain.bun);
-  assert.equal(JSON.parse(read("package.json")).packageManager, `bun@${toolchain.bun}`);
+  const manifest = JSON.parse(read("package.json"));
+  assert.equal(manifest.packageManager, `bun@${toolchain.bun}`);
+  // engines is a range for hosts that choose their own patch, so it must contain the pin.
+  assert.ok(isAcceptedNodeVersion(toolchain.node, { pinned: toolchain.node, minimum: readEnginesNodeFloor(root) }));
+  assert.equal(manifest.engines.node.match(/<(\d+)$/)?.[1], String(Number.parseInt(toolchain.node, 10) + 1));
+  assert.equal(JSON.parse(read("docs/package.json")).engines.node, manifest.engines.node);
   assert.equal(read("packages/agent/Dockerfile").match(/^ARG BUN_VERSION=(\S+)/m)?.[1], toolchain.bun);
   const indexer = read("packages/indexer/Dockerfile");
   assert.equal(indexer.match(/^FROM oven\/bun:([^\s]+)-slim AS bun$/m)?.[1], toolchain.bun);

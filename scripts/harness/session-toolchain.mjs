@@ -12,7 +12,6 @@ import { fileURLToPath } from "node:url";
 import {
   inspectPinnedBun,
   inspectPinnedNode,
-  readEnginesNodeFloor,
   readPinnedBunVersion,
   readPinnedNodeVersion,
   withPinnedToolchainEnv,
@@ -34,7 +33,6 @@ export function configureSessionToolchain({
   probeBun,
 } = {}) {
   const pinnedNode = readPinnedNodeVersion(cwd);
-  const minimumNode = readEnginesNodeFloor(cwd);
   const pinnedBun = readPinnedBunVersion(cwd);
 
   const nextEnv = withPinnedToolchainEnv({
@@ -47,7 +45,6 @@ export function configureSessionToolchain({
 
   const nodeStatus = inspectPinnedNode({
     pinned: pinnedNode,
-    minimum: minimumNode,
     env: nextEnv,
     checkPath: true,
     ...(probeNode ? { probe: probeNode } : {}),

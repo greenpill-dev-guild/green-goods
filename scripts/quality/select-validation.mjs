@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { inspectPinnedSubmodules } from "../lib/dev-shared.js";
+import { inspectPinnedSubmodules, readPinnedToolVersion } from "../lib/dev-shared.js";
 import { isSharedSourcePath, mutationPathsAmong } from "./shared-mutation-surface.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -949,7 +949,7 @@ export function selectValidation(input = {}, options = {}) {
   // commandless advisory proof has no command to protect, so a version mismatch must not
   // report it blocked.
   const toolchainBlockers = compareToolchain(
-    policy.toolchain,
+    options.toolchainRoot ?? projectRoot,
     environment.toolchain,
     checks.filter((check) => !isAdvisoryManualCheck(check)),
   );
@@ -1035,14 +1035,16 @@ function normalizeEnvironment(environment = {}) {
   };
 }
 
-function compareToolchain(expected, actual, checks) {
+// The pins are read only when there is a detected toolchain to compare, so callers that route
+// workflows or classify risk never depend on .mise.toml being readable.
+function compareToolchain(toolchainRoot, actual, checks) {
   const blockers = [];
   if (checks.length === 0 || Object.keys(actual).length === 0) return blockers;
   const requiredTools = new Set(["node"]);
   if (checks.some((check) => check.command?.includes("bun"))) requiredTools.add("bun");
   if (checks.some((check) => check.capabilities?.includes("foundry"))) requiredTools.add("foundry");
   for (const tool of requiredTools) {
-    const expectedVersion = expected[tool];
+    const expectedVersion = readPinnedToolVersion(tool, toolchainRoot);
     const actualVersion = actual[tool];
     if (!actualVersion) {
       blockers.push({ capability: `toolchain.${tool}`, expected: expectedVersion, actual: null });

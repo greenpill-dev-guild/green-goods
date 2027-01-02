@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { clearRepositoryLocalGitVariables, fixtureGitEnvironment } from "../lib/dev-shared.js";
+import { clearRepositoryLocalGitVariables, fixtureGitEnvironment, readPinnedMiseTools } from "../lib/dev-shared.js";
 import {
   detectCliCapabilities,
   buildReceiptInputs,
@@ -1261,7 +1261,7 @@ test("exact toolchain parity is enforced only for tools selected checks need", (
     changedPaths: ["docs/docs/builders/getting-started.mdx"],
     environment: {
       profile: "local",
-      toolchain: loadPolicy().toolchain,
+      toolchain: readPinnedMiseTools(),
       capabilities: { dependencies: true },
     },
   });
@@ -1284,8 +1284,37 @@ test("exact toolchain parity is enforced only for tools selected checks need", (
   assert.ok(mismatched.checks.every((check) => check.state === "blocked"));
 });
 
+test("the gate takes its pins from .mise.toml alone and refuses a missing or inexact one", (t) => {
+  assert.equal(Object.hasOwn(loadPolicy(), "toolchain"), false, "the policy must not restate the pins");
+  const toolchainRoot = mkdtempSync(join(tmpdir(), "gate-toolchain-pin-"));
+  t.after(() => rmSync(toolchainRoot, { recursive: true, force: true }));
+  const plan = (pins, toolchain) => {
+    writeFileSync(join(toolchainRoot, ".mise.toml"), `[tools]\n${pins}\n`);
+    return selectValidation(
+      {
+        intent: "qa",
+        changedPaths: ["docs/docs/builders/getting-started.mdx"],
+        environment: { toolchain, capabilities: { dependencies: true } },
+      },
+      { toolchainRoot },
+    );
+  };
+  const running = { node: "30.1.2", bun: "3.4.5" };
+  assert.equal(plan('node = "30.1.2"\nbun = "3.4.5"', running).status, "ready");
+  for (const [tool, pins] of [
+    ["Node", 'bun = "3.4.5"'],
+    ["Node", 'node = "30"\nbun = "3.4.5"'],
+    ["Bun", 'node = "30.1.2"'],
+    ["Bun", 'node = "30.1.2"\nbun = "latest"'],
+  ]) {
+    assert.throws(() => plan(pins, running), new RegExp(`must pin ${tool} to an exact x\\.y\\.z version`));
+  }
+  // Workflow routing and the merge gate detect no toolchain, so a bad pin must not stop them.
+  assert.equal(plan('node = "30"', {}).status, "ready");
+});
+
 test("direct CLI toolchain detection blocks a stale Bun plan", () => {
-  const expected = loadPolicy().toolchain;
+  const expected = readPinnedMiseTools();
   const toolchain = detectCliToolchain({
     nodeVersion: expected.node,
     execFileSync(command) {
@@ -1727,7 +1756,7 @@ test("receipt inputs authorize only opt-in passing reuse", () => {
     changedPaths: ["packages/agent/src/index.ts"],
     environment: {
       profile: "local",
-      toolchain: loadPolicy().toolchain,
+      toolchain: readPinnedMiseTools(),
       capabilities: { dependencies: true },
     },
   });

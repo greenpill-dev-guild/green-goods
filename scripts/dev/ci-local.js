@@ -24,6 +24,7 @@ import {
   findSharedGitSettingChanges,
   inspectPinnedSubmodules,
   readPinnedMiseTools,
+  readPinnedNodeVersion,
   readSharedGitSettings,
   reexecUnderCompatibleNodeIfNeeded,
   reexecUnderSystemNodeIfNeeded,
@@ -525,9 +526,9 @@ export function isSupportedCiNodeVersion(version) {
 // differs from the pin makes every check read `blocked:toolchain.node`, which drove people to
 // --no-verify. Re-exec whenever the running version is not the pin itself; when the pinned Node
 // is installed nowhere, this finds nothing, the run proceeds, and the plan reports the mismatch.
-export function pinnedCiNodeVersion(policyLoader = loadPolicy) {
+export function pinnedCiNodeVersion(root = projectRoot) {
   try {
-    return policyLoader().toolchain?.node ?? null;
+    return readPinnedNodeVersion(root);
   } catch {
     return null;
   }
