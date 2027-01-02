@@ -1,4 +1,8 @@
 import type { PendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
+import type {
+  ItemPreparation,
+  UploadProgress,
+} from "@green-goods/shared/hooks/work/useWorkUploads";
 import en from "@green-goods/shared/i18n/en.json";
 import type { WorkDashboardReturnState } from "@green-goods/shared/stores/useUIStore";
 import type { Work } from "@green-goods/shared/types/domain";
@@ -105,6 +109,8 @@ function idleUploads() {
     waitingDecisionGardenIds: [] as string[],
     decisionFor: () => undefined,
     statusOf: () => undefined,
+    preparationOf: (_jobId: string) => "working" as ItemPreparation,
+    uploadProgressOf: (_jobId: string) => undefined as UploadProgress | undefined,
     upload: vi.fn(async () => undefined),
     prepareNow: vi.fn(),
   };
@@ -1111,6 +1117,37 @@ describe("WorkDashboard", () => {
     expect(screen.getByText("0 items")).toHaveAttribute("role", "status");
     expect(screen.getByText("Nothing pending")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Pending work filter" })).toBeNull();
+  });
+
+  it("names each queued work's own upload count or wait on its row, where a screen reader hears it", () => {
+    const preparing = (id: string, title: string) =>
+      work({
+        id,
+        title,
+        gardenerAddress: "0xabc",
+        status: "offline",
+        metadata: JSON.stringify({ submissionState: "preparing" }),
+      });
+    mockUseMyWorks.mockReturnValue({
+      data: [preparing("job-1", "Queued tree planting"), preparing("job-2", "Queued mulching")],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(ok),
+    });
+    mockUploads = {
+      ...idleUploads(),
+      preparationOf: (jobId) => (jobId === "job-2" ? "retrying" : "working"),
+      uploadProgressOf: () => ({ uploaded: 2, total: 3 }),
+    };
+
+    renderDashboard();
+
+    expect(
+      screen.getByRole("button", { name: /Queued tree planting.*2 of 3 files uploaded/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Queued mulching.*Couldn't get it ready/ })
+    ).toBeInTheDocument();
   });
 
   it("asks before discarding unsent work from its row", async () => {

@@ -7985,6 +7985,7 @@
   "app.pending.status.openToSend": "Not sent. Open it to send",
   "app.pending.status.openToCheck": "Open it to check whether it was sent",
   "app.pending.status.checkAgainWhenConnected": "Check again when you're connected",
+  "app.pending.status.filesUploaded": "{total, plural, one {{uploaded} of # file uploaded} other {{uploaded} of # files uploaded}}",
   "app.pending.status.uploadingNow": "Uploading now…",
   "app.pending.status.uploadsWhenConnected": "Uploads when you're connected",
   "app.pending.status.waitingForReview": "Waiting for a review",
