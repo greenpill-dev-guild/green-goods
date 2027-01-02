@@ -34,6 +34,7 @@ A garden may have several computers. Each scarce thing, such as a place at a wor
 
 - [Passkey unlock and recovery on two devices](collaboration-passkey-spike.md): an MVP gate. Its second half, a co-editing comparison, is backlog research.
 - [Hosted mailbox and Solid](storage-comparison-spike.md): a later lane, after direct sync between open devices.
+- [Migration acceptance](migration-acceptance.md): what moves from V2 and what stays, with a synthetic fixture and cases for E44 and E31.
 
 **Grove processing and research**
 
