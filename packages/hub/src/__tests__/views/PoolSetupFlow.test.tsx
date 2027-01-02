@@ -769,6 +769,10 @@ describe("PoolSetupFlow (W11)", () => {
     const steps = mocks.run.mock.calls[0]?.[0] as PoolSetupStep[];
     expect(steps.map((step) => step.action)).toEqual(["seedCycle", "openCycle"]);
     expect(steps[0]).toMatchObject({ cycle: { cycleType: "CAMPAIGN" } });
+    // Left alone, recognition starts at the protocol's 20% equal and 80% verified.
+    expect(steps[1]).toMatchObject({
+      recognitionPolicy: { equalParticipationBps: 2000, verifiedContributionBps: 8000 },
+    });
     expect(mocks.pinPoolCharter).not.toHaveBeenCalled();
   });
 });

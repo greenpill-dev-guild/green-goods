@@ -9,6 +9,7 @@ import type { ReportingChain } from "../../../services/reporting/chain";
 import type { PrivateMediaStore } from "../../../services/reporting/media-store";
 import type { ReportingCore } from "../../../services/reporting/runtime";
 import { type BrowserSession, sessionFromToken } from "../../../services/reporting/sessions";
+import { readLimitedTextBody } from "../../http/body";
 import {
   type InMemoryPublicRateLimiter,
   PUBLIC_RATE_LIMIT_POLICIES,
@@ -92,10 +93,11 @@ export async function readBody<T>(
   schema: z.ZodType<T>,
   maxBytes = 16 * 1024
 ): Promise<T | null> {
-  const text = await c.req.text();
-  if (new TextEncoder().encode(text).byteLength > maxBytes) return null;
+  // Stops at the limit: a browser's declared length may be missing or wrong.
+  const body = await readLimitedTextBody(c.req.raw, maxBytes);
+  if (!body.ok) return null;
   try {
-    const parsed = schema.safeParse(JSON.parse(text));
+    const parsed = schema.safeParse(JSON.parse(body.text));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
