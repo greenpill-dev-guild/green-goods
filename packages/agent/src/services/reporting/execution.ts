@@ -21,8 +21,9 @@ import { operationSubject } from "./operation-subjects";
 import { operationById, setOperationState } from "./operations";
 import { audit, participantEpoch } from "./participants";
 import { SAFE_CHECK_PASSES, SAFE_CHECK_PAYLOAD } from "./reconciliation";
+import { keepReservation, replayReservation, type ReservationAnswer } from "./reservation-replay";
 import type { ReportingCore } from "./runtime";
-import type { BrowserSession } from "./sessions";
+import { type BrowserSession, sessionStands } from "./sessions";
 import { sessionOwnsOperation } from "./views";
 
 /**
@@ -54,12 +55,11 @@ export async function reserveOwnerAttempt(
     session: BrowserSession;
     expectedAttemptVersion: number;
     payloadDigest: string;
+    /** The page's key for this request: asking again under it returns the attempt it made. */
+    idempotencyKey?: string;
     activation?: { grantId: string; gasReserved: number };
   }
-): Promise<
-  | { ok: true; attemptId: string; attemptNumber: number; permitVersion: number }
-  | { ok: false; errorCode: ExecutionError }
-> {
+): Promise<({ ok: true } & ReservationAnswer) | { ok: false; errorCode: ExecutionError }> {
   const operation = scopedOperation(core, input.operationId, input.session);
   if (!operation || operation.authorizationMode !== "owner")
     return { ok: false, errorCode: "unavailable" };
@@ -79,9 +79,26 @@ export async function reserveOwnerAttempt(
   }
   return inTransaction(core.db, () => {
     // A page whose session ended while the reads above were awaited can't start a send: by then
-    // the chat may have said its link expired with nothing sent.
-    if (input.session.expiresAt <= core.clock.now())
+    // the chat may have said its link expired with nothing sent, or the account may have been
+    // signed out, unlinked or recovered.
+    if (!sessionStands(core, input.session))
       return { ok: false as const, errorCode: "forbidden" as const };
+    const fresh = scopedOperation(core, operation.id, input.session);
+    if (!fresh || fresh.authorizationMode !== "owner")
+      return { ok: false as const, errorCode: "unavailable" as const };
+    // A permission's first report is never replayed: that would skip the grant's checks below.
+    const request =
+      input.idempotencyKey && !input.activation
+        ? {
+            session: input.session,
+            operationId: fresh.id,
+            idempotencyKey: input.idempotencyKey,
+            expectedAttemptVersion: input.expectedAttemptVersion,
+            payloadDigest: input.payloadDigest,
+          }
+        : null;
+    const replay = request ? replayReservation(core, request, fresh) : null;
+    if (replay) return replay.ok ? { ok: true as const, ...replay.answer } : replay;
     const subject = operationSubject(core, operation);
     const confirmation = confirmationById(core, operation.confirmationId);
     if (!subject?.awaitingOwner || subject.revision !== operation.resourceRevision) {
@@ -90,8 +107,6 @@ export async function reserveOwnerAttempt(
     if (!confirmation || !subject.consented(confirmation.summaryDigest)) {
       return { ok: false as const, errorCode: "forbidden" as const };
     }
-    const fresh = operationById(core, operation.id);
-    if (!fresh) return { ok: false as const, errorCode: "unavailable" as const };
     const activationGrant = input.activation ? grantById(core, input.activation.grantId) : null;
     if (
       input.activation &&
@@ -139,18 +154,20 @@ export async function reserveOwnerAttempt(
       if (budget.changes !== 1) throw new ActivationBudgetError();
     }
     subject.advance("ATTEMPT_RESERVED", true);
+    const respondBy = core.clock.now() + core.settings.walletResponseWindowMs;
     enqueueJob(core, {
       kind: "watch_owner_attempt",
       subjectId: reserved.attempt.id,
       dedupeKey: `watch:${reserved.attempt.id}`,
-      runAfter: core.clock.now() + core.settings.walletResponseWindowMs,
+      runAfter: respondBy,
     });
-    return {
-      ok: true as const,
+    const answer: ReservationAnswer = {
       attemptId: reserved.attempt.id,
       attemptNumber: reserved.attempt.attemptNumber,
       permitVersion: reserved.permitVersion,
     };
+    if (request) keepReservation(core, request, { ...answer, respondBy });
+    return { ok: true as const, ...answer };
   });
 }
 
