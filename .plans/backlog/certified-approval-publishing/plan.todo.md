@@ -2,9 +2,9 @@
 
 **Feature Slug**: `certified-approval-publishing`  
 **Status**: BACKLOG — architecture proposed; runtime execution pending phase 0  
-**Created / Last Updated**: 2026-10-15 / 2026-12-31 Pacific
+**Created / Last Updated**: 2026-10-15 / 2027-01-01 Pacific
 **PR**: [#640](https://github.com/greenpill-dev-guild/green-goods/pull/640)  
-**Related research**: [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) — Todo; conformance remains open
+**Related research**: [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69), In Progress; [verdict recorded 1 January 2027](./spec.md#conformance-verdict-1-january-2027), live test and partner answers open
 
 The [public architecture](../../../docs/docs/builders/reference/certified-atproto-integration-spec-2026-07.md)
 owns diagrams and dependency IDs. This hub owns execution order and evidence. No runtime code,
@@ -21,6 +21,7 @@ external account, provider record, or live publishing policy is changed by the p
 | Create or connect a Certified group/project in the Hub | Accepted direction December 31; native creation gated by provider conformance, recovery ownership and readback; provider redirect/reconnect fallback. |
 | Read canonical EAS sources; keep existing approval mutation paths intact | Proposed; client completion events cannot cover all confirmed decisions |
 | Use v2.1.0 as the candidate schema until conformance evidence selects a pin | Accepted 19 December 2026, replacing v1.5.1. Research baseline, not dependency-install authorization |
+| Proceed with Certified linking and build the publisher on staging; block Ma Earth visibility for projects created elsewhere | Recorded 1 January 2027. [Evidence, limits and design corrections](./spec.md#conformance-verdict-1-january-2027) |
 
 ## Requirements coverage
 
@@ -66,11 +67,12 @@ dependencies; do not start several incomplete lanes in the shared checkout.
 
 ### 1. Verify the provider contract
 
-- [ ] Record D1, D3, D4, D5 and D9 evidence in `spec.md` and the architecture dependency table.
+- [x] Record D1–D6 and D9 evidence in `spec.md` (1 January 2027).
+- [ ] Carry the same evidence and design corrections into the public architecture's dependency table and create-only rule.
 - [ ] Use an authorized test identity/project to prove scopes, group role, schema keys, conditional
   writes, attribution and Ma Earth discovery; obtain dependency approval before installing anything.
 - [ ] With Certified and Ma Earth, agree a test environment and verify new identity/group/project creation, community-controlled recovery, current collection schema and same-project discovery/reuse in Ma Earth for an application. If any part fails, record provider redirect/reconnect fallback; publication alone does not prove platform listing or funding eligibility. No real application or transaction.
-- [ ] Produce a pass/block decision for the chosen topology, including correction display semantics.
+- [x] Produce a pass/block decision for the chosen topology, including correction display semantics (1 January 2027).
 
 **Verify:** every claimed capability has a versioned source or observed test receipt; unsupported
 capabilities remain blocked. No live mutation is authorized by this planning step alone.
@@ -106,7 +108,7 @@ nonce fail. Manifest/export changes are sensitive and require reporting.
 `api/routes/integration-oauth.ts`, and the owning integration test.
 
 - [ ] Implement bounded BFF OAuth callbacks and encrypted credential references with account-link epochs.
-- [ ] Add tested CGS capability discovery, role checks and revocation through the selected provider flow.
+- [ ] Add tested CGS capability discovery, role checks and revocation through the selected provider flow. The background grant is a group key tied to the steward who issued it; handle that steward leaving or changing role.
 
 **Verify:** expired callbacks and missing capabilities fail closed; secrets do not appear in logs,
 API responses, browser storage or public snapshots. D2/D3/D7 must pass first.
@@ -158,7 +160,7 @@ be published; confidence is preserved as review evidence, not an invented impact
 under `services/impact-publication`.
 
 - [ ] Implement tested write/readback and project merge with correct record key rules and strong references.
-- [ ] Prove create-only writes at reserved keys and CID-conditional updates for every record type. A concurrent create or remote edit must preserve the other writer’s content.
+- [ ] Prove create-only writes (`putRecord` with `swapRecord: null`) at reserved keys and CID-conditional updates for every record type. A concurrent create or remote edit must preserve the other writer’s content.
 
 **Verify:** exact deployed API fixtures prove unknown-outcome recovery and CAS behavior; a missing
 remote capability blocks the operation instead of falling back to blind overwrite.

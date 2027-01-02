@@ -44,19 +44,67 @@ performed for this planning update. GainForest research is pinned to lexicons co
 `2cb3c43adb447b6e776a01484c9d86a10bcf674f`. Earlier browser-only publishing advice is reconciled
 in the topology memo; this plan keeps the durable Agent recommendation pending conformance.
 
+## Conformance verdict, 1 January 2027
+
+**Certified linking can proceed, and the publisher can be built on Certified's staging services.
+Ma Earth visibility stays blocked for projects created outside Ma Earth.** Recorded at the
+maintainer's request from read-only research: source, documentation and public service responses.
+No account, record or key was created. Runtime lanes stay blocked until their own gates pass.
+
+| Gate | Verdict | Evidence and limit |
+|---|---|---|
+| D1 schemas | Ready to build | [v2.1.0](https://github.com/hypercerts-org/hypercerts-lexicon/releases/tag/v2.1.0) is the current release and its evaluation schema matches v1.5.1. Activity accepts `any` key; collection, evaluation and attachment need a `tid`. A server can store an invalid record that the API then leaves out, so check both after a write. Not done: validating our own fixtures against the deployed service. |
+| D2 sign-in and account proof | Sign-in ready; proof open | Certified documents [third-party sign-in](https://github.com/hypercerts-org/documentation/blob/029ea463af418d2e8cd4a11943c3e50c9cd40391/pages/client-integration/sign-in-with-certified.md) with no registration step. [Weave](https://github.com/regen-commons/weave/blob/develop/packages/api/src/certified-project-auth.ts) requests one permission per method in production. `packages/agent/src/services/account-signatures.ts` checks EOA, ERC-1271 and ERC-6492 signatures. Not done: the wallet, passkey and embedded proof matrix, replay and account switching for a Certified link. |
+| D3 background publishing | One live test left | Production, staging and test report group service 0.8.1. Production build `6ebd31b8` has the same `src` and `lexicons` as the [source read](https://github.com/hypercerts-org/certified-group-service/blob/f5a51e32cc1e9d31f85283db1992a6af598aa543/docs/api-reference.md). It supports scoped keys, revocation, caller-chosen record keys and conditional writes. Not done: a live refused write. |
+| D4 Ma Earth discovery | Blocked for projects created elsewhere | The [Green Goods project](https://certified.app/did:plc:ih6mfa5tdrmojy62rbnq54j6/project/3n25s3idfzszo) created through Weave on 13 November 2026 (UTC) has the same URI and CID on its server and in the production API. Ma Earth's project search does not list it seven weeks later. It has no profile or organization record, so the cause is not established. |
+| D5 reviewer attribution | Allowed, with a limit | The schema lets a group publish an evaluation that names a reviewer. That is [the publisher's statement](https://github.com/hypercerts-org/documentation/blob/029ea463af418d2e8cd4a11943c3e50c9cd40391/pages/lexicons/hypercerts-lexicons/evaluation.md) unless the reviewer also signs. Ma Earth's position is unknown. |
+| D6 corrections | Protocol rule known; display unknown | A later evaluation does not replace an earlier one. Correct the original record and say so in its summary. Ma Earth's [help page](https://help.maearth.com/ma-earth/our-technology/hypercerts) says a record cannot be altered, which conflicts with the protocol. |
+| D9 custody and recovery | Passes if the garden controls the account email | Certified documents a [full handover](https://github.com/hypercerts-org/documentation/blob/029ea463af418d2e8cd4a11943c3e50c9cd40391/pages/reference/services/certified-group-service.md) (added 21 December 2026), while the group service's own [integration guide](https://github.com/hypercerts-org/certified-group-service/blob/f5a51e32cc1e9d31f85283db1992a6af598aa543/docs/integration-guide.md) still says it is unsupported. The operator of the group's server holds the key that controls its DID. |
+
+### What can proceed
+
+- **Proceed:** connect a Certified identity, create or connect a project on Certified, and build
+  the publishing adapter on staging. The authority and consent decisions in
+  [PRD-1242](https://linear.app/green-goods/issue/PRD-1242) (D7, D8) still come first.
+- **Blocked:** any promise of Ma Earth visibility for a project created in the Hub; production
+  background publishing until the D3 refusal test passes; automatic publishing until D6 passes.
+- **Alternative for Ma Earth:** the steward creates the project there, then connects it. An
+  organization already listed on Ma Earth names the production group service in its DID document,
+  so the same publishing route should apply (inferred, not run).
+
+### Design corrections
+
+- **The background grant is a group key.** A steward issues it for one group. Its scopes and the
+  steward's current role both limit it, and it stays valid until revoked. A member's key can change
+  only records that member created, so adding Work to a project someone else created needs an
+  admin's or owner's key.
+- **Use `putRecord` with `swapRecord: null` to create.** A taken key then returns `InvalidSwap`.
+  Use the last known CID in `swapRecord` to update. `applyWrites` has no check per record.
+- **An approval may need a project update to appear on Ma Earth.** The Ma Earth pages read on
+  1 January 2027 show updates stored as `org.hypercerts.context.attachment` with content type
+  `update`. They showed no evaluations, and the production API held 13 evaluations in total. An
+  activity plus an evaluation would probably not appear there (inferred).
+- **Staging is public.** The production relay also follows the staging server, so tests need
+  clearly labeled public data. New group accounts on staging still go to `dev.certified.app`,
+  which Certified plans to retire.
+- **Self-hosting is a separate track.** Hypercerts' relay follows approved servers only. Importing
+  an existing account into the group service needs an HTTPS server and an app password.
+
+The pilot evidence still required is in [eval.md](./eval.md#evidence-still-required).
+
 ## Phase 0 decision register
 
 | Decision | Recommended starting point | Current status |
 |---|---|---|
 | Integration-manager authority | Explicit authorized Garden management role, verified separately from review attribution | Needs product/domain acceptance |
-| Personal link topology | BFF OAuth plus exact Green Goods account proof | Needs D2 proof |
-| External destination | Create or connect a CGS group repository and project collection in the Hub; fallback provider redirect/reconnect | Needs D1–D4/D9 proof; group recovery ownership required |
-| Reviewer model | Verified consenting reviewer DID; explicit Green Goods relationship | Needs D5 acceptance |
+| Personal link topology | BFF OAuth plus exact Green Goods account proof | Sign-in contract confirmed 1 January 2027; the account proof matrix is open |
+| External destination | Create or connect a CGS group repository and project collection in the Hub; fallback provider redirect/reconnect | Creation on Certified can proceed on staging, with a garden-controlled account email; Ma Earth reuse blocked (D4) |
+| Reviewer model | Verified consenting reviewer DID; explicit Green Goods relationship | Allowed by the schema; needs D5 acceptance and Ma Earth's position |
 | Report consent | Per-report preview first, versioned standing policy later | Needs D8 policy acceptance |
 | Effective decisions | Preserve current latest-timestamp semantics and conflicting-decision uncertainty; retain each source reviewer | Needs D6 fixtures |
 | Source confirmation | Chain-specific finality, bounded scanner, explicit activation/backfill block | Needs operational selection |
 | Credential and DB custody | Existing Agent runtime with encrypted grants, durable database and tested restore | Needs D7 deployment proof |
-| Correction display | Explicit correction of stale external positive reports, with retained source/CID audit | Needs D6 provider demonstration |
+| Correction display | Explicit correction of stale external positive reports, with retained source/CID audit | Protocol rule confirmed: edit the original. Needs D6 demonstration on Ma Earth |
 
 ## Additional decisions from the architecture expansion
 
