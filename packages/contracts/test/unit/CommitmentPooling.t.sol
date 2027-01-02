@@ -379,6 +379,64 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
         );
     }
 
+    function testCommitmentPooling_namedConfirmerOnTheTeamCannotConfirm() public {
+        address teamConfirmer = address(0xA001);
+        address otherConfirmer = address(0xA002);
+        _setMember(teamConfirmer);
+
+        ICommitmentPoolingModule.CreateCommitmentParams memory params = _baseParams(keccak256("confirmer-on-team"));
+        params.confirmers = new address[](2);
+        params.confirmers[0] = teamConfirmer;
+        params.confirmers[1] = otherConfirmer;
+        params.confirmationThreshold = 1;
+        vm.prank(CREATOR);
+        uint256 commitmentId = module.createCommitment(params);
+        _acceptOffer(commitmentId);
+        vm.prank(CREATOR);
+        module.addContributor(commitmentId, teamConfirmer);
+        _readyWithCreditedLead(commitmentId);
+
+        vm.expectRevert(ICommitmentPoolingModule.SelfConfirmation.selector);
+        vm.prank(teamConfirmer);
+        module.confirmFulfillment(commitmentId);
+
+        vm.prank(otherConfirmer);
+        module.confirmFulfillment(commitmentId);
+        assertEq(
+            uint256(module.getCommitment(commitmentId).state), uint256(ICommitmentPoolingModule.CommitmentState.Fulfilled)
+        );
+    }
+
+    function testCommitmentPooling_stewardOnTheTeamCannotStepIn() public {
+        address teamSteward = address(0xA001);
+        address otherSteward = address(0xA002);
+        hats.setOperator(POOL_GARDEN, teamSteward, true);
+        hats.setOperator(POOL_GARDEN, otherSteward, true);
+        _openProtocolPool();
+
+        ICommitmentPoolingModule.CreateCommitmentParams memory params = _baseParams(keccak256("steward-on-team"));
+        params.protocolFallbackEnabled = true;
+        vm.prank(CREATOR);
+        uint256 commitmentId = module.createCommitment(params);
+        _acceptOffer(commitmentId);
+        // With the person it was for on the team, only a steward can still confirm.
+        vm.startPrank(CREATOR);
+        module.addContributor(commitmentId, CLAIMANT);
+        module.addContributor(commitmentId, teamSteward);
+        vm.stopPrank();
+        _readyWithCreditedLead(commitmentId);
+
+        vm.expectRevert(ICommitmentPoolingModule.SelfConfirmation.selector);
+        vm.prank(teamSteward);
+        module.confirmFulfillmentAsFallback(commitmentId, "steward worked on it");
+
+        vm.prank(otherSteward);
+        module.confirmFulfillmentAsFallback(commitmentId, "recipient joined the team");
+        assertEq(
+            uint256(module.getCommitment(commitmentId).state), uint256(ICommitmentPoolingModule.CommitmentState.Fulfilled)
+        );
+    }
+
     function testGardenRequestKeepsRequestCreatorAsDefaultConfirmer() public {
         uint256 protocolId = _openProtocolPool();
         hats.setOperator(ROOT_GARDEN, CREATOR, true);
@@ -757,6 +815,15 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
         credited[0] = CREATOR;
         vm.prank(CREATOR);
         module.attachEvidence(commitmentId, "bafy-garden-offer-credit", credited);
+    }
+
+    /// @dev Credits only the lead, so anyone else on the team is excluded for being on it.
+    function _readyWithCreditedLead(uint256 commitmentId) private {
+        address[] memory credited = new address[](1);
+        credited[0] = CREATOR;
+        vm.prank(CREATOR);
+        module.attachEvidence(commitmentId, "bafy-lead-credit", credited);
+        module.markReadyForConfirmation(commitmentId, "lead's evidence is in");
     }
 
     function _openProtocolPool() private returns (uint256 protocolId) {

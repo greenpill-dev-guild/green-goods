@@ -58,6 +58,23 @@ contract CommitmentPoolingCyclesTest is CommitmentPoolingFixture {
         assertEq(cycle.recognitionPolicy.equalParticipationBps, 2000);
     }
 
+    function testCommitmentPooling_openSeasonSharesCannotBeReplaced() public {
+        uint256 cycleId = _openSeason();
+        ICommitmentPoolingModule.AllocationBps memory otherShares = _allocation();
+        otherShares.gardeners = 2000;
+        otherShares.treasury = 5000;
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ICommitmentPoolingModule.CycleNotInState.selector, cycleId, ICommitmentPoolingModule.CycleState.Open
+            )
+        );
+        module.openCycle(cycleId, otherShares, _recognition());
+
+        assertEq(module.getCycle(cycleId).allocation.gardeners, _allocation().gardeners);
+        assertEq(module.getCycle(cycleId).allocation.treasury, _allocation().treasury);
+    }
+
     function testOnlyOneSeasonMayBeOpenWhileCampaignsOverlapFreely() public {
         uint256 seasonOne = _seed(ICommitmentPoolingModule.CycleType.Season);
         uint256 seasonTwo = _seed(ICommitmentPoolingModule.CycleType.Season);

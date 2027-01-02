@@ -478,6 +478,16 @@ contract AssessmentResolverTest is Test {
         assessmentResolver.attest(_buildAssessmentV3Attestation(evaluator, schema));
     }
 
+    function testAssessmentResolver_refusesUnknownDomainInCurrentFormat() public {
+        _activateDualSchemas();
+        AssessmentV3Input memory schema = _validAssessmentV3();
+        schema.domain = 4;
+
+        vm.prank(address(mockEAS));
+        vm.expectRevert(abi.encodeWithSelector(InvalidDomain.selector, uint8(4)));
+        assessmentResolver.attest(_buildAssessmentV3Attestation(evaluator, schema));
+    }
+
     function testV3RejectsNonCanonicalDomainWord() public {
         _activateDualSchemas();
         Attestation memory attestation = _buildAssessmentV3Attestation(evaluator, _validAssessmentV3());
