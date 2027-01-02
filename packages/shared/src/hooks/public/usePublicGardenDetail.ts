@@ -240,7 +240,10 @@ export function usePublicGardenDetail(
       };
     },
     staleTime: STALE_TIME_RARE,
+    // Once: after this read answers the count is two, and after it fails the status is an error.
     refetchInterval: ({ state }) =>
-      state.data?.partialData && state.dataUpdateCount === 1 ? PARTIAL_REREAD_MS : false,
+      state.data?.partialData && state.dataUpdateCount === 1 && state.status === "success"
+        ? PARTIAL_REREAD_MS
+        : false,
   });
 }

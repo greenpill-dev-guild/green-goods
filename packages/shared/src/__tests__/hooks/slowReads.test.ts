@@ -328,6 +328,19 @@ describe("reads on a slow network", () => {
       });
     });
 
+    it("stops when that one more read fails too, and keeps what it could read", async () => {
+      answers.assessments = "never";
+      const { result } = open(() => usePublicGardenDetail(GARDEN));
+      await wait(GRAPHQL_TIMEOUT_MS + 100);
+      mocks.getGardens.mockClear().mockRejectedValue(new TypeError("Failed to fetch"));
+
+      await wait(10 * 60_000);
+      // One read and its two retries.
+      expect(mocks.getGardens).toHaveBeenCalledTimes(3);
+      expect(result.current.isError).toBe(true);
+      expect(result.current.data).toMatchObject({ totalFieldNotes: 3, partialData: true });
+    });
+
     it("never keeps one garden's record under a name that now belongs to another", async () => {
       const { result } = open(() => usePublicGardenDetail("ridge"));
       await wait(50);
