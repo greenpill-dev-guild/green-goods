@@ -1,6 +1,6 @@
 # Certified publishing Linear map
 
-Updated December 31, 2026 Pacific. Project: [Certified & AT Protocol Integration](https://linear.app/green-goods/project/certified-and-at-protocol-integration-8f362015ebda); sharing/export moved to Impact Sharing & Storytelling on December 23.
+Updated January 1, 2027 Pacific. Project: [Certified & AT Protocol Integration](https://linear.app/green-goods/project/certified-and-at-protocol-integration-8f362015ebda); sharing/export moved to Impact Sharing & Storytelling on December 23.
 Roadmap: [PRD-1240](https://linear.app/greenpill-dev-guild/issue/PRD-1240). Native milestones follow the phases in the execution plan;
 no dates or new assignees were invented. Product issues remain Backlog; research states retain
 independent ownership. This map does not claim runtime completion.
@@ -35,7 +35,7 @@ project or runtime activation is accepted for these providers.
 
 | Provider | Frontier | Current evidence/state | Gates |
 |---|---|---|---|
-| Certified | [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) | Todo; verify deployed contract, native creation, recovery, Ma Earth same-project discovery/reuse | D1–D9 |
+| Certified | [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) | In Progress; [verdict recorded 1 January 2027](./spec.md#conformance-verdict-1-january-2027); staging test and Ma Earth answers open | D1–D9 |
 | GainForest | [RESR-99](https://linear.app/greenpill-dev-guild/issue/RESR-99) | Backlog; follow-up to completed [RESR-98](https://linear.app/greenpill-dev-guild/issue/RESR-98) | G1–G5; M1 only for later shared transport |
 | Silvi | [RESR-100](https://linear.app/greenpill-dev-guild/issue/RESR-100) | Backlog; confirm AT/native/export mode; related [GROW-49](https://linear.app/greenpill-dev-guild/issue/GROW-49) | SI1–SI3 |
 | Bloom Network | [RESR-101](https://linear.app/greenpill-dev-guild/issue/RESR-101) | Backlog; confirm community report/API or manual export | B1–B3 |
