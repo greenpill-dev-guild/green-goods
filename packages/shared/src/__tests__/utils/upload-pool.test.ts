@@ -27,18 +27,18 @@ describe("getUploadConcurrency", () => {
     }
   });
 
-  it("caps parallel uploads at 3 when the connection type is unknown", () => {
+  it("caps parallel uploads at 2 when the connection type is unknown", () => {
     setConnection(undefined);
-    expect(getUploadConcurrency(8)).toBe(3);
+    expect(getUploadConcurrency(8)).toBe(2);
 
     setConnection({});
-    expect(getUploadConcurrency(8)).toBe(3);
+    expect(getUploadConcurrency(8)).toBe(2);
 
     setConnection({ effectiveType: "unknown" });
-    expect(getUploadConcurrency(8)).toBe(3);
+    expect(getUploadConcurrency(8)).toBe(2);
 
     vi.stubGlobal("navigator", undefined);
-    expect(getUploadConcurrency(8)).toBe(3);
+    expect(getUploadConcurrency(8)).toBe(2);
   });
 
   it("caps parallel uploads at 1 under Data Saver, even on a fast connection", () => {
@@ -51,7 +51,7 @@ describe("getUploadConcurrency", () => {
 
   it("returns the file count when fewer files than the limit are queued", () => {
     setConnection(undefined);
-    expect(getUploadConcurrency(2)).toBe(2);
+    expect(getUploadConcurrency(1)).toBe(1);
     expect(getUploadConcurrency(0)).toBe(0);
 
     setConnection({ effectiveType: "3g" });

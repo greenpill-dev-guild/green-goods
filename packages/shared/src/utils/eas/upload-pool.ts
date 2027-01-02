@@ -1,7 +1,11 @@
 import { UploadTimeoutError } from "../../modules/data/ipfs/pinata";
 import { networkInformation } from "../app/network-information";
 
-const UNKNOWN_CONNECTION_LIMIT = 3;
+/**
+ * Safari and Firefox name no connection type. Near 300 kbit/s, three photos side by side all
+ * outlast their time limit and go again, where two fit; on faster links two cost a few seconds.
+ */
+const UNKNOWN_CONNECTION_LIMIT = 2;
 
 function connectionConcurrencyLimit(): number {
   const conn = networkInformation();
@@ -22,7 +26,7 @@ function connectionConcurrencyLimit(): number {
 /**
  * Determines upload concurrency based on connection quality.
  * Uses the Network Information API when available; caps unknown connections
- * at 3 and Data Saver at 1.
+ * at 2 and Data Saver at 1.
  */
 export function getUploadConcurrency(fileCount: number): number {
   const limit = connectionConcurrencyLimit();
