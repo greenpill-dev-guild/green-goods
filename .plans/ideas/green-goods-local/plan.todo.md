@@ -61,7 +61,7 @@ The source PR reports remain commit-pinned supporting evidence above, not new re
 | App field INP p75 716 ms, 27 readings / 21 people | Next ≤500 ms from comparable trace; eventual ≤200 ms. |
 | App startup compressed JS 1.17 MiB | Existing 1.25 MiB gate, no increase; goal ≤1.0 MiB. |
 | Photo main-thread block 131 ms vs ~10 ms worker (synthetic) | ≤50 ms including ten photos; no external executable code. |
-| First offline tier 24.4 s (4 lanes), 15.8 s (6 lanes), synthetic | Next ≤16 s; check first useful interaction, target ≤12 s. |
+| First offline asset tier 24.4 s (4 lanes), 15.8 s (6 lanes), synthetic | Next tier ≤16 s; tier goal ≤12 s. Check first useful interaction separately for no regression. |
 | 260-second audio ~3.99 MB / 32 kbps ~1.01 MB synthetic | Save chunks first; language quality before default change. |
 | Target real budget Android device evidence: none across ten measured areas | Advisory speed run on one 2 GB device; no substitute for functional/physical gates. |
 
