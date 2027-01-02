@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { GardenChip } from "@green-goods/shared/components/Canvas/GardenChip";
 import {
@@ -9,6 +9,7 @@ import {
 import { withCanvasFrame } from "../../../../shared/.storybook/decorators";
 import { FIXTURE_IMAGE_BANNER } from "../../../../shared/.storybook/fixtures";
 import { AppBar } from "./AppBar";
+import { type GroveEntry, GroveHeader } from "./Grove";
 
 // The Hub hands the chip the selected garden's banner for its avatar (DL-124).
 const gardens = [
@@ -116,4 +117,56 @@ export const PhoneLongGardenName: Story = {
       actions.getBoundingClientRect().left
     );
   },
+};
+
+function GroveNavigation({ grove, ...props }: ComponentProps<typeof AppBar>) {
+  const [page, setPage] = useState<GroveEntry["page"]>("inactive");
+  return (
+    <>
+      <AppBar
+        {...props}
+        grove={{
+          page,
+          needsAttention: Boolean(grove?.needsAttention),
+          onOpen: () => setPage("grove"),
+        }}
+        sheetContext={
+          page === "inactive"
+            ? undefined
+            : {
+                label: page === "manage" ? "Grove" : "Work",
+                onBack: () => setPage(page === "manage" ? "grove" : "inactive"),
+              }
+        }
+      />
+      {page !== "inactive" && (
+        <div className="mx-auto max-w-3xl p-5">
+          <GroveHeader onManage={page === "grove" ? () => setPage("manage") : undefined} />
+        </div>
+      )}
+    </>
+  );
+}
+
+export const Grove: Story = {
+  render: (args) => <GroveNavigation {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const entry = canvas.getByRole("button", { name: /Open Grove/ });
+    await expect(entry).not.toHaveAttribute("aria-current");
+    await userEvent.click(entry);
+    await expect(entry).toHaveAttribute("aria-current", "page");
+    await userEvent.click(canvas.getByRole("button", { name: "Manage Grove" }));
+    await expect(canvas.getByRole("heading", { name: "Manage Grove" })).toBeVisible();
+    await expect(entry).toHaveAttribute("aria-current", "page");
+    await userEvent.click(canvas.getByRole("button", { name: "Back" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Back" }));
+    await expect(entry).not.toHaveAttribute("aria-current");
+  },
+};
+
+export const GroveWithNotice: Story = {
+  args: { grove: { page: "inactive", needsAttention: true, onOpen: fn() } },
+  render: Grove.render,
+  play: Grove.play,
 };

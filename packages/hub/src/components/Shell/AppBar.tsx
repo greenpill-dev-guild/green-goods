@@ -11,6 +11,7 @@ import {
 } from "@remixicon/react";
 import type React from "react";
 import { useIntl } from "react-intl";
+import { type GroveEntry, GroveIcon } from "./Grove";
 
 // Admin fork of the shared Canvas AppBar.
 //
@@ -41,12 +42,14 @@ function TopBarIconButton({
   tooltip,
   onClick,
   children,
+  current,
   className,
 }: {
   slot: string;
   tooltip: string;
   onClick: () => void;
   children: React.ReactNode;
+  current?: boolean;
   className?: string;
 }) {
   return (
@@ -59,6 +62,7 @@ function TopBarIconButton({
         onClick();
       }}
       aria-label={tooltip}
+      aria-current={current ? "page" : undefined}
       className={cn(ICON_BTN, className)}
       data-component="AppBar"
       data-slot={slot}
@@ -68,7 +72,7 @@ function TopBarIconButton({
         className={cn(
           "pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap",
           "rounded-[var(--m3-shape-xs)] bg-[rgb(var(--m3-inverse-surface))] px-2.5 py-1 type-label-sm font-medium text-[rgb(var(--m3-inverse-on-surface))]",
-          "opacity-0 transition-opacity group-hover/icon:opacity-100",
+          "opacity-0 transition-opacity group-hover/icon:opacity-100 group-focus-visible/icon:opacity-100",
           "motion-reduce:transition-none"
         )}
         role="tooltip"
@@ -82,6 +86,7 @@ function TopBarIconButton({
 
 interface AppBarProps {
   gardenChip: React.ReactNode;
+  grove?: GroveEntry;
   /** When a side sheet is open, show item name with back arrow */
   sheetContext?: { label: string; onBack: () => void };
   onOpenSearch?: () => void;
@@ -108,6 +113,7 @@ interface AppBarProps {
  */
 export function AppBar({
   gardenChip,
+  grove,
   sheetContext,
   onOpenSearch,
   onOpenSettings,
@@ -118,6 +124,7 @@ export function AppBar({
   const { formatMessage } = useIntl();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const refreshAction = useRefreshActionValue();
+  const groveSelected = Boolean(grove && grove.page !== "inactive");
   const showRefresh = !isDesktop && Boolean(refreshAction?.onRefresh);
 
   return (
@@ -194,6 +201,39 @@ export function AppBar({
               className="hidden min-[600px]:flex"
             >
               <RiSearchLine className="h-5 w-5" />
+            </TopBarIconButton>
+          )}
+
+          {grove && (
+            <TopBarIconButton
+              slot="grove-button"
+              tooltip={
+                grove.needsAttention
+                  ? formatMessage({
+                      id: "hub.topBar.groveAttention",
+                      defaultMessage: "Open Grove, items to check",
+                    })
+                  : formatMessage({ id: "hub.topBar.openGrove", defaultMessage: "Open Grove" })
+              }
+              onClick={grove.onOpen}
+              current={groveSelected}
+              className="size-11"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "relative grid size-9 place-items-center rounded-full bg-[rgb(var(--m3-surface-container-high))]",
+                  groveSelected && "outline-2 outline-offset-2 outline-primary-on-surface"
+                )}
+              >
+                <GroveIcon selected={groveSelected} />
+                {grove.needsAttention && (
+                  <span
+                    data-slot="grove-notice"
+                    className="absolute right-[3px] top-[3px] size-[9px] rounded-full bg-primary-on-surface ring-2 ring-[rgb(var(--m3-surface))]"
+                  />
+                )}
+              </span>
             </TopBarIconButton>
           )}
 

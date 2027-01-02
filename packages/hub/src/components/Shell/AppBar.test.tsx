@@ -1,0 +1,46 @@
+import en from "@green-goods/shared/i18n/en";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { IntlProvider } from "react-intl";
+import { describe, expect, it, vi } from "vitest";
+import { AppBar } from "./AppBar";
+import type { GroveEntry } from "./Grove";
+
+function bar(grove?: GroveEntry) {
+  return (
+    <IntlProvider locale="en" messages={en}>
+      <AppBar gardenChip="Garden" grove={grove} />
+    </IntlProvider>
+  );
+}
+
+describe("Grove in the Hub header", () => {
+  it("omits the entry when there is no destination", () => {
+    render(bar());
+    expect(screen.queryByRole("button", { name: /Grove/ })).toBeNull();
+  });
+
+  it.each([
+    false,
+    true,
+  ])("follows the current page independently of a notice (%s)", async (needsAttention) => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const entry = { needsAttention, onOpen };
+    const { rerender } = render(bar({ ...entry, page: "inactive" }));
+    const name = needsAttention ? "Open Grove, items to check" : "Open Grove";
+    const button = screen.getByRole("button", { name });
+    expect(button.querySelector('path[stroke="currentColor"]')).toBeTruthy();
+    expect(button.hasAttribute("aria-current")).toBe(false);
+    expect(Boolean(button.querySelector('[data-slot="grove-notice"]'))).toBe(needsAttention);
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenCalledOnce();
+    for (const page of ["grove", "manage"] as const) {
+      rerender(bar({ ...entry, page }));
+      expect(button.getAttribute("aria-current")).toBe("page");
+      expect(button.querySelector('path[fill-rule="evenodd"]')).toBeTruthy();
+      expect(Boolean(button.querySelector('[data-slot="grove-notice"]'))).toBe(needsAttention);
+    }
+  });
+});

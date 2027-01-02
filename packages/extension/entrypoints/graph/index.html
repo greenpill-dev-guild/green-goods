@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/grove/16.png" />
     <title>Grove G0 graph</title>
     <style>
       :root { color-scheme: light; --ink: #2b2a26; --paper: #f8f5ee; --line: #d9d2c3; --moss: #3f6b3a; }
       html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
       #root { display: grid; grid-template-rows: auto 1fr; height: 100%; }
-      header { display: flex; gap: 1rem; align-items: baseline; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); }
-      header h1 { font-size: 1rem; margin: 0; color: var(--moss); }
-      header code { font-size: 0.8rem; color: #6b665c; }
+      header { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); }
+      header h1 { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; margin: 0; color: var(--moss); }
+      header code { overflow-wrap: anywhere; font-size: 0.8rem; color: #6b665c; }
       main { display: grid; grid-template-columns: 1fr 24rem; min-height: 0; }
       #canvas { min-height: 0; }
       aside { border-left: 1px solid var(--line); padding: 0.8rem; overflow: auto; font-size: 0.85rem; }
