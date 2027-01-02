@@ -634,13 +634,17 @@
       "kind": "content",
       "area": "Site-wide",
       "scenario": "Browser language pt and es render the editorial site fully translated",
-      "preconditions": ["Public URL available"],
+      "preconditions": [
+        "Public URL available",
+        "No language chosen yet on the site or in the app in this browser"
+      ],
       "steps": [
         "Set the browser language to pt and load /, /gardens, a garden page, /fund, and /impact",
         "Repeat in es",
+        "Choose another language from the Language control in the footer",
         "Reload and open a deep link"
       ],
-      "expected": "The site follows the browser language and the app's language setting when one is set; there is no on-site switcher; every page renders fully translated with no mixed-language strings, and the language holds across reloads and deep links",
+      "expected": "The site follows the browser language until one is chosen; the footer's Language control offers English, Español and Português and sets the same language as the app's language setting; every page renders fully translated with no mixed-language strings, and the language holds across reloads and deep links",
       "evidence": "Screenshot per locale",
       "role": "none",
       "tags": ["locale-quality"],
@@ -1051,10 +1055,10 @@
       "scenario": "Certificates and steward identities on the garden page",
       "preconditions": ["Garden with certificates + stewards"],
       "steps": [
-        "Open the certificates section and follow an external link",
-        "Check steward names resolve (ENS where set) and avatars fall back"
+        "Read each row in the Impact Certificates section",
+        "Read each steward in the Stewards section, including one with no published name where the garden has one"
       ],
-      "expected": "Certificates render with working external links (new tab); stewards show resolved names (ENS where available, truncated addresses otherwise) with graceful avatar fallbacks",
+      "expected": "Each certificate row shows its title, its work scopes where set, and its source record count, with no external link; stewards are text only, with no avatar: a name where one resolves (ENS, for example) and Garden steward where none does, never a visible address",
       "evidence": "Screenshot of both sections",
       "role": "none",
       "tags": ["garden-records"],
@@ -1069,10 +1073,14 @@
       "priority": "P2",
       "kind": "data-integrity",
       "area": "Gardens",
-      "scenario": "Website garden records show a gardener's ENS name and avatar",
+      "scenario": "Website garden records show a gardener's ENS name as text",
       "preconditions": ["Gardener with ENS set and public work records"],
-      "steps": ["Open a garden's records on the website", "Find the gardener's work"],
-      "expected": "The ENS name and avatar resolve on the record; no raw address where a name exists",
+      "steps": [
+        "Open a garden's records on the website",
+        "Find the gardener's work",
+        "Where the garden has one, find work by a gardener with no published name"
+      ],
+      "expected": "The ENS name resolves on the record as text, with no avatar; a gardener with no published name reads Garden participant; no address is visible on the record",
       "evidence": "Screenshot of the record",
       "role": "none",
       "tags": ["identity"],
@@ -1406,7 +1414,7 @@
         "Read eligibility/cooldown/paused states",
         "Claim on an eligible jar and watch the balance afterward"
       ],
-      "expected": "Connect gate per card; ineligible/paused/cooldown states explain themselves with a countdown; a valid claim toasts and the jar balance visibly updates afterward",
+      "expected": "Connect gate per card; ineligible, paused and cooldown states explain themselves, and a cooldown names the date and time the next claim window opens rather than counting down; a valid claim toasts and the jar balance visibly updates afterward",
       "evidence": "Screenshot of claim toast + balance",
       "role": "funder",
       "tags": ["cookies", "tx"],
@@ -1424,7 +1432,7 @@
       "scenario": "Deposit into a campaign cookie jar",
       "preconditions": ["Wallet holding the jar asset"],
       "steps": [
-        "Open /cookies, press Explore Cookie Jars, and connect",
+        "Open /cookies, find a jar in the list, and connect from its card or the sign-in above the list",
         "Enter a deposit amount on a jar and press Deposit",
         "Approve then deposit at the wallet"
       ],
@@ -10826,7 +10834,7 @@
         "Follow every step in the app, including the offline queue",
         "Compare each label and screenshot with the app"
       ],
-      "expected": "Every step, label, and screenshot matches the shipping offline queue and draft recovery (PWA-IOS-006, PWA-074); drift is listed with the page path",
+      "expected": "Every step, label, and screenshot matches the shipping offline queue and draft recovery (PWA-136, PWA-120): saved work waits for Upload all or Upload now, even after the phone reconnects, and only eligible promise acts send on their own; drift is listed with the page path",
       "evidence": "List of drifted steps with the page path",
       "role": "gardener",
       "tags": ["docs", "guide-truth"],
@@ -10962,8 +10970,12 @@
       "preconditions": [
         "The steward-guide/funding-and-governance page open beside the live product"
       ],
-      "steps": ["Follow every step in the admin", "Compare each label and screenshot"],
-      "expected": "Every step, label, and screenshot matches the shipping endowment, payouts, and coordination surfaces (ADM-066 to ADM-074, ADM-090 to ADM-093); drift is listed with the page path",
+      "steps": [
+        "Follow every step in the admin",
+        "Compare each label and screenshot",
+        "While governance is switched off, open /community/coordination/strategies and /community/coordination/signal-pool/hypercert"
+      ],
+      "expected": "Every step, label, and screenshot matches the shipping endowment and payouts surfaces (ADM-066 to ADM-074); while governance is switched off, the page says community voting is off, the Hub shows no strategy or signal pool controls, and both routes redirect to /community/coordination; ADM-090 to ADM-093 apply only once governance is on; drift is listed with the page path",
       "evidence": "List of drifted steps with the page path",
       "role": "steward",
       "tags": ["docs", "guide-truth"],
@@ -11173,9 +11185,9 @@
       "preconditions": [],
       "steps": [
         "Read each FAQ answer against the product",
-        "Compare the product history page with the latest releases"
+        "Open /reference/changelog and /reference/product-history and read where each lands"
       ],
-      "expected": "FAQ answers describe current behavior; the product history covers the latest releases and the old changelog URL redirects to it",
+      "expected": "FAQ answers describe current behavior; both old URLs redirect to GitHub Releases, which covers the latest releases",
       "evidence": "List of stale answers or missing releases",
       "role": "none",
       "tags": ["docs", "reference"],
@@ -11190,13 +11202,14 @@
       "priority": "P2",
       "kind": "content",
       "area": "Reference",
-      "scenario": "Generated ontology, claims, and glossary pages render and agree",
+      "scenario": "Generated ontology and glossary pages render and agree",
       "preconditions": [],
       "steps": [
-        "Open the generated ontology, Honest Claims, and glossary pages",
+        "Open the generated ontology and glossary pages",
+        "Open /community/green-goods-claims and read where it lands",
         "Compare the docs glossary with the site's glossary page and the app's vocabulary"
       ],
-      "expected": "The generated pages render without broken blocks; the two glossaries agree term for term; the claims page matches the vocabulary the surfaces use",
+      "expected": "The generated pages render without broken blocks; the Honest Claims page is not published and its old URL lands on How It Works; every term both glossaries define agrees between them and with the product, and each difference is listed as drift; a garden can have no vault, so a definition that gives every garden one is drift",
       "evidence": "Screenshots of any broken block or mismatched term",
       "role": "none",
       "tags": ["docs", "reference"],
