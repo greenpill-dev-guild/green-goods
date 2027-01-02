@@ -6196,6 +6196,7 @@
   "hub.review.assessments.author": "Escrita por",
   "hub.review.assessments.empty.description": "Uma avaliação registra onde o jardim está e o que pretende alcançar em um período de relatório. Escreva uma quando um período começar. É opcional e nunca atrasa uma temporada.",
   "hub.review.assessments.empty.title": "Nenhuma avaliação ainda",
+  "hub.review.assessments.loadError.description": "Escolha Tentar novamente para carregar as avaliações deste jardim.",
   "hub.review.assessments.recorded": "Registrada {when}",
   "hub.review.assessments.recordedLabel": "Registrada",
   "hub.review.assessments.refreshFailed.description": "Esta é a última leitura, então podem faltar avaliações mais recentes.",

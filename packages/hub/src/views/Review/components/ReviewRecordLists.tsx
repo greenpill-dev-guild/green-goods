@@ -43,6 +43,8 @@ interface ReviewRecordListStateProps {
 
 interface ReviewRecordGridProps extends Omit<ReviewRecordListStateProps, "createHref"> {
   isEmpty: boolean;
+  /** What to do about a read that failed, under the title both tabs share. */
+  errorDescription?: string;
   /** What the tab says when the garden has none of its records yet. */
   empty: ReactNode;
   /** The garden's next page of older records, with what the tab calls it. */
@@ -57,6 +59,7 @@ function ReviewRecordGrid({
   onClearSearch,
   onRetry,
   isEmpty,
+  errorDescription,
   empty,
   older,
   children,
@@ -73,10 +76,7 @@ function ReviewRecordGrid({
             id: "hub.review.error.title",
             defaultMessage: "Review data could not be loaded",
           })}
-          description={formatMessage({
-            id: "hub.review.error.description",
-            defaultMessage: "Refresh the workspace and try again.",
-          })}
+          description={errorDescription}
           action={
             onRetry ? (
               <Button type="button" emphasis="secondary" size="compact" onClick={onRetry}>
@@ -224,6 +224,15 @@ export function ReviewAssessmentList({
       <ReviewRecordGrid
         {...state}
         isEmpty={items.length === 0}
+        // It names the button, so it is said only where there is one.
+        errorDescription={
+          state.onRetry
+            ? formatMessage({
+                id: "hub.review.assessments.loadError.description",
+                defaultMessage: "Choose Try Again to load this garden's assessments.",
+              })
+            : undefined
+        }
         empty={
           <EmptyState
             icon={<RiFileList3Line className="h-6 w-6" />}
@@ -312,6 +321,10 @@ export function ReviewHypercertList({
           : undefined
       }
       isEmpty={items.length === 0}
+      errorDescription={formatMessage({
+        id: "hub.review.error.description",
+        defaultMessage: "Refresh the workspace and try again.",
+      })}
       empty={
         <EmptyState
           icon={<RiMedalLine className="h-6 w-6" />}

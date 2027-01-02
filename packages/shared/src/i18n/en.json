@@ -6196,6 +6196,7 @@
   "hub.review.assessments.author": "Written by",
   "hub.review.assessments.empty.description": "An assessment records where the garden stands and what it aims for over a reporting period. Write one when a period opens. It is optional and never holds up a season.",
   "hub.review.assessments.empty.title": "No assessments yet",
+  "hub.review.assessments.loadError.description": "Choose Try Again to load this garden's assessments.",
   "hub.review.assessments.recorded": "Recorded {when}",
   "hub.review.assessments.recordedLabel": "Recorded",
   "hub.review.assessments.refreshFailed.description": "This is the last read, so newer assessments may be missing.",

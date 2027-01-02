@@ -1,4 +1,6 @@
 import enMessages from "@green-goods/shared/i18n/en";
+import esMessages from "@green-goods/shared/i18n/es";
+import ptMessages from "@green-goods/shared/i18n/pt";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IntlProvider } from "react-intl";
@@ -11,11 +13,43 @@ import {
   type ReviewHypercertListProps,
 } from "./ReviewRecordLists";
 
+interface LocaleCase {
+  locale: string;
+  messages: Record<string, string>;
+  tryAgain: string;
+  /** What the Assessments tab says to do once its read has failed for good. */
+  loadFailed: string;
+}
+
+const LOCALES: readonly LocaleCase[] = [
+  {
+    locale: "en",
+    messages: enMessages,
+    tryAgain: "Try Again",
+    loadFailed: "Choose Try Again to load this garden's assessments.",
+  },
+  {
+    locale: "es",
+    messages: esMessages,
+    tryAgain: "Intentar de nuevo",
+    loadFailed: "Elige Intentar de nuevo para cargar las evaluaciones de este jardín.",
+  },
+  {
+    locale: "pt",
+    messages: ptMessages,
+    tryAgain: "Tentar novamente",
+    loadFailed: "Escolha Tentar novamente para carregar as avaliações deste jardim.",
+  },
+];
+
 type SharedListProps = Pick<ReviewAssessmentListProps, "hasDataError" | "onRetry">;
 
-function renderAssessmentList(overrides: Partial<ReviewAssessmentListProps> = {}) {
+function renderAssessmentList(
+  overrides: Partial<ReviewAssessmentListProps> = {},
+  { locale, messages }: Pick<LocaleCase, "locale" | "messages"> = LOCALES[0]
+) {
   return render(
-    <IntlProvider locale="en" messages={enMessages}>
+    <IntlProvider locale={locale} messages={messages}>
       <MemoryRouter>
         <ReviewAssessmentList
           items={[]}
@@ -111,6 +145,25 @@ describe("ReviewRecordLists retry action", () => {
   });
 });
 
+describe("ReviewAssessmentList once its read has failed for good", () => {
+  it.each(LOCALES)("points at its own Try Again, not a workspace refresh ($locale)", (language) => {
+    const onRetry = vi.fn();
+    renderAssessmentList({ hasDataError: true, onRetry }, language);
+
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent(language.loadFailed);
+    expect(error).not.toHaveTextContent(language.messages["hub.review.error.description"]);
+    fireEvent.click(screen.getByRole("button", { name: language.tryAgain }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("names no action when it has none to offer", () => {
+    renderAssessmentList({ hasDataError: true });
+
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/try again/i);
+  });
+});
+
 describe("ReviewAssessmentList after a failed refresh", () => {
   const held = {
     items: [
@@ -136,6 +189,7 @@ describe("ReviewAssessmentList after a failed refresh", () => {
       "These assessments could not be refreshed"
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(LOCALES[0].loadFailed)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
