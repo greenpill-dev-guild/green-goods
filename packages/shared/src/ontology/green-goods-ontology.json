@@ -5078,28 +5078,218 @@
       "source_status": "implemented"
     },
     {
+      "id": "garden-role-inclusion",
+      "kind": "domain-range",
+      "statement": "An owner also counts as a steward, an evaluator and a gardener. A steward also counts as an evaluator and a gardener. It doesn't work the other way: a steward is not an owner, and an evaluator is not a steward or a gardener.",
+      "enforced_at": [
+        {
+          "file": "packages/contracts/src/accounts/Garden.sol",
+          "symbol": "_isOperatorOrOwner"
+        },
+        {
+          "file": "packages/contracts/src/accounts/Garden.sol",
+          "symbol": "_isEvaluator"
+        },
+        {
+          "file": "packages/contracts/src/accounts/Garden.sol",
+          "symbol": "_isGardener"
+        }
+      ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isOperator_returnsTrueForOwner"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isEvaluator_returnsTrueForOwner"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isGardener_returnsTrueForOwner"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isEvaluator_returnsTrueForOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isGardener_returnsTrueForOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isOwner_returnsFalseForOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "testGardenAccount_evaluatorHoldsNoOtherRole"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "testGardenAccount_gardenerHoldsNoOtherRole"
+        }
+      ],
+      "applies_to": ["public-chain"],
+      "holes": [],
+      "source_status": "implemented"
+    },
+    {
       "id": "work-attester-role",
       "kind": "domain-range",
-      "statement": "A Work attestation's attester must be a gardener or steward of the recipient garden, and the referenced action must exist, be started, not be expired, and belong to a domain enabled on that garden.",
+      "statement": "Only a gardener, steward or owner of the garden can record work there. Being an evaluator is not enough. The action must exist, have started, not have ended, and belong to a domain the garden has turned on.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/resolvers/Work.sol",
-          "lines": "87-139"
+          "symbol": "NotGardenMember"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/Work.sol",
+          "symbol": "NotInActionRegistry"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/Work.sol",
+          "symbol": "NotActiveAction"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/Work.sol",
+          "symbol": "ActionDomainMismatch"
+        },
+        {
+          "file": "packages/contracts/src/accounts/Garden.sol",
+          "symbol": "_isGardener"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestValidGardener"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestValidOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestRevertsForNonMember"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestRevertsForEvaluatorOnly"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestRevertsForNonExistentAction"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "test_revert_WorkBeforeActionStart"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestRevertsForExpiredAction"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestRevertsForDomainMismatch"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isGardener_returnsTrueForGardener"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isGardener_returnsTrueForOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isGardener_returnsTrueForOwner"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "testGardenAccount_evaluatorHoldsNoOtherRole"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "approval-steward-only",
       "kind": "domain-range",
-      "statement": "Only a steward of the garden may attest a Work Approval, and the approval's actionUID and recipient must match the referenced Work attestation.",
+      "statement": "Only a steward or owner of the garden can approve work or send it back. The decision must name the same garden and action as the work. Once the action has ended, neither decision is possible.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/resolvers/WorkApproval.sol",
-          "lines": "115-177"
+          "symbol": "NotGardenOperator"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/WorkApproval.sol",
+          "symbol": "NotInWorkRegistry"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/WorkApproval.sol",
+          "symbol": "ActionMismatch"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/WorkApproval.sol",
+          "symbol": "ActionExpired"
+        },
+        {
+          "file": "packages/contracts/src/accounts/Garden.sol",
+          "symbol": "_isOperatorOrOwner"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestValidOperatorApproval"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestValidOperatorRejection"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestRevertsForStranger"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestRevertsForEvaluator"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestRevertsForGardener"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestRevertsForWorkFromDifferentGarden"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "test_revert_ActionMismatch"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestRevertsForExpiredAction"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testWorkApprovalResolver_revertsWhenRejectingAfterActionEnds"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isOperator_returnsTrueForOwner"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isOperator_returnsFalseForGardener"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "testGardenAccount_evaluatorHoldsNoOtherRole"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
@@ -5126,13 +5316,60 @@
     {
       "id": "assessment-author-role",
       "kind": "domain-range",
-      "statement": "An Assessment attester must be an evaluator or steward of the recipient garden.",
+      "statement": "Only an evaluator, steward or owner of the garden can write an assessment, including a follow-up. Being a gardener is not enough.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/resolvers/Assessment.sol",
-          "lines": "118-122"
+          "symbol": "NotAuthorizedAttester"
+        },
+        {
+          "file": "packages/contracts/src/accounts/Garden.sol",
+          "symbol": "_isEvaluator"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testOnAttestValidEvaluatorAssessment"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testOnAttestValidOperatorAssessment"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testOnAttestRevertsForNonEvaluatorNonOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testOnAttestRevertsForGardenerOnly"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testV3DeltaRequiresEvaluator"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testAssessmentResolver_acceptsEvaluatorFollowUp"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isEvaluator_returnsTrueForEvaluator"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isEvaluator_returnsTrueForOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "test_isEvaluator_returnsTrueForOwner"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenAccount.t.sol",
+          "test": "testGardenAccount_gardenerHoldsNoOtherRole"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
