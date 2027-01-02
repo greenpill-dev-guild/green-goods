@@ -151,8 +151,9 @@ written.
 - Where it applies, using the existing `layer` values: community devices, shared protocol, public chain.
   A rule proved by a contract test applies to the public chain
 
-A concept with no checked rule is reported as not covered. It is never treated as having no rules. What
-AI may do is not recorded here, because v3 owns that (U5).
+A concept with no checked rule is reported as not covered, or as planned when the ontology holds a rule that
+isn't built. It is never treated as having no rules. What AI may do is not recorded here, because v3 owns
+that (U5).
 
 ### Meanings that cover local gardens
 
