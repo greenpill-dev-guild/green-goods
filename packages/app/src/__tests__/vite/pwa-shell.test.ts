@@ -1,8 +1,15 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
 import { describe, expect, it, vi } from "vitest";
-import { createPwaShellAssetsPlugin, createPwaShellDigest } from "../../../vite/pwa-shell";
+import {
+  createPwaShellAssetsPlugin,
+  createPwaShellDigest,
+  type PwaShellAssetsManifest,
+} from "../../../vite/pwa-shell";
 
 interface EmittedAsset {
   fileName: string;
@@ -503,5 +510,71 @@ describe("PWA shell asset manifest", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+const compressor = fileURLToPath(
+  new URL("../../../../shared/src/utils/work/image-compression.ts", import.meta.url)
+);
+const pinnedLibrary = createRequire(compressor).resolve(
+  "browser-image-compression/dist/browser-image-compression.js"
+);
+const ENTRY = "/virtual/src/main.tsx";
+
+/** A real build of the photo compressor, reached on demand as the media step reaches it. */
+async function buildCompressor(base: string) {
+  const result = await build({
+    configFile: false,
+    root: fileURLToPath(new URL("../../../", import.meta.url)),
+    base,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "photo-worker-entry",
+        enforce: "pre",
+        resolveId: (id) => (id === ENTRY ? ENTRY : undefined),
+        load: (id) =>
+          id === ENTRY
+            ? `globalThis.loadCompressor = () => import(${JSON.stringify(compressor)})`
+            : undefined,
+      },
+      createPwaShellAssetsPlugin(),
+    ],
+    build: {
+      write: false,
+      minify: false,
+      rolldownOptions: { input: ENTRY, external: [/modules\/app\/posthog/] },
+    },
+  });
+  const { output } = (Array.isArray(result) ? result[0] : result) as {
+    output: Array<{ type: string; fileName: string; code?: string; source?: string | Uint8Array }>;
+  };
+  const worker = output.find(
+    ({ type, fileName }) =>
+      type === "asset" && /^assets\/browser-image-compression-[\w-]{8}\.js$/.test(fileName)
+  );
+  const shell = JSON.parse(
+    String(output.find(({ fileName }) => fileName === "pwa-shell-assets.json")?.source)
+  ) as PwaShellAssetsManifest;
+  return { output, worker, shell };
+}
+
+describe("photo compression worker", () => {
+  it("ships the pinned library as a file of this site and keeps it for offline use", async () => {
+    const { worker, shell } = await buildCompressor("/");
+
+    expect(worker).toBeDefined();
+    expect(Buffer.from(worker?.source ?? "").equals(await readFile(pinnedLibrary))).toBe(true);
+    expect(shell.priorityAssets).toContain(`/${worker?.fileName}`);
+    expect(shell.criticalAssets).not.toContain(`/${worker?.fileName}`);
+  });
+
+  it("finds the file beside its own chunk in a build served from any folder", async () => {
+    const { output, worker, shell } = await buildCompressor("./");
+
+    const chunk = output.find(({ code }) => code?.includes("WORKER_LIBRARY_URL ="));
+    const name = worker?.fileName.replace("assets/", "");
+    expect(chunk?.code).toContain(`new URL("${name}", import.meta.url)`);
+    expect(shell.priorityAssets).toContain(`/${worker?.fileName}`);
   });
 });

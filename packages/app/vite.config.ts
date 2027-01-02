@@ -437,6 +437,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           // scripts/check-pwa-precache-budget.mjs fails a build that drifts and
           // expects exactly this 8-character hash.
           chunkFileNames: "assets/chunk-[hash:8].js",
+          // A script emitted as a file, the photo compressor's worker library, follows the same rule.
+          assetFileNames: ({ names }) =>
+            names.some((name) => name.endsWith(".js"))
+              ? "assets/chunk-[hash:8][extname]"
+              : "assets/[name]-[hash][extname]",
           codeSplitting: {
             groups: [
               // Keep Vite's dynamic-import helper neutral. If it is assigned to a feature

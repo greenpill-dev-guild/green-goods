@@ -39,6 +39,19 @@ describe("work image compression", () => {
     expect(onProgress).toHaveBeenCalledWith(25, "garden.jpg");
   });
 
+  it("gives the library's worker this site's copy of its code, never a CDN's", async () => {
+    mocks.compress.mockResolvedValue(photo("garden.jpg", "small"));
+
+    await imageCompressor.compressImage(photo("garden.jpg", "0123456789"));
+
+    const { libURL } = mocks.compress.mock.calls[0][1] as { libURL: string };
+    // Absolute, because the library's blob worker cannot resolve a relative address.
+    expect(new URL(libURL).pathname).toMatch(
+      /browser-image-compression\/dist\/browser-image-compression\.js$/
+    );
+    expect(libURL).not.toContain("jsdelivr");
+  });
+
   it("keeps the original file when sequential compression fails and continues", async () => {
     const first = photo("first.jpg", "first image");
     const second = photo("second.jpg", "second image");
@@ -72,7 +85,7 @@ describe("work image compression", () => {
       7,
     ]);
     expect(await redrawn?.text()).toBe("redrawn");
-    // Full size, on the main thread: the library's worker would fetch its code from a CDN.
+    // Full size, on the main thread.
     expect(mocks.compress.mock.calls[0][1]).toMatchObject({
       maxSizeMB: Number.POSITIVE_INFINITY,
       maxWidthOrHeight: undefined,

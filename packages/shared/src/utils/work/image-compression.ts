@@ -53,6 +53,17 @@ const COMPRESSION_PROFILES = {
   },
 } as const;
 
+/**
+ * The pinned library's own worker build, emitted by Vite as a file of this site. Without it the
+ * library's worker fetches that code from jsDelivr, and compresses on the main thread when it
+ * cannot. It has to be absolute, because a blob worker resolves no relative address. The App keeps
+ * the file in its offline shell (packages/app/vite/pwa-shell.ts).
+ */
+const WORKER_LIBRARY_URL = new URL(
+  "browser-image-compression/dist/browser-image-compression.js",
+  import.meta.url
+).href;
+
 type CompressionProfile = keyof typeof COMPRESSION_PROFILES;
 
 /** A browser's own default quality for a canvas JPEG. */
@@ -98,7 +109,10 @@ class ImageCompressor {
         options.onProgress = (progress) => onProgress(progress, file.name);
       }
 
-      const compressedFile = await imageCompression(file, options);
+      const compressedFile = await imageCompression(file, {
+        ...options,
+        libURL: WORKER_LIBRARY_URL,
+      });
       const compressedSize = compressedFile.size;
       const compressionRatio = ((originalSize - compressedSize) / originalSize) * 100;
 
@@ -210,9 +224,8 @@ class ImageCompressor {
    * Draw a photo again through a canvas, at its own size and in its own type.
    * A canvas writes no metadata, so this is how a photo whose file structure
    * cannot be read, but which a browser still draws, can be published. It runs
-   * on the main thread, because the library's worker loads its code from a
-   * CDN. Null where there is no canvas, as in the Agent, or when the browser
-   * cannot decode the file either.
+   * on the main thread. Null where there is no canvas, as in the Agent, or when
+   * the browser cannot decode the file either.
    */
   async redraw(file: File): Promise<File | null> {
     if (typeof document === "undefined" && typeof OffscreenCanvas === "undefined") return null;
