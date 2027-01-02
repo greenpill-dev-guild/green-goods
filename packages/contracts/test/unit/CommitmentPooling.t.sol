@@ -731,6 +731,19 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
     // garden costs the provider nothing.
     // ───────────────────────────────────────────────────────────────────────────
 
+    function testCommitmentPooling_claimingGardenOwnerConfirmsByDefault() public {
+        address gardenOwner = address(0xA001);
+        hats.setOwner(POOL_GARDEN, gardenOwner, true);
+        uint256 commitmentId = _readyGardenOffer(keccak256("garden-offer-owner-confirms"));
+        module.markReadyForConfirmation(commitmentId, "garden claimant confirmation ready");
+
+        vm.prank(gardenOwner);
+        module.confirmFulfillment(commitmentId);
+        assertEq(
+            uint256(module.getCommitment(commitmentId).state), uint256(ICommitmentPoolingModule.CommitmentState.Fulfilled)
+        );
+    }
+
     function testGardenOfferFreezeIsNotBlockedWhenClaimingGardenGoesDark() public {
         uint256 commitmentId = _readyGardenOffer(keccak256("garden-offer-goes-dark"));
 

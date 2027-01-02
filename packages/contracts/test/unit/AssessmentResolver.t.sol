@@ -518,14 +518,18 @@ contract AssessmentResolverTest is Test {
         assessmentResolver.attest(_buildAssessmentV3Attestation(evaluator, schema));
     }
 
-    function testV3BaselineForbidsBaselineUID() public {
+    function testAssessmentResolver_onlyAFollowUpMayNameAnEarlierAssessment() public {
         _activateDualSchemas();
         AssessmentV3Input memory schema = _validAssessmentV3();
-        schema.baselineUID = bytes32(uint256(1));
+        schema.baselineUID = _storeBaselineAttestation(address(mockGarden), ASSESSMENT_V2_UID);
 
-        vm.prank(address(mockEAS));
-        vm.expectRevert(BaselineForbidden.selector);
-        assessmentResolver.attest(_buildAssessmentV3Attestation(evaluator, schema));
+        uint8[2] memory otherKinds = [uint8(0), 2];
+        for (uint256 i = 0; i < otherKinds.length; i++) {
+            schema.assessmentKind = otherKinds[i];
+            vm.prank(address(mockEAS));
+            vm.expectRevert(BaselineForbidden.selector);
+            assessmentResolver.attest(_buildAssessmentV3Attestation(evaluator, schema));
+        }
     }
 
     function testV3DeltaRejectsUnknownBaseline() public {
