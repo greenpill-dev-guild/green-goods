@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:673c84f334826fd566f60fb4357a3be328c99fbc2929153d11ed87540ebadf54"
+source_digest: "sha256:ba942ec26243ef09ab5091bf388bbc453b7cf8b13fe1f5fb1f8dc8e733dde376"
 source_of_truth:
   - package.json
   - packages/agent/vitest.config.ts
@@ -710,7 +710,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 |---|---|---|---|---|
 | `DOCS-014` | Content & vocabulary | Gardener Guide | Join a Garden guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-015` | Content & vocabulary | Gardener Guide | Submit Work guide page walks true against the live product | List of drifted steps with the page path |
-| `DOCS-016` | Content & vocabulary | Gardener Guide | Recover Unsent Work guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-017` | Content & vocabulary | Gardener Guide | Track Your Work guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-018` | Content & vocabulary | Steward Guide | Create a Garden guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-019` | Content & vocabulary | Steward Guide | Manage Actions guide page walks true against the live product | List of drifted steps with the page path |
@@ -718,6 +717,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `DOCS-021` | Content & vocabulary | Steward Guide | Review Work guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-022` | Content & vocabulary | Steward Guide | Mint Impact Certificate guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-036` | Content & vocabulary | Steward Guide | Manage Garden Funding guide page walks true against the live product | List of drifted steps with the page path |
+| `DOCS-040` | Content & vocabulary | Gardener Guide | Recover Unsent Work guide page walks true, and saved Work waits for a manual upload | List of drifted steps with the page path, and a screenshot of the saved Work still waiting after the reconnect |
 
 ### P1 (11) {#docs-p1}
 
@@ -846,6 +846,7 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `DOCS-010` | Docs · Evaluator guide holds: in-product assessment steps plus runnable query-eas / query-indexer / export instructions | 2026-09-07 | The evaluator guide with runnable query samples does not exist in the docs tree; the in-product assessment steps live in the steward guide | None |
 | `DOCS-012` | Docs · Builder journeys and quality pages describe shipped reality | 2026-09-07 | Split by page group: journeys, quality, testing | `DOCS-027`, `DOCS-028`, `DOCS-029` |
 | `DOCS-013` | Docs · Reference layer truth: FAQ, changelog, generated ontology/claims pages, glossary consistency | 2026-09-07 | Split by check: FAQ and product history, generated pages; the changelog now redirects to product history | `DOCS-030`, `DOCS-031` |
+| `DOCS-016` | Docs · Recover Unsent Work guide page walks true against the live product | 2027-01-01 | It required the guide to match an offline queue that sends saved Work by itself on reconnect (PWA-IOS-006). Saved Work now waits for Upload all or Upload now. The successor checks the guide and the app against that. | `DOCS-040` |
 | `DOCS-023` | Docs · Funding and Governance guide page walks true against the live product | 2027-01-01 | It required the guide to match live coordination controls, which are off in the Hub. Split in two: the funding steps that can be walked, and the statement that community voting is off. | `DOCS-036`, `DOCS-037` |
 | `DOCS-027` | Docs · Builder journey pages describe the shipped flows | 2026-09-22 | The builder docs rebuild deleted the journey pages. The Anatomy of a Work Submission page now traces the flow, and the Persona Surfaces matrix moved to Reference. | `DOCS-033` |
 | `DOCS-030` | Docs · FAQ and product history are current | 2027-01-01 | It required a product history page that covers the latest releases. That page is no longer published. The successor checks the FAQ and that both old URLs reach GitHub Releases. | `DOCS-038` |

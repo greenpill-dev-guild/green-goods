@@ -10904,13 +10904,42 @@
         "Follow every step in the app, including the offline queue",
         "Compare each label and screenshot with the app"
       ],
-      "expected": "Every step, label, and screenshot matches the shipping offline queue and draft recovery (PWA-136, PWA-120); drift is listed with the page path",
+      "expected": "Every step, label, and screenshot matches the shipping offline queue and draft recovery (PWA-IOS-006, PWA-074); drift is listed with the page path",
       "evidence": "List of drifted steps with the page path",
       "role": "gardener",
       "tags": ["docs", "guide-truth"],
       "requiresProduction": true,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "It required the guide to match an offline queue that sends saved Work by itself on reconnect (PWA-IOS-006). Saved Work now waits for Upload all or Upload now. The successor checks the guide and the app against that.",
+      "replacedBy": ["DOCS-040"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "DOCS-040",
+      "tab": "Docs",
+      "platform": "Any",
+      "priority": "P0",
+      "kind": "content",
+      "area": "Gardener Guide",
+      "scenario": "Recover Unsent Work guide page walks true, and saved Work waits for a manual upload",
+      "preconditions": [
+        "The gardener-guide/recovery-and-sync page open beside the live product",
+        "Work saved on this device and not uploaded"
+      ],
+      "steps": [
+        "Follow every step in the app, including the offline queue",
+        "With saved Work waiting, go offline and reconnect, and read its label before tapping anything",
+        "Send it with Upload all, or open it and tap Upload now",
+        "Compare each label and screenshot with the app"
+      ],
+      "expected": "Every step, label, and screenshot matches the shipping upload queue, draft recovery (PWA-136) and queued promise acts (PWA-120); saved Work does not send itself on reconnect, even once the app has prepared it, and goes only when Upload all or Upload now is tapped, as the guide says; drift is listed with the page path",
+      "evidence": "List of drifted steps with the page path, and a screenshot of the saved Work still waiting after the reconnect",
+      "role": "gardener",
+      "tags": ["docs", "guide-truth"],
+      "requiresProduction": true,
+      "status": "active",
+      "source": "prd-1616-catalog-corrections-2027-01-01"
     },
     {
       "id": "DOCS-017",
