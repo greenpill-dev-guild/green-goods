@@ -26,6 +26,16 @@ Use made-up records in the QA environment on a computer: separate browser profil
 
 Compare manual scans with the [one-gesture experiments](community-sharing.md#pairing-and-reconnection). Record gestures, permissions, failures and elapsed time. Under five seconds for a trusted reconnection is an exploratory target. Measure it separately from the required two-way connection. The [desktop probe](plan.todo.md#g0-direct-sync-validation) copied codes between browsers on one machine.
 
+### Supplemental performance, quality and device evidence (D212–D214)
+
+The owner approved a single physical 2 GB speed measurement as advisory, not a replacement for computer simulation or a relaxation of functional device, offline, hotspot, custody, privacy, recovery or release gates. E26 is 14 actual days, unchanged. Record browser/OS, available storage and RAM, battery, sample counts, actual build and synthetic/physical evidence separately. Test Chromium 137 and iOS 18.4 compatibility and accessible translated unsupported-browser fallback (Firefox 128 unchanged; deployed V2 minimum unchanged). Measure before claiming performance.
+
+The [test quality uplift](plan.todo.md#test-quality-uplift-1-january-2027) includes Grove and fixture guards in CI, explicit upload (not automatic broadcast) on reconnect for PWA-IOS-006 and PWA-AND-004, distinct fresh browser case IDs and negative controls. Keep coverage floors. A fast-check property pilot and optional Bombadil UI exploration require separate dependency/replay evaluation; neither qualifies true browser storage, multidevice or release gates.
+
+The [performance plan](https://github.com/greenpill-dev-guild/green-goods/blob/fd1c0e13addfde53db78d2bbb4a874111d9ad638/.plans/ideas/green-goods-local/reports/2027-01-01-web-performance-device-audit.md) adds full-disk/write refusal and persistence retry, offline self-host media worker with strict CSP, incremental recording, EN/ES/PT controls, budget-profile traces and no startup regression. Keep PRD-1764 open pending the explained slower Home and reviewed current-head tests. Dec 30 speed fixes enter alpha only through normal PR/CI review.
+
+The [local AI lab](https://github.com/greenpill-dev-guild/green-goods/blob/4d8f73bdb24fa0e17e4eb24508fa8da821bbb7e8/.plans/ideas/green-goods-local/reports/2027-01-01-local-speech-and-multilingual-retrieval.md) sets TinyASR as first isolated App candidate. Model download is optional, no forced load or cloud fallback. Any below-4 GB feature needs actual App-device resource and semantic/language quality proof before it is offered; no unsafe-eval. Keep English/Spanish/Portuguese scores distinct, original audio/text, manual correction and review. Nothing changes D77 or E29, E4, E17 thresholds. E5 is a retrieval candidate for Grove against the Nomic control, not evidence of a passed E4 or G0 gate. Moonshine stays on hold.
+
 ### Checkpoint carried from the 16 December Codex draft
 
 | Gate | Pass condition |
@@ -109,9 +119,9 @@ Sensitive content waits for E26, E24, E30, E16, E15, E17 and E19 on the file and
 
 ### E47: Three-path record replication
 
-**Status:** Isolated lab comparison completed 1 January; preferred hybrid path recorded in [the comparison outcome](local-first-options.md#comparison-outcome). Formal product E47 remains unpassed, including the C0b/E26 prerequisite. D205 adds a selection gate before full Slice 4 link implementation. It does not replace E26 (storage and keys before custody-dependent protocol work), E15–E17 (identity, encryption and consent), E19 (device/carrier parity), E24 (recovery) or E45 (scarcity rules). No reliance on a real phone until the rehearsals per D97.
+**Status:** Isolated lab comparison completed 1 January; preferred hybrid path recorded in [the comparison outcome](local-first-options.md#comparison-outcome). Formal product E47 remains unpassed, including the C0b/E26 prerequisite. D205 adds a selection gate before full Slice 4 link implementation. It does not replace E26 (storage and keys before custody-dependent protocol work), E15–E17 (identity, encryption and consent), E19 (device/carrier parity), E24 (recovery) or E45 (scarcity rules). One real 2 GB performance check is approved as advisory (D212); the mandatory functional/device/hotspot and rehearsal gates remain unchanged.
 
-Use the same fictional garden, separate App/Hub/Grove browser origins, independent steward and member devices, sealed record revisions, membership changes, receipts, and audio/photo attachments for (A) Shared + Dexie, (B) RxDB and (C) Subduction. Read the exact pinned package and license first; new dependencies require owner approval. No live wallets, real garden records, production keys, paid plugins, remote endpoints or background wake-up assumptions. Block WAN; host-only direct pairing per D56.
+Use the same fictional garden, separate App/Hub/Grove browser origins, independent steward and member devices, sealed record revisions, membership changes, receipts, and audio/photo attachments for (A) Shared + Dexie, (B) RxDB and (C) Subduction. Read the exact pinned package and license first. The RxDB hybrid direction is owner-approved (D214); reconcile its published Dexie 4.4.2 requirement with the lab 4.4.7 override, relevant ws advisories and license/frozen-lock evidence before product adoption. No live wallets, real garden records, production keys, paid plugins, remote endpoints or background wake-up assumptions. Block WAN; host-only direct pairing per D56.
 
 | Case | Setup and interruption | Pass |
 |---|---|---|
