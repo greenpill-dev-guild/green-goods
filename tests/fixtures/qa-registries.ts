@@ -16,6 +16,14 @@ const SUITE = join(FIXTURES, "..", "production-qa");
 const REGISTRY_FILE = /^qa-scenarios(?:-[a-z0-9-]+)?\.ts$/;
 const HANDLER_FILE = /^qa-injection-[a-z0-9-]+\.ts$/;
 
+/**
+ * The ID a test's receipt and injected scenario go by: the catalog Test ID or `QA-` check name its
+ * title starts with. An ID later in the title only says which case a supporting check helps.
+ */
+export function caseIdOf(title: string): string {
+  return title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+}
+
 /** One `*_SCENARIOS` export, with the file it came from. */
 export interface ScenarioRegistry {
   file: string;

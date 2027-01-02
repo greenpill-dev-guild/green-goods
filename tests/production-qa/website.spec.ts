@@ -81,8 +81,9 @@ test("PUB-002 Mobile public navigation opens Gardens and Fund and returns throug
   }
 });
 
+// Does not use the footer's Language control yet; a person walks that step of PUB-065.
 for (const language of ["pt", "es"] as const) {
-  test(`PUB-031 The editorial site follows the browser's ${language} locale and a saved App preference`, async ({
+  test(`PUB-065 The editorial site follows the browser's ${language} locale and a saved App preference`, async ({
     qa,
   }) => {
     const page = await qa.browser.context.newPage();

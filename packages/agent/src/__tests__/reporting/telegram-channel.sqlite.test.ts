@@ -1,7 +1,12 @@
+import { Hono } from "hono";
 import sharp from "sharp";
 import { Telegram, type Telegraf } from "telegraf";
 import type { Update } from "telegraf/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  registerTelegramWebhookRoute,
+  TELEGRAM_WEBHOOK_PATH,
+} from "../../api/routes/telegram-webhook";
 import { createTelegramBot, registerSlashCommands } from "../../platforms/telegram";
 import { createChatMenus } from "../../platforms/telegram-commands";
 import {
@@ -711,5 +716,29 @@ describe("Telegram reporting on the existing bot", () => {
     );
     expect(legacy.direct).not.toHaveBeenCalled();
     expect(api.messages()).toEqual([]);
+  });
+
+  it("acknowledges no webhook update that is too large or unreadable, and still takes STOP", async () => {
+    openTelegramChannel();
+    const telegraf = bot();
+    const app = new Hono();
+    app.onError((_error, c) => c.json({ error: "Internal server error" }, 500));
+    registerTelegramWebhookRoute(app, {
+      secret: "registered",
+      isProduction: true,
+      handleUpdate: (update) => telegraf.handleUpdate(update as Update),
+    });
+    const post = async (body: string) => {
+      const headers = { "x-telegram-bot-api-secret-token": "registered" };
+      return (await app.request(TELEGRAM_WEBHOOK_PATH, { method: "POST", headers, body })).status;
+    };
+    const stored = () => harness.core.db.query("SELECT count(*) AS n FROM inbox_events").get();
+
+    expect(await post(JSON.stringify(direct({ text: "a".repeat(1024 * 1024) })))).toBe(413);
+    expect(await post('{"update_id": 1, "message": {')).toBe(500);
+    expect(stored()).toEqual({ n: 0 });
+
+    expect(await post(JSON.stringify(direct({ text: "STOP" })))).toBe(200);
+    expect(stored()).toEqual({ n: 1 });
   });
 });

@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:68333cfe59fc6ad89ce6f818121968fee3738dd37db7b085264a536eeb99bd3d"
+source_digest: "sha256:44341c5f0ebd90a10de89c19d938655494d3122c09894946c48121d1f007f4b8"
 source_of_truth:
   - package.json
   - packages/agent/vitest.config.ts
@@ -309,7 +309,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PUB-018` | Transaction | Vaults | Redeem a campaign position from Manage positions | Screenshot of redeem result |
 | `PUB-026` | Journey | Gardens | Open a field-note record: media mosaic, lightbox, feedback, attestation link | Screenshot of record + explorer tab |
 | `PUB-030` | Journey | Fund | Read-only browse of /vaults and /fund without signing | Screenshot of read-only browse |
-| `PUB-031` | Content & vocabulary | Site-wide | Browser language pt and es render the editorial site fully translated | Screenshot per locale |
 | `PUB-036` | Transaction | Fund | Reject a donation prompt and close the card mid-flow | Screenshots of the idle-after-reject card |
 | `PUB-039` | Transaction | Cookies | Deposit into a campaign cookie jar | Screenshots of the toast and the balance |
 | `PUB-040` | Journey | Cookies | The jar deep link scrolls to and highlights the jar, and rejects an invalid address | Screenshots of the highlighted jar and the error |
@@ -328,6 +327,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PUB-060` | Content & vocabulary | Gardens | An unlisted garden opens by its own link and says it is unlisted | Screenshots of the page with the line, of the robots tag in the page head, and of the archive and the Fund list without the garden |
 | `PUB-061` | Journey | WebMCP | Discover public browser tools and reject private or external navigation | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `PUB-062` | Content & vocabulary | Gardens | A garden's Promises section says what state its pool is in | Capture the garden page showing the omission in each pre-launch state reached. Capture the Promises section in each launched state reached. |
+| `PUB-065` | Content & vocabulary | Site-wide | The site follows the browser language or the footer's Language choice, fully translated | Screenshot per locale, and of the footer control after choosing a language |
 
 ### P2 (16) {#green-goods-website-p2}
 
@@ -338,10 +338,8 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PUB-013` | Resilience | Gardens | Unknown or broken garden URL degrades honestly | Screenshot of the not-found state |
 | `PUB-025` | Accessibility | Site-wide | Editorial media fallbacks and hero CTA legibility | Screenshots light + dark |
 | `PUB-028` | Journey | Gardens | Cycle details and the certificate tie-in | Screenshot of matching counts |
-| `PUB-029` | Journey | Gardens | Certificates and steward identities on the garden page | Screenshot of both sections |
 | `PUB-032` | Content & vocabulary | Site-wide | Social and SEO meta on home and garden detail | Screenshot of preview render |
 | `PUB-033` | Content & vocabulary | Site-wide | Editorial vocabulary holds: no Hub jargon on public pages | List of offending terms with routes (or a clean pass note) |
-| `PUB-034` | Data integrity | Gardens | Website garden records show a gardener's ENS name and avatar | Screenshot of the record |
 | `PUB-038` | Journey | Vaults | Escape while connecting on the vault checkout unlocks after 15 seconds | Screen recording with timestamps |
 | `PUB-041` | Journey | Cookies | Disconnect from the cookies connection line | Screenshots before and after |
 | `PUB-043` | Journey | Home | Schedule a Call opens the booking page | Screenshot of the booking page |
@@ -349,6 +347,8 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PUB-052` | Journey | Fund | Stale and ambiguous garden parameters on /fund show a status banner | Screenshots of both banners |
 | `PUB-054` | Data integrity | Impact | Impact ledger partial-data and source-limit notes | Screenshots of the notes |
 | `PUB-063` | Journey | Actions | An action card opens its source dialog | Screenshot of the dialog |
+| `PUB-064` | Journey | Gardens | Garden page certificates carry no link, and stewards show as text | Screenshot of both sections |
+| `PUB-066` | Data integrity | Gardens | Website garden records show a gardener's ENS name as text | Screenshot of the record |
 
 ## Green Goods App
 
@@ -710,16 +710,16 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 |---|---|---|---|---|
 | `DOCS-014` | Content & vocabulary | Gardener Guide | Join a Garden guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-015` | Content & vocabulary | Gardener Guide | Submit Work guide page walks true against the live product | List of drifted steps with the page path |
-| `DOCS-016` | Content & vocabulary | Gardener Guide | Recover Unsent Work guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-017` | Content & vocabulary | Gardener Guide | Track Your Work guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-018` | Content & vocabulary | Steward Guide | Create a Garden guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-019` | Content & vocabulary | Steward Guide | Manage Actions guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-020` | Content & vocabulary | Steward Guide | Make an Assessment guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-021` | Content & vocabulary | Steward Guide | Review Work guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-022` | Content & vocabulary | Steward Guide | Mint Impact Certificate guide page walks true against the live product | List of drifted steps with the page path |
-| `DOCS-023` | Content & vocabulary | Steward Guide | Funding and Governance guide page walks true against the live product | List of drifted steps with the page path |
+| `DOCS-036` | Content & vocabulary | Steward Guide | Manage Garden Funding guide page walks true against the live product | List of drifted steps with the page path |
+| `DOCS-040` | Content & vocabulary | Gardener Guide | Recover Unsent Work guide page walks true, and saved Work waits for a manual upload | List of drifted steps with the page path, and a screenshot of the saved Work still waiting after the reconnect |
 
-### P1 (10) {#docs-p1}
+### P1 (11) {#docs-p1}
 
 | ID | Kind | Area | Scenario | Evidence requested |
 |---|---|---|---|---|
@@ -733,6 +733,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `DOCS-026` | Content & vocabulary | Funder Guide | Remove an Endowment guide page walks true against the live product | List of drifted steps with the page path |
 | `DOCS-034` | Journey | Editor | Save and reopen authored content on the review branch | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `DOCS-035` | Resilience | Editor | Refuse unauthorized edits and protect generated pages | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
+| `DOCS-037` | Content & vocabulary | Steward Guide | Manage Garden Funding guide says community voting is off, and the Hub agrees | Screenshots of the statement in the guide and of Coordination after each redirect |
 
 ### P2 (8) {#docs-p2}
 
@@ -742,10 +743,10 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `DOCS-006` | Accessibility | Site | Dark mode and mermaid diagrams render legibly | Paired light/dark screenshots |
 | `DOCS-028` | Content & vocabulary | Builder Docs | Quality pages reflect the QA process and point at the catalog | Screenshot of the Test Cases page beside the QA app |
 | `DOCS-029` | Content & vocabulary | Builder Docs | Testing Guide commands run as written | Terminal output for each command |
-| `DOCS-030` | Content & vocabulary | Reference | FAQ and product history are current | List of stale answers or missing releases |
-| `DOCS-031` | Content & vocabulary | Reference | Generated ontology, claims, and glossary pages render and agree | Screenshots of any broken block or mismatched term |
 | `DOCS-032` | Content & vocabulary | Builder Docs | Deployment status and GitHub Actions pages match the live pipeline | List of drifted rows with the page path |
 | `DOCS-033` | Content & vocabulary | Builder Docs | Anatomy of a Work Submission traces the shipped flow | List of drifted statements or dead links with the page path |
+| `DOCS-038` | Content & vocabulary | Reference | FAQ is current, and the old history URLs reach GitHub Releases | List of stale answers, missing releases, or an old URL that lands elsewhere |
+| `DOCS-039` | Content & vocabulary | Reference | Generated ontology and glossary pages render and agree | Screenshots of any broken block or mismatched term |
 
 ## Agent Reporting
 
@@ -845,7 +846,11 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `DOCS-010` | Docs · Evaluator guide holds: in-product assessment steps plus runnable query-eas / query-indexer / export instructions | 2026-09-07 | The evaluator guide with runnable query samples does not exist in the docs tree; the in-product assessment steps live in the steward guide | None |
 | `DOCS-012` | Docs · Builder journeys and quality pages describe shipped reality | 2026-09-07 | Split by page group: journeys, quality, testing | `DOCS-027`, `DOCS-028`, `DOCS-029` |
 | `DOCS-013` | Docs · Reference layer truth: FAQ, changelog, generated ontology/claims pages, glossary consistency | 2026-09-07 | Split by check: FAQ and product history, generated pages; the changelog now redirects to product history | `DOCS-030`, `DOCS-031` |
+| `DOCS-016` | Docs · Recover Unsent Work guide page walks true against the live product | 2027-01-01 | It required the guide to match an offline queue that sends saved Work by itself on reconnect (PWA-IOS-006). Saved Work now waits for Upload all or Upload now. The successor checks the guide and the app against that. | `DOCS-040` |
+| `DOCS-023` | Docs · Funding and Governance guide page walks true against the live product | 2027-01-01 | It required the guide to match live coordination controls, which are off in the Hub. Split in two: the funding steps that can be walked, and the statement that community voting is off. | `DOCS-036`, `DOCS-037` |
 | `DOCS-027` | Docs · Builder journey pages describe the shipped flows | 2026-09-22 | The builder docs rebuild deleted the journey pages. The Anatomy of a Work Submission page now traces the flow, and the Persona Surfaces matrix moved to Reference. | `DOCS-033` |
+| `DOCS-030` | Docs · FAQ and product history are current | 2027-01-01 | It required a product history page that covers the latest releases. That page is no longer published. The successor checks the FAQ and that both old URLs reach GitHub Releases. | `DOCS-038` |
+| `DOCS-031` | Docs · Generated ontology, claims, and glossary pages render and agree | 2027-01-01 | It required a published Honest Claims page. That page is no longer published. The successor checks its redirect and keeps the ontology and glossary comparison. | `DOCS-039` |
 | `PUB-004` | Public Website · Fund page and funding dialog render without provider crash | 2026-08-29 | Superseded by the end-to-end funding walks in catalog v2 | `PUB-014`, `PUB-030` |
 | `PUB-005` | Public Website · Funding dialog is usable on mobile | 2026-08-29 | Mobile funding-dialog coverage folded into the end-to-end donate walk in catalog v2 | `PUB-014` |
 | `PUB-009` | Public Website · Vaults page explains donate/endow boundaries and fails safely | 2026-08-29 | Vaults explanation and safe-failure coverage folded into the vault checkout and read-only browse walks | `PUB-017`, `PUB-030` |
@@ -857,6 +862,9 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `PUB-023` | Public Website · Garden detail deep interactions: field-note drawer, lightbox, show-more, Support handoff | 2026-09-07 | Split by act; the note drawer and lightbox were already PUB-026 | `PUB-026`, `PUB-045`, `PUB-046` |
 | `PUB-024` | Public Website · Impact filters, pagination, evidence drawer, and Cite this record | 2026-09-07 | Split reading from acting: filters and paging, evidence dialog and Cite | `PUB-047`, `PUB-048` |
 | `PUB-027` | Public Website · Read the public commitments story across pool states | 2026-09-21 | Split by outcome: pool states, unit labels, finished cycles, canceled cycles, and a metadata outage are independent results. Paging finished cycles was already PUB-045. | `PUB-056`, `PUB-057`, `PUB-045`, `PUB-058`, `PUB-059` |
+| `PUB-029` | Green Goods Website · Certificates and steward identities on the garden page | 2027-01-01 | It required external certificate links and steward avatars with truncated addresses. The garden page now shows certificates without a link and stewards as text with a role label. The successor checks those. | `PUB-064` |
+| `PUB-031` | Green Goods Website · Browser language pt and es render the editorial site fully translated | 2027-01-01 | It required the site to have no language switcher. The footer now has a Language control. The successor checks that control with the browser language, translation and persistence. | `PUB-065` |
+| `PUB-034` | Green Goods Website · Website garden records show a gardener's ENS name and avatar | 2027-01-01 | It required an avatar beside the gardener's ENS name. Website garden records now show people as text only. The successor checks the name, the missing avatar and the label used when no name resolves. | `PUB-066` |
 | `PUB-055` | Green Goods Website · An action card opens its source dialog with the install call to action | 2026-11-30 | The action dialog removed its install control. The successor checks the published source and the absence of that control. | `PUB-063` |
 | `PUB-056` | Green Goods Website · A garden's Promises section says what state its pool is in | 2026-11-30 | The pre-launch page omits the Promises section. The successor checks that omission and the published pool states. | `PUB-062` |
 | `PWA-020` | Green Goods App · Wallet login in the app connects, signs, and recovers from a rejected signature | 2026-12-02 | The App starts the wallet session on connection. Its browser login has no message signature to decline. | `PWA-155` |
