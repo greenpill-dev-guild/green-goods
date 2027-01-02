@@ -71,8 +71,11 @@ export interface WorkUploadCheckpoint {
   awaiting?: "safe-signers";
   submittedAt: string;
   files: Record<string, { attachmentId: string; contentHash: string; cid: string }>;
-  /** How many files the work publishes, audio included. Absent on checkpoints saved before it. */
-  expectedFiles?: number;
+  /**
+   * The content hash of every file the work publishes, audio included, so identical files
+   * repeat. Absent until an upload has read the files, and on checkpoints saved before it.
+   */
+  expectedHashes?: string[];
   metadata?: { contentHash: string; cid: string };
 }
 

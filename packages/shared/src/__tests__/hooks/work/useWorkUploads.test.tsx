@@ -307,23 +307,28 @@ describe("useWorkUploads", () => {
     });
     const work = (uploadCheckpoint?: Record<string, unknown>) =>
       queued("work", {}, uploadCheckpoint ? { uploadCheckpoint } : {});
-    const partial = work({ submittedAt: "", files: file("one"), expectedFiles: 3 });
-    // An earlier version's file is still in the checkpoint.
-    const edited = work({
-      submittedAt: "",
-      files: { ...file("one"), ...file("removed") },
-      expectedFiles: 1,
+    const hashes = (...expectedHashes: string[]) => ({ submittedAt: "", expectedHashes });
+    const partial = work({ ...hashes("one", "two", "three"), files: file("one") });
+    // Two of the three photos are the same, and went up as one.
+    const identical = work({ ...hashes("bed", "bed", "path"), files: file("bed") });
+    const identicalDone = work({
+      ...hashes("bed", "bed", "path"),
+      files: { ...file("bed"), ...file("path") },
     });
+    // The photo an earlier version uploaded is still in the checkpoint; its replacement waits.
+    const replaced = work({ ...hashes("new"), files: file("removed") });
     const storedBefore = work({ submittedAt: "", files: file("one") });
     const notStarted = work();
     const decision = queued("approval", {}, { workUID: WORK_UID });
-    mocks.jobs = [partial, edited, storedBefore, notStarted, decision];
+    mocks.jobs = [partial, identical, identicalDone, replaced, storedBefore, notStarted, decision];
 
     const { result } = renderHookWithProviders(() => useWorkUploads());
 
-    await waitFor(() => expect(result.current.queuedCount).toBe(5));
+    await waitFor(() => expect(result.current.queuedCount).toBe(7));
     expect(result.current.uploadProgressOf(partial.id)).toEqual({ uploaded: 1, total: 3 });
-    expect(result.current.uploadProgressOf(edited.id)).toEqual({ uploaded: 1, total: 1 });
+    expect(result.current.uploadProgressOf(identical.id)).toEqual({ uploaded: 2, total: 3 });
+    expect(result.current.uploadProgressOf(identicalDone.id)).toEqual({ uploaded: 3, total: 3 });
+    expect(result.current.uploadProgressOf(replaced.id)).toEqual({ uploaded: 0, total: 1 });
     for (const { id } of [storedBefore, notStarted, decision])
       expect(result.current.uploadProgressOf(id)).toBeUndefined();
   });

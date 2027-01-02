@@ -17,6 +17,7 @@ import {
   uploadJSONToIPFS,
 } from "../../modules/data/ipfs";
 import {
+  UploadTimeoutError,
   verifyAndBackUpCommitmentMetadata,
   verifyPinataGatewayAvailability,
 } from "../../modules/data/ipfs/pinata";
@@ -376,6 +377,30 @@ describe("modules/data/ipfs", () => {
     }
   });
 
+  it("checks that an upload is there without downloading it back", async () => {
+    await initializeIpfsFromEnv({
+      MODE: "test",
+      PINATA_JWT: "pinata-server-token",
+      PINATA_GATEWAY_URL: "https://pinata.example",
+    });
+    const stopped = vi.fn();
+    let chunks = 0;
+    const photo = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        chunks += 1;
+        if (chunks === 50) controller.close();
+        else controller.enqueue(new Uint8Array(16_384));
+      },
+      cancel: stopped,
+    });
+    globalThis.fetch = vi.fn<typeof fetch>(async () => new Response(photo, { status: 200 }));
+
+    await verifyPinataGatewayAvailability(validCid);
+
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(chunks).toBeLessThan(3);
+  });
+
   it("aborts a stalled Pinata upload once the timeout elapses", async () => {
     vi.useFakeTimers();
     try {
@@ -401,7 +426,7 @@ describe("modules/data/ipfs", () => {
       const uploadPromise = uploadFileToIPFS(
         new File(["content"], "proof.txt", { type: "text/plain" })
       );
-      const expectation = expect(uploadPromise).rejects.toThrow(/timed out/i);
+      const expectation = expect(uploadPromise).rejects.toBeInstanceOf(UploadTimeoutError);
 
       // Advance past the 60s upload ceiling so the AbortController fires.
       await vi.advanceTimersByTimeAsync(60_000);

@@ -25,6 +25,14 @@ type UploadSignResponse =
 
 const COMMITMENT_METADATA_BACKUP_TIMEOUT_MS = 15_000;
 
+/** A file's upload ran past its time limit: the connection stalled, or was too slow for it. */
+export class UploadTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UploadTimeoutError";
+  }
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -49,7 +57,7 @@ async function fetchWithTimeout(
   input: string,
   init: RequestInit,
   timeoutMs: number,
-  timeoutMessage: string
+  timeoutError: () => Error
 ): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -58,7 +66,7 @@ async function fetchWithTimeout(
     return await fetch(input, { ...init, signal: controller.signal });
   } catch (error) {
     if (isAbortError(error)) {
-      throw new Error(timeoutMessage);
+      throw timeoutError();
     }
     throw error;
   } finally {
@@ -144,7 +152,7 @@ async function requestSignedUploadUrl(
       }),
     },
     PINATA_UPLOAD_SIGN_TIMEOUT_MS,
-    "Upload signing timed out. Check your connection and try again."
+    () => new Error("Upload signing timed out. Check your connection and try again.")
   );
 
   let payload: UploadSignResponse | null = null;
@@ -189,7 +197,7 @@ async function uploadFileWithSignedPinataUrl(
       body: formData,
     },
     PINATA_UPLOAD_TIMEOUT_MS,
-    "Media upload timed out. Check your connection and try again."
+    () => new UploadTimeoutError("Media upload timed out. Check your connection and try again.")
   );
 
   return parsePinataUploadResponse(response, file.name);
@@ -237,7 +245,7 @@ export async function uploadFileWithPinata(
       body: formData,
     },
     PINATA_UPLOAD_TIMEOUT_MS,
-    "Media upload timed out. Check your connection and try again."
+    () => new UploadTimeoutError("Media upload timed out. Check your connection and try again.")
   );
 
   return parsePinataUploadResponse(response, file.name);
@@ -287,11 +295,9 @@ async function verifyGatewayAvailability(
       });
 
       if (response.ok) {
-        try {
-          await response.arrayBuffer();
-        } catch {
-          // Ignore response body read issues after a successful status.
-        }
+        // The status is the answer. Reading on would download the whole file back, over the
+        // same weak link it was just uploaded on.
+        await response.body?.cancel().catch(() => undefined);
         return targetUrl;
       }
 

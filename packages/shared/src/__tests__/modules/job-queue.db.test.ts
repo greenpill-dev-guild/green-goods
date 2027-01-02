@@ -14,6 +14,8 @@ import { CLAIM_TTL_MS, jobQueueDB } from "../../modules/job-queue/db";
 import { isWorkJobClaimed } from "../../modules/job-queue/work-claims";
 import { retireWorkCompletionSnapshots } from "../../modules/job-queue/work-completions";
 import { resolveDeferredWorkIdentity } from "../../modules/commitment-pooling/work-identity";
+import { identifyWorkFile } from "../../modules/work/work-attachments";
+import type { WorkJobPayload } from "../../types/job-queue";
 
 // Test user address for scoped queue operations
 const TEST_USER_ADDRESS = "0xTestUser123";
@@ -77,24 +79,31 @@ describe("modules/job-queue/db", () => {
     expect(after).toBeUndefined();
   });
 
-  it("keeps cached uploads but hides a stale total when edited work is requeued offline", async () => {
-    const files = { photo: { attachmentId: "photo", contentHash: "photo", cid: "cid-photo" } };
-    const checkpoint = { files, submittedAt: "2026-12-25", expectedFiles: 1 };
-    const id = await jobQueueDB.addJob({
-      kind: "work",
-      payload: {
-        media: [createMockFile("photo", "photo.jpg", "image/jpeg")],
-        audioNotes: [createMockFile("audio", "note.webm", "audio/webm")],
-        uploadCheckpoint: checkpoint,
-      },
-      chainId: 11155111,
-      userAddress: TEST_USER_ADDRESS,
-    } as Parameters<typeof jobQueueDB.addJob>[0]);
-    const job = await jobQueueDB.getJob(id);
-    await jobQueueDB.deleteJob(id);
-    expect(job?.payload).toMatchObject({ uploadCheckpoint: { files } });
-    expect(job?.payload).not.toHaveProperty("uploadCheckpoint.expectedFiles");
-    expect(checkpoint.expectedFiles).toBe(1);
+  it("keeps cached uploads but hides stale progress when edited work is requeued offline", async () => {
+    const photo = createMockFile("photo", "photo.jpg", "image/jpeg");
+    const { contentHash } = await identifyWorkFile(photo);
+    const files = { [contentHash]: { attachmentId: "photo", contentHash, cid: "cid-photo" } };
+    const requeue = async (media: File[], audioNotes: File[] = []) => {
+      const uploadCheckpoint = { files, submittedAt: "2026-12-25", expectedHashes: [contentHash] };
+      const id = await jobQueueDB.addJob({
+        kind: "work",
+        payload: { media, audioNotes, uploadCheckpoint },
+        chainId: 11155111,
+        userAddress: TEST_USER_ADDRESS,
+      } as Parameters<typeof jobQueueDB.addJob>[0]);
+      const job = await jobQueueDB.getJob(id);
+      await jobQueueDB.deleteJob(id);
+      // The draft's own checkpoint is left as it was.
+      expect(uploadCheckpoint.expectedHashes).toEqual([contentHash]);
+      expect(job?.payload).toMatchObject({ uploadCheckpoint: { files } });
+      return (job?.payload as WorkJobPayload).uploadCheckpoint?.expectedHashes;
+    };
+
+    await expect(requeue([photo])).resolves.toEqual([contentHash]);
+    const note = createMockFile("audio", "note.webm", "audio/webm");
+    await expect(requeue([photo], [note])).resolves.toBeUndefined();
+    const other = createMockFile("other", "photo.jpg", "image/jpeg");
+    await expect(requeue([other])).resolves.toBeUndefined();
   });
 
   describe("Add and Send admission", () => {

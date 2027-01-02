@@ -215,17 +215,17 @@ describe("what each kind of queued job brings to Upload all", () => {
     expect(Object.keys(queued.payload.uploadCheckpoint?.files ?? {})).toEqual(["photo", "video"]);
   });
 
-  it("saves how many files the upload expects, and keeps a stored count a run does not carry", () => {
-    // Stored before the count was recorded: it reads as it is and gains the count.
+  it("saves the files the upload expects, and keeps the stored ones a run does not carry", () => {
+    // Stored before they were recorded: it reads as it is and gains them.
     const stored = workJob().payload.uploadCheckpoint;
     expect(mergeUploadProgress(stored, { submittedAt: "later", files: {} })).toEqual(stored);
 
     const counted = mergeUploadProgress(stored, {
       submittedAt: "later",
       files: {},
-      expectedFiles: 3,
+      expectedHashes: ["photo", "video"],
     });
-    expect(counted).toEqual({ ...stored, expectedFiles: 3 });
+    expect(counted).toEqual({ ...stored, expectedHashes: ["photo", "video"] });
     expect(mergeUploadProgress(counted, { submittedAt: "later", files: {} })).toEqual(counted);
   });
 
