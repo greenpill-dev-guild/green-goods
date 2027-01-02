@@ -44,14 +44,25 @@ type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 export interface CeremonyClientOptions {
   basePath?: string;
   fetch?: Fetcher;
+  /** How long to wait before each repeat of a reservation whose answer never arrived. */
+  reservationRetryMs?: readonly number[];
+}
+
+const RESERVATION_RETRY_MS = [1_000, 3_000] as const;
+
+/** No connection, or a reply that is not the Agent's: the request may still have been carried out. */
+function answerLost(error: unknown): boolean {
+  return error instanceof CeremonyError && (error.code === "network" || error.code === "malformed");
 }
 
 export class CeremonyClient {
   private csrf: string | null = null;
   private readonly base: string;
   private readonly call: Fetcher;
+  private readonly reservationRetryMs: readonly number[];
 
   constructor(options: CeremonyClientOptions = {}) {
+    this.reservationRetryMs = options.reservationRetryMs ?? RESERVATION_RETRY_MS;
     this.base = options.basePath ?? "/api/messaging";
     this.call = options.fetch ?? ((input, init) => fetch(input, init));
   }
@@ -172,13 +183,29 @@ export class CeremonyClient {
     return operation;
   }
 
-  reserveAttempt(
+  /**
+   * A lost answer may hide a reservation the Agent did make, and a report whose send it never
+   * hears about is stuck there. So the same request goes again: its key gets that reservation
+   * back while the send is still allowed, never a second one. A refusal the Agent gives is final.
+   * Nothing is sent from here: the wallet is asked only after this returns.
+   */
+  async reserveAttempt(
     operationId: string,
     input: { expectedAttemptVersion: number; payloadDigest: `0x${string}`; idempotencyKey: string }
   ): Promise<AttemptResponse> {
-    return this.request("POST", `/operations/${operationId}/attempts`, attemptResponseSchema, {
-      body: input,
-    });
+    const send = () =>
+      this.request("POST", `/operations/${operationId}/attempts`, attemptResponseSchema, {
+        body: input,
+      });
+    for (const delayMs of this.reservationRetryMs) {
+      try {
+        return await send();
+      } catch (error) {
+        if (!answerLost(error)) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+    return send();
   }
 
   reportOutcome(
