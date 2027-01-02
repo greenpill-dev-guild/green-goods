@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildReportModel, parseArgs, parseWindow, renderReport, resultsNotes, runReport, successorMap } from "./qa-report";
 import { mergeShards, type Shard } from "./qa-state";
-import { writePrivateArtifactSetAtomically } from "./qa-state-pull";
+import { runSummary, writePrivateArtifactSetAtomically } from "./qa-state-pull";
 import type { Catalog, CatalogCase } from "./qa-workbook-build";
 
 function makeCase(overrides: Partial<CatalogCase> = {}): CatalogCase {
@@ -196,6 +196,42 @@ function model(cases: CatalogCase[], shards: Shard[], extra: Partial<Parameters<
 }
 
 describe("QA report rendering", () => {
+  it("QA-004 keeps the run pins private and separates rollout checks from regression results", () => {
+    const run = runSummary({
+      run: {
+        id: "run-2",
+        n: 2,
+        label: "Fixture",
+        environment: "beta",
+        openedAt: WINDOW.start,
+        openedBy: "0x" + "1".repeat(40),
+        window: null,
+        catalog: { revision: "abc012def345", activeCases: 2 },
+        builds: { client: "a123456", admin: "b123456", website: "c123456" },
+      },
+      legacy: false,
+      shards: [],
+    });
+    const cases = [
+      makeCase(),
+      makeCase({ id: "ROLL-001", tab: "Rollout Readiness", scenario: "In progress: fixture" }),
+    ];
+    const built = model(cases, [shard("Tester", {
+      "PUB-001": { s: "blocked", n: "", at: IN_WINDOW },
+      "ROLL-001": { s: "pass", n: "", at: IN_WINDOW },
+    })], { run });
+    const report = renderReport(built, { kinds: KINDS }, { variant: "private" });
+    const redacted = renderReport(built, { kinds: KINDS }, { variant: "public" });
+    for (const pin of ["abc012def345", "a123456", "b123456", "c123456"]) {
+      expect(report).toContain(pin);
+      expect(redacted).not.toContain(pin);
+    }
+    expect(report).toContain("Green Goods Website: 1/1 (1 blocked)");
+    expect(report).toContain("Rollout Readiness: 1/1 (1 pass)");
+    expect(report).toContain("Rollout checks do not establish shipped behavior.");
+    expect(redacted).not.toContain("## Results by surface");
+  });
+
   it("renders the parent template's results line shape and drops zero segments", () => {
     const p0 = ["pass", "pass", "pass", "fail", "blocked", "", ""];
     const p1 = ["pass", "fail", "blocked", "na", "note", "", "", "", ""];

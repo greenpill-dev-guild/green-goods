@@ -431,6 +431,35 @@ describe("CommitmentsSheet", () => {
     });
   });
 
+  const settledBooking = (state: "FULFILLED" | "CANCELLED") =>
+    commitmentFixture({
+      id: "42161-70",
+      commitmentId: 70n,
+      poolId: 7n,
+      creator: OTHER,
+      counterparty: VIEWER,
+      direction: "OFFER",
+      claimMode: "APPROVAL_GATED",
+      claimType: "INDIVIDUAL",
+      onchainState: state,
+      derivedState: state,
+      metadataCID: HUB_DAY_CID,
+    });
+
+  const gardenClaim = (overrides: Record<string, unknown> = {}) => ({
+    commitment: commitment({
+      creator: OTHER,
+      leadProvider: OTHER,
+      counterparty: GARDEN,
+      derivedState: "READY_FOR_CONFIRMATION",
+      onchainState: "READY_FOR_CONFIRMATION",
+      evidenceCount: 1,
+      ...overrides,
+    }),
+    seat: "confirmer" as const,
+    needsYou: true,
+  });
+
   describe("in the active garden", () => {
     const row = (commitmentId: bigint, cycleId: bigint, unitLabel: string) => ({
       commitment: commitment({
@@ -577,54 +606,83 @@ describe("CommitmentsSheet", () => {
       }
     });
 
-    it("counts on its launcher what the garden's tabs count, and nothing from elsewhere", () => {
-      const waiting = { commitment: commitment(), seat: "confirmer" as const, needsYou: true };
-      // One live row and one settled row wait on the reader, each counted on its own tab.
-      const settled = {
-        commitment: commitment({ id: "42161-12", commitmentId: 12n, derivedState: "FULFILLED" }),
-        seat: "confirmer" as const,
-        needsYou: true,
-      };
-      mockUseCommitmentsInbox.mockReturnValue(
-        inbox({ live: [waiting], settled: [settled], liveActCount: 1, settledActCount: 1 })
+    it("PWA-163 switches the rows, booking badges and steward tab with the active garden", async () => {
+      const { bookingStorySnapshot } = await import(
+        "../../../../shared/.storybook/voucherBookingFixtures"
       );
-      // The tab lists the garden's own confirmations; fallbacks and disputes are the Hub's.
-      mockUseCommitmentsToConfirm.mockReturnValue(
-        toConfirm({
-          count: 3,
-          groups: [{ garden: GARDEN, gardenName: "Rocinha Community Garden", rows: [waiting] }],
-          fallback: [{ commitment: commitment({ id: "42161-20", commitmentId: 20n }) }],
-          disputed: [{ commitment: commitment({ id: "42161-21", commitmentId: 21n }) }],
-        })
+      const user = userEvent.setup();
+      const waiting = { ...row(9n, 1n, "hours"), needsYou: true };
+      const kept = settledBooking("FULFILLED");
+      // The promise is settled. Only its failed return still needs the member.
+      mockUseOpenVoucherBookings.mockReturnValue(new Set(["70"]));
+      mockUseServiceAccessReads.mockImplementation((keys) =>
+        keys.map((key) => ({
+          data: { ...bookingStorySnapshot("hubDay", "returnFailed", { confirmed: true }), key },
+        }))
       );
-
-      render(<CommitmentsSheetLauncher onClick={vi.fn()} />);
-
+      mockUseCommitmentsInbox.mockImplementation(({ inScope }) =>
+        inScope([GARDEN])
+          ? inbox({
+              live: [waiting, row(10n, 1n, "rides")],
+              settled: [{ commitment: kept, seat: "confirmer", needsYou: false }],
+              liveActCount: 1,
+            })
+          : inbox()
+      );
+      // The tab lists the garden's own confirmations. Fallbacks and disputes are the Hub's.
+      mockUseCommitmentsToConfirm.mockImplementation(({ inScope }) =>
+        inScope([GARDEN])
+          ? toConfirm({
+              isSteward: true,
+              count: 3,
+              groups: [
+                {
+                  garden: GARDEN,
+                  gardenName: "Rocinha Community Garden",
+                  rows: [gardenClaim({ id: "42161-11", commitmentId: 11n, unitLabel: "trees" })],
+                },
+              ],
+              fallback: [{ commitment: commitment({ id: "42161-20", commitmentId: 20n }) }],
+              disputed: [{ commitment: commitment({ id: "42161-21", commitmentId: 21n }) }],
+            })
+          : toConfirm()
+      );
+      const home = () => (
+        <MemoryRouter initialEntries={["/home"]}>
+          <CommitmentsSheetLauncher onClick={vi.fn()} />
+          <CommitmentsSheet isOpen onClose={vi.fn()} />
+        </MemoryRouter>
+      );
+      const view = renderWithProviders(home());
       expect(screen.getByTestId("commitments-notification-badge")).toHaveTextContent("3");
-      expect(mockUseCommitmentsInbox).toHaveBeenCalledWith(
-        expect.objectContaining({ inScope: mockInScope })
+      expect(screen.getByTestId("tab-live")).toHaveTextContent("1");
+      expect(screen.getByTestId("tab-over-time")).toHaveTextContent("1");
+      expect(screen.getByTestId("tab-to-confirm")).toHaveTextContent("1");
+      await user.click(screen.getByTestId("tab-over-time"));
+      expect(screen.getByRole("button", { name: new RegExp(HUB_DAY) })).toHaveTextContent(
+        "Needs you"
       );
-      expect(mockUseCommitmentsToConfirm).toHaveBeenCalledWith(
-        expect.objectContaining({ inScope: mockInScope })
+      await user.click(screen.getByTestId("tab-to-confirm"));
+      expect(screen.getByText("3 trees")).toBeInTheDocument();
+
+      // The same account only gardens here. Its other garden's escrow is still open.
+      mockActiveGarden = { id: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", name: "Awka" };
+      view.rerender(home());
+      expect(screen.getByRole("dialog", { name: "Your Promises" })).toHaveAccessibleDescription(
+        "In Awka"
       );
+      expect(screen.queryByTestId("commitments-notification-badge")).toBeNull();
+      expect(screen.queryByRole("tab", { name: /to confirm/i })).toBeNull();
+      expect(screen.getByTestId("tab-live")).not.toHaveTextContent(/\d/);
+      expect(screen.getByText("Nothing moving right now")).toBeInTheDocument();
+      expect(screen.getByTestId("tab-over-time")).not.toHaveTextContent(/\d/);
+      await user.click(screen.getByTestId("tab-over-time"));
+      expect(screen.getByText("Nothing settled yet")).toBeInTheDocument();
+      expect(screen.queryByText(HUB_DAY)).toBeNull();
     });
   });
 
   describe("the To confirm tab", () => {
-    const gardenClaim = (overrides: Record<string, unknown> = {}) => ({
-      commitment: commitment({
-        creator: "0x2222222222222222222222222222222222222222",
-        leadProvider: "0x2222222222222222222222222222222222222222",
-        counterparty: GARDEN,
-        derivedState: "READY_FOR_CONFIRMATION",
-        onchainState: "READY_FOR_CONFIRMATION",
-        evidenceCount: 1,
-        ...overrides,
-      }),
-      seat: "confirmer" as const,
-      needsYou: true,
-    });
-
     it("does not exist for a plain member", () => {
       render(<CommitmentsSheet isOpen onClose={vi.fn()} />);
 
@@ -977,19 +1035,7 @@ describe("CommitmentsSheet", () => {
       const { bookingStorySnapshot } = await import(
         "../../../../shared/.storybook/voucherBookingFixtures"
       );
-      const offer = commitmentFixture({
-        id: "42161-70",
-        commitmentId: 70n,
-        poolId: 7n,
-        creator: OTHER,
-        counterparty: VIEWER,
-        direction: "OFFER",
-        claimMode: "APPROVAL_GATED",
-        claimType: "INDIVIDUAL",
-        onchainState: state,
-        derivedState: state,
-        metadataCID: HUB_DAY_CID,
-      });
+      const offer = settledBooking(state);
       mockActiveGarden = { id: GARDEN, name: "Rocinha Community Garden" };
       mockUseCommitmentsInbox.mockReturnValue(
         inbox({ settled: [{ commitment: offer, seat: "confirmer", needsYou: false }] })
