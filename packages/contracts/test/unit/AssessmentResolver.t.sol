@@ -458,6 +458,16 @@ contract AssessmentResolverTest is Test {
         assessmentResolver.attest(_buildAssessmentV3Attestation(operator, schema));
     }
 
+    function testAssessmentResolver_acceptsEvaluatorFollowUp() public {
+        _activateDualSchemas();
+        AssessmentV3Input memory schema = _validAssessmentV3();
+        schema.assessmentKind = 1;
+        schema.baselineUID = _storeBaselineAttestation(address(mockGarden), ASSESSMENT_V2_UID);
+
+        vm.prank(address(mockEAS));
+        assertTrue(assessmentResolver.attest(_buildAssessmentV3Attestation(evaluator, schema)));
+    }
+
     function testV3RejectsUnknownKind() public {
         _activateDualSchemas();
         AssessmentV3Input memory schema = _validAssessmentV3();
