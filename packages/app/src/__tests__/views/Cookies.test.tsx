@@ -290,6 +290,18 @@ describe("CookiesPage", () => {
     expect(loginWithCode).toHaveBeenCalledWith("pilot@example.org", "123456");
     expect(mockLoginWithWallet).not.toHaveBeenCalled();
   });
+  it("offers email, passkey and wallet sign-in for a weekly jar", async () => {
+    vi.stubEnv("VITE_OPENFORT_SIGN_IN_ENABLED", "true");
+    vi.stubEnv("VITE_OPENFORT_PUBLISHABLE_KEY", "test");
+    vi.stubEnv("VITE_OPENFORT_SHIELD_PUBLISHABLE_KEY", "test");
+    weeklyJar();
+    mockUseUser.mockReturnValue({ primaryAddress: undefined });
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Sign in with Email" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Continue with Passkey" })).toBeEnabled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign in with a Wallet" }));
+    expect(mockLoginWithWallet).toHaveBeenCalledTimes(1);
+  });
 
   it("offers contextual wallet actions inside each jar", async () => {
     const user = userEvent.setup();
@@ -463,6 +475,23 @@ describe("CookiesPage", () => {
     mockUseCampaignCookieJar.mockReturnValue({ ...data, jar: { ...data.jar, metadata: null } });
     renderPage();
     expect(await screen.findByRole("button", { name: "Claim Cookie" })).toBeVisible();
+  });
+  it("shows when the next weekly claim opens instead of a claim button", async () => {
+    weeklyJar();
+    const data = mockUseCampaignCookieJar();
+    mockUseCampaignCookieJar.mockReturnValue({
+      ...data,
+      jar: {
+        ...data.jar,
+        totalWithdrawn: 24_000_000n,
+        canClaimNow: false,
+        // Noon UTC, so the date holds in every test timezone.
+        nextClaimAt: Date.UTC(2030, 0, 8, 12) / 1000,
+      },
+    });
+    renderPage();
+    expect(await screen.findByText(/Next claim window opens at Jan 8, 2030/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Start claim" })).toBeNull();
   });
   it("explains a partly funded jar rather than promising an unavailable claim", async () => {
     weeklyJar();
