@@ -3491,6 +3491,34 @@
       "source": "qa-runs-pwa-split-2026-09-07"
     },
     {
+      "id": "PWA-163",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Commitments",
+      "scenario": "Promise tabs and action counts follow the active garden and the member's role",
+      "preconditions": [
+        "A gardener in two gardens with different live and settled promises, offers and requests, and known kept and lapsed totals",
+        "A live promise needing the gardener's action and a settled promise whose service booking still needs their action. Include a garden with no pending booking action.",
+        "A steward with a promise awaiting garden confirmation, plus a garden where a tab is empty"
+      ],
+      "steps": [
+        "Open Promises from Home and check the active garden. Compare the Live badge with the promises that need you.",
+        "Filter by Offers and Requests. Open a row, check its garden and return.",
+        "Open History. Compare kept and lapsed totals and the badge with the outstanding booking actions.",
+        "Switch gardens on Home, reopen Promises and check the rows and badges again",
+        "Compare To confirm as the steward and the gardener. Check how an empty tab is explained."
+      ],
+      "expected": "Live counts only promises needing your action. Filters narrow the list and opening a row closes the drawer and shows the right promise. History shows kept and lapsed totals. Its badge counts only settled promises with a booking action waiting on you. Zero counts show no badge. Only a steward sees To confirm, with the active garden's pending confirmations. Switching gardens updates all tabs and counts. Empty tabs explain what is missing.",
+      "evidence": "Screenshots of Live, History with and without a pending booking, the garden switch and the steward's To confirm tab",
+      "role": "gardener",
+      "tags": ["commitments", "home"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-read-only-review-2027-01-01"
+    },
+    {
       "id": "PWA-102",
       "tab": "Green Goods App",
       "platform": "Desktop Browser (PWA shell)",
@@ -3513,8 +3541,11 @@
       "role": "gardener",
       "tags": ["commitments", "home"],
       "requiresProduction": false,
-      "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "Promises follow the active garden. A settled promise can still require a booking action and contribute to the History badge.",
+      "replacedBy": ["PWA-163"]
     },
     {
       "id": "PWA-081",
@@ -7857,6 +7888,31 @@
       "source": "qa-catalog-review-2026-12-03"
     },
     {
+      "id": "ADM-220",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden · Pool",
+      "scenario": "A USDC reward uses six-decimal precision and the garden's configured paying Safe",
+      "preconditions": [
+        "A steward who can manage an Arbitrum pool in a garden with a known USDC reward Safe and another pool in a garden without one"
+      ],
+      "steps": [
+        "In the configured garden, start a request for an individual and choose USDC as the only reward",
+        "Enter 2.5000001 in Amount for each (USDC) and check the validation message",
+        "Enter 2.500000, continue to review and compare the paying address with the garden's configured Safe",
+        "Discard the draft. Start the same kind of request in the other garden and check the reward choices, then discard it."
+      ],
+      "expected": "Seven decimal places trigger a validation error. Six are accepted and the review shows 2.5 USDC and the correct Paying Safe. The steward does not enter token or payer addresses. The garden without a configured Safe cannot offer this USDC reward. Nothing is sent.",
+      "evidence": "Screenshots of the precision error, valid amount, review and reward choices without a Safe",
+      "role": "steward",
+      "tags": ["garden-pool", "commitment"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-read-only-review-2027-01-01"
+    },
+    {
       "id": "ADM-158",
       "tab": "Green Goods Hub",
       "platform": "Chromium Desktop",
@@ -7879,8 +7935,11 @@
       "role": "steward",
       "tags": ["garden-pool", "commitment"],
       "requiresProduction": false,
-      "status": "active",
-      "source": "qa-design-audit-wave-1-2026-09-23"
+      "status": "retired",
+      "source": "qa-design-audit-wave-1-2026-09-23",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "The garden configuration supplies the USDC token and paying Safe. The steward no longer enters an arbitrary token and payer.",
+      "replacedBy": ["ADM-220"]
     },
     {
       "id": "ADM-039",
@@ -8312,6 +8371,33 @@
       "source": "qa-readiness-catalog-2026-09-21"
     },
     {
+      "id": "ADM-219",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden · Pool",
+      "scenario": "Switch the promise under review before removing the previous draft",
+      "preconditions": [
+        "A steward who can manage the pool",
+        "Three unsent promises with distinct titles and amounts, made with Add Another Like This. Start on the third promise's review."
+      ],
+      "steps": [
+        "Check that the button reads Create 3 Promises",
+        "Edit the second promise from the tray and return to review. Remove the third promise from the tray.",
+        "Check the selected title and amount, the remaining tray row and the create button",
+        "Edit the first promise, return to review and remove the second from the tray",
+        "Check the last review and discard the draft without creating anything"
+      ],
+      "expected": "Each removal drops only the chosen tray row. The selected promise keeps its title and amount. After the first removal the first promise remains in the tray and the button reads Create 2 Promises. After the second, only the first promise remains, the tray disappears and the button reads Create Promise. Nothing is sent.",
+      "evidence": "Screenshots of the selected promise, tray and create button after each removal",
+      "role": "steward",
+      "tags": ["garden-pool", "commitment"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-read-only-review-2027-01-01"
+    },
+    {
       "id": "ADM-143",
       "tab": "Green Goods Hub",
       "platform": "Chromium Desktop",
@@ -8329,8 +8415,11 @@
       "role": "steward",
       "tags": ["garden-pool", "commitment"],
       "requiresProduction": false,
-      "status": "active",
-      "source": "qa-readiness-catalog-2026-09-21"
+      "status": "retired",
+      "source": "qa-readiness-catalog-2026-09-21",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "The steward selects the next promise before removing a tray row. The review no longer switches automatically after removal.",
+      "replacedBy": ["ADM-219"]
     },
     {
       "id": "ADM-131",
@@ -10213,6 +10302,33 @@
       "source": "qa-runs-catalog-third-pass-2026-09-07"
     },
     {
+      "id": "ADM-218",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Cookies",
+      "scenario": "Only the protocol team can open Campaign Cookie Jars in the Green Goods Community Garden",
+      "preconditions": [
+        "A steward and a garden deployer who are both outside the protocol team, plus a protocol team member",
+        "Access to the Green Goods Community Garden and another garden",
+        "One build with the factory configured and one without it"
+      ],
+      "steps": [
+        "As each non-team account, open /cookies and /cookies/deploy",
+        "As the team member, open both links on the configured build. Close the creation dialog without creating a jar.",
+        "Open Payouts in the other garden",
+        "On the unconfigured build, check Campaign Cookie Jars as the team member"
+      ],
+      "expected": "Both non-team accounts see a permission message on both links. The team member lands on the Green Goods Community Garden's Payouts at Campaign Cookie Jars. The deploy link opens Create Cookie Jar. Other gardens show no campaign jar controls. If the factory is missing, the Hub explains why creation is unavailable. No jar is created.",
+      "evidence": "Screenshots of each access result, the other garden's Payouts and the missing factory message",
+      "role": "steward",
+      "tags": ["cookies", "roles"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-read-only-review-2027-01-01"
+    },
+    {
       "id": "ADM-105",
       "tab": "Green Goods Hub",
       "platform": "Chromium Desktop",
@@ -10231,8 +10347,11 @@
       "role": "steward",
       "tags": ["cookies", "roles"],
       "requiresProduction": false,
-      "status": "active",
-      "source": "qa-runs-catalog-third-pass-2026-09-07"
+      "status": "retired",
+      "source": "qa-runs-catalog-third-pass-2026-09-07",
+      "retiredOn": "2027-01-01",
+      "retiredReason": "Campaign jar access follows protocol team membership. Garden deployment rights alone do not grant access.",
+      "replacedBy": ["ADM-218"]
     },
     {
       "id": "ADM-009",

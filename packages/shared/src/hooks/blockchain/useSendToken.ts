@@ -32,14 +32,23 @@ import { SEND_STAGE_WORDS, WALLET_NUDGE_MS } from "../../modules/transactions/se
 import {
   asReceiptWaitLimit,
   type TxResult,
+  type BroadcastReference,
+  TransactionReplacementError,
+  TransactionRevertedError,
   WalletAnswerAbandonedError,
+  WalletRequestCancelledError,
 } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
 import { ERC20_BALANCE_ABI, ERC20_TRANSFER_ABI } from "../../utils/blockchain/abis/erc20";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { isSponsorshipRefusedError } from "../../utils/errors/sponsorship-refusal";
-import { isUnconfirmedTxError, mayStillLand } from "../../utils/errors/tx-error-classifier";
+import {
+  isExplicitWalletRejection,
+  isUnconfirmedTxError,
+  mayStillLand,
+} from "../../utils/errors/tx-error-classifier";
+import { requireConfirmed, refusedByBundler } from "../../modules/transactions/confirmation";
 import { useUser } from "../auth/useUser";
 import { useSafeMutation } from "../utils/useSafeMutation";
 import { useDelayedInvalidation, useTimeout } from "../utils/useTimeout";
@@ -57,6 +66,8 @@ export interface SendTokenParams {
   note?: string;
   /** The quote explicitly reviewed by the user; a change requires another review. */
   reviewedFee?: GoodDollarFeeQuote;
+  /** Durable transfer holds are opt-in. Persist before asking the wallet, even without a hash. */
+  hold?: { record: (reference?: BroadcastReference) => Promise<void>; clear: () => Promise<void> };
 }
 
 /**
@@ -215,6 +226,7 @@ export function useSendToken() {
         sentRef.current = { account: primaryAddress.toLowerCase(), chainId: token.chainId };
         scheduleRefetch();
       };
+      let accepted = false;
       let result: TxResult;
       try {
         result = await sender.sendContractCall(
@@ -229,11 +241,14 @@ export function useSendToken() {
           {
             signal: wait.signal,
             // The wallet is asked to approve the send just after this.
-            onBeforeBroadcast: async () => {
+            onBeforeBroadcast: async (reference) => {
+              await params.hold?.record(reference);
               if (asksWallet && !wait.signal.aborted) setLiveStage("wallet");
             },
             // The network has it: a wallet answered, or a passkey's operation was accepted.
-            onBroadcastReference: async () => {
+            onBroadcastReference: async (reference) => {
+              accepted = true;
+              await params.hold?.record(reference);
               if (wait.signal.aborted) return;
               answered();
               setLiveStage("confirming");
@@ -241,6 +256,17 @@ export function useSendToken() {
             onBroadcast: async () => (wait.signal.aborted ? answeredAfterCancel() : answered()),
           }
         );
+      } catch (error) {
+        if (
+          (!accepted && error instanceof WalletRequestCancelledError) ||
+          error instanceof TransactionReplacementError ||
+          error instanceof TransactionRevertedError ||
+          (!accepted &&
+            !mayStillLand(error) &&
+            (asksWallet ? isExplicitWalletRejection(error) : refusedByBundler(error)))
+        )
+          await params.hold?.clear();
+        throw error;
       } finally {
         if (walletWait.current === wait) {
           answered();
@@ -285,6 +311,8 @@ export function useSendToken() {
           account: primaryAddress.toLowerCase(),
         };
       }
+      // A wallet can return an opaque tracking identifier before any receipt.
+      if (result.awaiting !== "safe-signers") requireConfirmed(result);
       return { ...result, account: primaryAddress.toLowerCase() };
     }),
     onMutate: () => ({

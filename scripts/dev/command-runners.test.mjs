@@ -150,6 +150,8 @@ test('nonstack browser preset never starts or stops services', async () => {
   assert.equal(fake.calls.length, 1);
   assert.ok(fake.calls[0].args[0].endsWith('@playwright/test/cli.js'));
   assert.equal(fake.calls[0].env.APP_ENV, 'test');
+  assert.equal(fake.calls[0].env.VITE_PIMLICO_API_KEY, 'test');
+  assert.equal(resolveE2e(['--preset', 'explore']).env.VITE_PIMLICO_API_KEY, undefined);
 });
 
 test('deterministic presets delegate startup and cleanup to Playwright without launching PM2', async () => {

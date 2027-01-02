@@ -24,6 +24,7 @@ const createJar = vi.hoisted(() => ({
 }));
 
 const payoutReads = vi.hoisted(() => ({
+  factoryConfigured: true,
   jar: undefined as
     | Pick<
         CampaignCookieJar,
@@ -55,23 +56,27 @@ vi.mock("@green-goods/shared/hooks/cookie-jar/useCampaignCookieJar", () => ({
     isPending: createJar.isPending,
     error: createJar.error,
   }),
+  useCampaignCookieJarSync: () => ({ isPending: false, error: null }),
   useCampaignCookieJar: () => ({
     jar: payoutReads.jar,
     isLoading: false,
     hasDetailReadFailure: false,
   }),
 }));
+vi.mock("@green-goods/shared/hooks/cookie-jar/useCampaignCookieJarCampaigns", () => ({
+  useCampaignCookieJarCampaigns: () => ({ campaigns: [], isLoading: false, error: null }),
+}));
 vi.mock("@green-goods/shared/hooks/cookie-jar/useCookieJarFactoryAddress", () => ({
   useCookieJarFactoryAddress: () => ({
-    factoryAddress: FACTORY,
-    moduleConfigured: true,
+    factoryAddress: payoutReads.factoryConfigured ? FACTORY : undefined,
+    moduleConfigured: payoutReads.factoryConfigured,
     isLoading: false,
   }),
 }));
 vi.mock("@green-goods/shared/hooks/gardener/useRole", () => ({
   useRole: () => ({ isProtocolTeam: true, loading: false }),
 }));
-// The route blocker needs a data router; closing is not what these cases test.
+// The workspace delegates dismissal to the route. This suite checks that handoff.
 vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", () => ({
   useDirtyClose: ({ onClose }: { onClose: () => void }) => ({
     onOpenChange: (open: boolean) => {
@@ -90,17 +95,71 @@ vi.mock("@/components/EnsAddressText", () => ({
 }));
 
 import { CampaignCookieJarCreateWorkspace } from "./CampaignCookieJarCreateWorkspace";
+import { CampaignCookieJarPanel } from "./CampaignCookieJarPanel";
 
 beforeEach(() => {
   createJar.reset.mockReset();
   createJar.mutate.mockReset();
   createJar.isPending = false;
   createJar.error = null;
+  payoutReads.factoryConfigured = true;
   payoutReads.jar = undefined;
   payoutReads.customToken = undefined;
 });
 
 describe("CampaignCookieJarCreateWorkspace", () => {
+  async function reviewPilot() {
+    renderWithProviders(<CampaignCookieJarCreateWorkspace onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Campaign name/), { target: { value: "Pilot" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(screen.getByLabelText("Claim schedule"), { target: { value: "weekly" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByText("Advanced", { selector: "summary" }));
+    fireEvent.change(await screen.findByLabelText("Extra allowlist addresses"), {
+      target: { value: OWNER },
+    });
+  }
+
+  it("ADM-218 lets the team cancel Create Cookie Jar without creating a jar", () => {
+    const onClose = vi.fn();
+    renderWithProviders(<CampaignCookieJarCreateWorkspace onClose={onClose} />);
+    expect(screen.getByRole("dialog", { name: "Create Cookie Jar" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(createJar.mutate).not.toHaveBeenCalled();
+  });
+
+  it("ADM-218 explains missing factory discovery and disables creation on review", async () => {
+    payoutReads.factoryConfigured = false;
+    const panel = renderWithProviders(<CampaignCookieJarPanel />);
+    expect(screen.getByText(/Cookie Jar factory discovery is not configured/)).toBeVisible();
+    panel.unmount();
+
+    await reviewPilot();
+    expect(screen.getByText(/Cookie Jar factory discovery is not configured/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Create Cookie Jar" })).toBeDisabled();
+    expect(createJar.mutate).not.toHaveBeenCalled();
+  });
+
+  it("previews the weekly pilot and pins the Safe, USDC and seven-day fixed payout", async () => {
+    await reviewPilot();
+    expect(screen.getByText("24 USDC every 7 days")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create Cookie Jar" }));
+    expect(createJar.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        jarOwner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+        fixedAmount: 24_000_000n,
+        withdrawalInterval: 604800n,
+        withdrawalType: "fixed",
+        oneTimeWithdrawal: false,
+        operatorPolicy: "weekly-stewards",
+        allowlist: [OWNER],
+      }),
+      expect.anything()
+    );
+  });
   it("creates a recurring USDC jar for an explicit steward roster and Safe owner", async () => {
     const safe = "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19";
     const steward = "0x2222222222222222222222222222222222222222";

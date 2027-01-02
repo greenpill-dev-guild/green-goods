@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -7,6 +7,14 @@ import { expect, test } from "@playwright/test";
 const root = resolve(__dirname, "../..");
 const vitest = join(root, "node_modules/vitest/vitest.mjs");
 const results = new Map<string, { title: string; status: string }[]>();
+
+function rehearsalEnv() {
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", APP_ENV: "test", CI: "true" };
+  for (const name of ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG"]) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
+  return env;
+}
 
 // Read individual assertions. A renamed test or an empty selection cannot satisfy a catalog ID.
 // The linked publication and independent review read the same execution of the loopback driver.
@@ -17,10 +25,7 @@ function assertions(directory: string, file: string) {
   const scratch = mkdtempSync(join(tmpdir(), "qa-controlled-"));
   const report = join(scratch, "results.json");
   const sqlite = file.endsWith(".sqlite.test.ts");
-  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", APP_ENV: "test", CI: "true" };
-  for (const name of ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG"]) {
-    if (process.env[name]) env[name] = process.env[name];
-  }
+  const env = rehearsalEnv();
   if (sqlite) env.AGENT_SQLITE_INTEGRATION = "true";
   try {
     const args = [vitest, "run", file, "--reporter=json", "--outputFile", report];
@@ -146,3 +151,144 @@ test("ROLL-006 Reconcile a pending jar recovery after reloading the steward view
     "keeps a pending recovery locked across a reload until its receipt reconciles"
   );
 });
+
+// These are local checks of the code behind each journey. They never record a live verdict.
+const app = "packages/app";
+const hub = "packages/hub";
+
+test("ADM-218 Campaign jar access, scope and missing factory (controlled roles)", () => {
+  verify(
+    hub,
+    "src/__tests__/routing/runtime-navigation.test.tsx",
+    "ADM-218 denies",
+    "ADM-218 sends"
+  );
+  verify(
+    hub,
+    "src/views/Community/components/CommunityPayoutsTab.test.tsx",
+    "ADM-218 shows",
+    "ADM-218 hides",
+    "ADM-218 opens"
+  );
+  verify(
+    hub,
+    "src/views/Cookies/components/CampaignCookieJar/CampaignCookieJarCreateWorkspace.test.tsx",
+    "ADM-218 lets",
+    "ADM-218 explains"
+  );
+});
+
+test("ADM-220 USDC precision and paying Safe (configured and unconfigured gardens)", () => {
+  verify(
+    hub,
+    "src/__tests__/views/SeedCommitment.test.tsx",
+    "validates six decimals",
+    "offers no USDC reward without a paying Safe"
+  );
+});
+
+test("PWA-163 Active garden scopes the drawer, badges and roles (controlled bookings)", () => {
+  verify(app, "src/__tests__/views/CommitmentsSheet.test.tsx", "PWA-163");
+});
+
+test("PWA-026 Network change and reconnect preserve the draft (fixture wallet)", () => {
+  verify(shared, "src/__tests__/modules/wallet-submission.test.ts", "PWA-026");
+});
+
+test("PWA-143 Stale terms and missing or insufficient balance (controlled voucher reads)", () => {
+  verify(app, "src/__tests__/views/ServicePromise.test.tsx", "PWA-143");
+  verify(shared, "src/__tests__/service-access-live.test.ts", "PWA-143");
+});
+
+test("PUB-012 Funding dismissal and chain guard (separate controlled checks)", () => {
+  verify(app, "src/__tests__/components/PublicFundingCard.test.tsx", "PUB-012");
+  verify(
+    shared,
+    "src/modules/transactions/__tests__/chain-guard.test.ts",
+    "switches when the wallet is on another network",
+    "refuses to continue when the wallet still reports the old network",
+    "reads a switch declined through wagmi"
+  );
+});
+
+test("PUB-042 Signup recovery and provider responses (no mailing list)", () => {
+  verify(
+    app,
+    "src/__tests__/components/PublicGetInTouch.test.tsx",
+    "PUB-042",
+    "submits consent=true"
+  );
+  verify(
+    agent,
+    "src/__tests__/public-api.test.ts",
+    "returns honest subscribed and already_subscribed states",
+    "does not fake success when the subscription provider is unavailable"
+  );
+});
+
+test("PUB-050 Install guidance and Android handoff (simulated browser capabilities)", () => {
+  verify(
+    app,
+    "src/__tests__/components/PublicInstallAction.test.tsx",
+    "intercepts the install tap on Brave/Android",
+    "offers a direct Android app intent",
+    "keeps Open App primary for remembered Android installs"
+  );
+});
+
+test("QA-004 Private run metadata, rollout separation and retired history (synthetic runs)", () => {
+  verify(".", "scripts/agents/qa-report.test.ts", "QA-004", "maps a retired baseline id");
+});
+
+test("DOCS-011 Onboarding prerequisites and launcher agreement (isolated setup tests)", () => {
+  const tap = execFileSync(
+    "node",
+    [
+      "scripts/dev/node-cli.js",
+      "node",
+      "--test",
+      "--test-reporter=tap",
+      "scripts/dev/setup-env.test.mjs",
+      "scripts/dev/dev-modes.test.mjs",
+      "scripts/lib/env-schema.test.mjs",
+    ],
+    { cwd: root, env: rehearsalEnv(), encoding: "utf8", timeout: 90_000 }
+  );
+  for (const title of [
+    "fresh public baseline needs no secrets",
+    "health and smoke select the same",
+    "selects required schema keys",
+  ]) {
+    expect(
+      tap
+        .split("\n")
+        .some(
+          (line) => /^ok \d+ - /.test(line) && line.includes(title) && !line.includes("# SKIP")
+        ),
+      title
+    ).toBe(true);
+  }
+});
+
+for (const [id, subject] of [
+  ["DOCS-034", "Authored page round trip"],
+  ["DOCS-035", "Generated pages and editor permissions"],
+]) {
+  test(id + " " + subject + " (local Tina schema)", () => {
+    // The Docs package uses Bun's native reporter, which prints passes on stderr.
+    const run = spawnSync(
+      "bun",
+      ["--no-env-file", "run", "test", "--", "tina/collections.test.ts", "-t", id],
+      {
+        cwd: join(root, "docs"),
+        env: { ...rehearsalEnv(), NO_COLOR: "1" },
+        encoding: "utf8",
+        timeout: 90_000,
+      }
+    );
+    if (run.error) throw run.error;
+    const output = run.stdout + run.stderr;
+    expect(run.status, output).toBe(0);
+    expect(output).toContain("(pass) Community editor > " + id + " ");
+  });
+}

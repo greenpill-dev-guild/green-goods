@@ -199,6 +199,9 @@ type Story = StoryObj<typeof ReviewStepHarness>;
 
 export const Populated: Story = {};
 
+/** The date inputs refer to May 1 and May 30 even in time zones west of UTC. */
+export const PortugueseDates: Story = { globals: { locale: "pt" } };
+
 export const NoCustomFields: Story = {
   args: {
     overrides: {

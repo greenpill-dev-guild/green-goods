@@ -13,6 +13,7 @@ import {
 } from "../../../../shared/.storybook/decorators";
 import {
   ADMIN_ROUTE_STORY_QUERY_OPTIONS,
+  createAdminRouteStoryLoader,
   StorybookAdminCanvasRoute,
 } from "../storybookCanvasHarness";
 
@@ -65,6 +66,7 @@ const meta: Meta<typeof ProfileCanvasStory> = {
   title: "Admin/Workspaces/Profile",
   component: ProfileCanvasStory,
   tags: ["autodocs", "storybook-ci"],
+  loaders: [createAdminRouteStoryLoader("/profile")],
   globals: { viewport: { value: "mobile" } },
   parameters: {
     layout: "fullscreen",

@@ -47,6 +47,22 @@ const hash = (v: unknown) => typeof v === "string" && /^0x(?!0{64}$)[a-f0-9]{64}
 const finite = (v: unknown): v is bigint =>
   typeof v === "bigint" && v > 0n && v < (1n << 256n) - 1n;
 
+/** The amount an issuer may authorize, and the only amount its receipt can prove. */
+export function issuerAllowanceAmount(action: ServiceIssuerAction): bigint | null {
+  switch (action.kind) {
+    case "approveReserve":
+    case "approveExchange":
+      if (!finite(action.amount)) throw new Error("Finite approval must be positive");
+      return action.amount;
+    case "revokeReserve":
+    case "revokeExchange":
+      if ("amount" in action) throw new Error("Revocation cannot specify an amount");
+      return 0n;
+    default:
+      return null;
+  }
+}
+
 function assertServiceIssuerAsset(asset: ServiceIssuerAsset, recovery = false) {
   const control = asset.upgradeControl;
   if (

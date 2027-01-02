@@ -53,7 +53,7 @@ function MockAccountProfilePanel({
 
       <button
         type="button"
-        className="flex w-full items-center justify-between rounded-full px-4 py-3 type-body font-medium text-error-base transition-colors hover:bg-error-lighter"
+        className="flex w-full items-center justify-between rounded-full px-4 py-3 type-body font-medium text-error-dark transition-colors hover:bg-error-lighter"
       >
         Disconnect
         <RiLogoutBoxLine className="h-4 w-4" aria-hidden="true" />

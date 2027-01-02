@@ -21,12 +21,15 @@ vi.mock("@/routes/RequireRole", async () => {
     default: () => <Outlet />,
   };
 });
-vi.mock("@/routes/RequireProtocolTeam", async () => {
-  const { Outlet } = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
-  return {
-    default: () => <Outlet />,
-  };
-});
+const viewer = vi.hoisted(() => ({ isProtocolTeam: true, isDeployer: false }));
+vi.mock("@green-goods/shared/hooks/gardener/useRole", () => ({
+  useRole: () => ({
+    ...viewer,
+    role: viewer.isDeployer ? "deployer" : "steward",
+    isSteward: !viewer.isDeployer,
+    loading: false,
+  }),
+}));
 
 const mockCommunityPermission = vi.hoisted(() => ({ allowed: true }));
 vi.mock("@green-goods/shared/hooks/roles/useEffectiveToolbarPermissions", () => ({
@@ -116,6 +119,8 @@ function ReviewMobileFabHarness({ navigate }: { navigate: (to: string) => void }
 describe("admin canvas runtime navigation", () => {
   beforeEach(() => {
     mockCommunityPermission.allowed = true;
+    viewer.isProtocolTeam = true;
+    viewer.isDeployer = false;
   });
 
   afterEach(() => {
@@ -159,14 +164,33 @@ describe("admin canvas runtime navigation", () => {
   });
 
   it.each([
+    ["steward", "/cookies"],
+    ["steward", "/cookies/deploy"],
+    ["deployer", "/cookies"],
+    ["deployer", "/cookies/deploy"],
+  ])("ADM-218 denies a non-team %s at %s in place", async (role, entry) => {
+    viewer.isProtocolTeam = false;
+    viewer.isDeployer = role === "deployer";
+    const router = createAdminCanvasRouter(entry);
+    renderWithProviders(<RouterProvider router={router} />);
+
+    expect(await screen.findByTestId("unauthorized")).toHaveTextContent(
+      "You don't have permission to access this area."
+    );
+    expect(router.state.location.pathname).toBe(entry);
+    expect(screen.queryByTestId("route-target")).not.toBeInTheDocument();
+  });
+
+  it.each([
     ["/cookies", "campaigns"],
     ["/cookies/deploy", "create-campaign-jar"],
-  ])("sends %s to the protocol garden's campaign cookie jars on Payouts", async (entry, item) => {
+  ])("ADM-218 sends the protocol team from %s to Payouts at %s", async (entry, item) => {
     const rootGarden = getNetworkConfig(getCurrentChain()).rootGarden?.address;
     const router = await renderAdminCanvasRoute(entry);
 
     expect(router.state.location.pathname).toBe("/community/payouts");
     const search = new URLSearchParams(router.state.location.search);
+    expect(rootGarden).toBeTruthy();
     expect(search.get("gardenId")?.toLowerCase()).toBe(rootGarden?.toLowerCase());
     expect(search.get("item")).toBe(item);
   });

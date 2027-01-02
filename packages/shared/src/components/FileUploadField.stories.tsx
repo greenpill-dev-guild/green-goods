@@ -1,12 +1,33 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import {
+  FIXTURE_IMAGE_AGROFORESTRY,
+  FIXTURE_IMAGE_BANNER,
+  FIXTURE_IMAGE_EDU,
+  FIXTURE_IMAGE_WASTE,
+} from "../../.storybook/fixtures";
+import { stagedWorkPhoto } from "../../.storybook/workPhotoFixtures";
 import { FileUploadField } from "./FileUploadField";
 
-function createImageFile(name: string, lastModified: number) {
-  return new File([new Uint8Array([137, 80, 78, 71])], name, {
-    type: "image/png",
-    lastModified,
+const PREVIEW_FILES = [
+  stagedWorkPhoto("garden-team-photo.jpg", 842_000, FIXTURE_IMAGE_BANNER),
+  stagedWorkPhoto("seedling-closeup.jpg", 1_480_000, FIXTURE_IMAGE_AGROFORESTRY),
+];
+
+const INTERACTIVE_PREVIEW_FILES = [
+  stagedWorkPhoto("garden-overview.jpg", 842_000, FIXTURE_IMAGE_EDU),
+  stagedWorkPhoto("compost-bed.jpg", 1_240_000, FIXTURE_IMAGE_WASTE),
+];
+
+async function expectDecodedPreviews(canvas: ReturnType<typeof within>, expectedCount: number) {
+  await waitFor(() => {
+    const previews = canvas.getAllByRole("img") as HTMLImageElement[];
+    expect(previews).toHaveLength(expectedCount);
+    for (const preview of previews) {
+      expect(preview.complete).toBe(true);
+      expect(preview.naturalWidth).toBeGreaterThan(0);
+    }
   });
 }
 
@@ -35,7 +56,7 @@ function StatefulPreview({
 const meta: Meta<typeof FileUploadField> = {
   title: "Shared/Form/FileUploadField",
   component: FileUploadField,
-  tags: ["autodocs"],
+  tags: ["autodocs", "storybook-ci"],
   argTypes: {
     accept: {
       control: "text",
@@ -103,14 +124,14 @@ export const WithPreview: Story = {
     showPreview: true,
     onFilesChange: fn(),
   },
-  render: () => (
-    <StatefulPreview
-      initialFiles={[
-        createImageFile("garden-team-photo.png", 1712448000000),
-        createImageFile("seedling-closeup.png", 1712534400000),
-      ]}
-    />
-  ),
+  render: () => <StatefulPreview initialFiles={PREVIEW_FILES} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByText("garden-team-photo.jpg")).toBeVisible();
+    await expect(canvas.getByText("seedling-closeup.jpg")).toBeVisible();
+    await expectDecodedPreviews(canvas, 2);
+  },
 };
 
 export const SingleFileNoPreview: Story = {
@@ -144,20 +165,16 @@ export const InteractivePreview: Story = {
     showPreview: true,
     onFilesChange: fn(),
   },
-  render: () => (
-    <StatefulPreview
-      initialFiles={[
-        createImageFile("garden-overview.png", 1712620800000),
-        createImageFile("compost-bed.png", 1712707200000),
-      ]}
-    />
-  ),
+  render: () => <StatefulPreview initialFiles={INTERACTIVE_PREVIEW_FILES} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(canvas.getByText("garden-overview.png")).toBeVisible();
+    await expect(canvas.getByText("garden-overview.jpg")).toBeVisible();
+    await expectDecodedPreviews(canvas, 2);
     const removeButtons = canvas.getAllByRole("button", { name: /remove/i });
     await userEvent.click(removeButtons[0]);
-    await expect(canvas.queryByText("garden-overview.png")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("garden-overview.jpg")).not.toBeInTheDocument();
+    await expect(canvas.getByText("compost-bed.jpg")).toBeVisible();
+    await expectDecodedPreviews(canvas, 1);
   },
 };

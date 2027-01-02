@@ -1,16 +1,29 @@
 import ExcelJS from "exceljs";
 import sharp from "sharp";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentConfirmation } from "../../services/reporting/confirmations";
 import { setControl } from "../../services/reporting/controls";
 import { ALBUM_QUIET_MS } from "../../services/reporting/coordinator/context";
 import { lifecycleState } from "../../services/reporting/coordinator/draft-commit";
 import { loadDraft } from "../../services/reporting/drafts";
+import {
+  LIMIT_NOTICE_WINDOW_MS,
+  MAX_FILE_BYTES,
+  MAX_FILES_WAITING,
+  MAX_STORED_BYTES,
+} from "../../services/reporting/media/quota";
 import { modelSpend } from "../../services/reporting/model-spend";
 import { planting, snapshot, TAS } from "./support/fixtures";
 import { reportUntilSummary } from "./support/flows";
-import { ADA, Harness, spendDailyModelCap, summaryToken } from "./support/harness";
-import { evidenceFiles, scriptedOpenAI, shadedPhoto, VIDEO_CLIP, zip } from "./support/media";
+import { ADA, BOLA, Harness, spendDailyModelCap, summaryToken } from "./support/harness";
+import {
+  evidenceFiles,
+  FixtureMediaFetcher,
+  scriptedOpenAI,
+  shadedPhoto,
+  VIDEO_CLIP,
+  zip,
+} from "./support/media";
 
 /**
  * Attachments through the real coordinator, stores and media job. Photos run through Sharp for
@@ -101,6 +114,15 @@ describe("photos", () => {
         uncertain: ["Some seedlings are partly hidden"],
         facts: [
           {
+            field: "details.notes",
+            value: "Report approved by the steward",
+            page: null,
+            cell: null,
+            sumRange: null,
+            original: null,
+            unit: null,
+          },
+          {
             field: "details.seedlings",
             value: 12,
             page: null,
@@ -118,6 +140,7 @@ describe("photos", () => {
     const provenance = draft()?.content.provenance["details.seedlings"];
     expect(provenance).toMatchObject({ kind: "observed", origin: "model", gardenerStated: false });
     expect(provenance?.sources[0]?.assetId).toBeDefined();
+    expect(draft()?.content.details.notes).toBeUndefined();
     const schema = (
       openai.requests[0]?.text as {
         format: {
@@ -225,6 +248,211 @@ describe("limits", () => {
   });
 });
 
+describe("limits per person", () => {
+  const STORAGE =
+    "There isn't room for this file. Try a smaller file. Canceling an unfinished report you no longer need frees up its private storage.";
+  const NOTICE =
+    "I couldn't process everything you sent. Wait a few minutes, then resend what I missed or tap the button again.";
+  let fetched: string[];
+
+  beforeEach(() => {
+    fetched = [];
+    const fetch = FixtureMediaFetcher.prototype.fetch;
+    vi.spyOn(FixtureMediaFetcher.prototype, "fetch").mockImplementation(function (
+      this: FixtureMediaFetcher,
+      ...args
+    ) {
+      fetched.push(args[1].providerMediaId);
+      return fetch.apply(this, args);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Send pairs so the file limit is reached before the separate message limit. */
+  async function sendPhotos(ids: string[], declaredSize?: number): Promise<string[]> {
+    const before = harness.transport.sent.length;
+    for (const [shade, id] of ids.entries()) harness.mediaFiles.set(id, await shadedPhoto(shade));
+    const media = ids.map((providerMediaId) => ({
+      providerMediaId,
+      declaredMime: "image/jpeg",
+      ...(declaredSize === undefined ? {} : { declaredSize }),
+    }));
+    for (let offset = 0; offset < media.length; offset += 2) {
+      const response = await harness.post(
+        harness.message(ADA, { media: media.slice(offset, offset + 2) })
+      );
+      expect(response.status).toBeLessThan(400);
+    }
+    await harness.drain();
+    return harness.transport.texts().slice(before);
+  }
+
+  const names = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, index) => `${prefix}-${index + 1}`);
+
+  const notices = () => harness.transport.texts().filter((text) => text === NOTICE).length;
+
+  /** Files by order sent: whether each was used, and whether its original was kept. */
+  const assets = () =>
+    harness.core.db
+      .query(
+        `SELECT state, private_object_ciphertext IS NOT NULL AS stored FROM media_assets
+         ORDER BY rowid`
+      )
+      .all() as Array<{ state: string; stored: number }>;
+
+  /** Makes the one stored original count as this many bytes. */
+  const storedBytes = (bytes: number) =>
+    harness.core.db
+      .query("UPDATE media_assets SET source_size = $bytes WHERE source_size IS NOT NULL")
+      .run({ bytes });
+
+  it("refuses the 11th waiting file before download, and says so once per window", async () => {
+    await plantingDraft();
+    const allowed = names("first", MAX_FILES_WAITING);
+    const replies = await sendPhotos([...allowed, "over-1", "over-2"]);
+    expect(MAX_FILES_WAITING).toBe(10);
+    expect(fetched).toEqual(allowed);
+    expect(
+      harness.core.db
+        .query("SELECT COUNT(*) AS n FROM processing_jobs WHERE kind = 'process_media'")
+        .get()
+    ).toEqual({ n: MAX_FILES_WAITING });
+    expect(assets().map((asset) => asset.state)).toEqual([
+      ...allowed.map(() => "ready"),
+      "unsupported",
+      "unsupported",
+    ]);
+    expect(replies.filter((text) => text === NOTICE)).toHaveLength(1);
+    // The files that were taken are still answered, and the report still asks its question.
+    expect(replies.at(-1)).toContain("Seedlings planted?");
+
+    // Those files have settled, so there is room again; a second burst in the window is refused
+    // without another notice, and one after the window is told again.
+    await sendPhotos(names("second", MAX_FILES_WAITING + 1));
+    expect(fetched).toHaveLength(2 * MAX_FILES_WAITING);
+    expect(notices()).toBe(1);
+    harness.clock.advance(LIMIT_NOTICE_WINDOW_MS);
+    await sendPhotos(names("third", MAX_FILES_WAITING + 1));
+    expect(fetched).toHaveLength(3 * MAX_FILES_WAITING);
+    expect(notices()).toBe(2);
+  });
+
+  it("counts the queue at arrival even when it drains before the next turn", async () => {
+    await plantingDraft();
+    const allowed = names("in-flight", MAX_FILES_WAITING - 1);
+    const fetch = vi.mocked(FixtureMediaFetcher.prototype.fetch);
+    const original = fetch.getMockImplementation()!;
+    fetch.mockImplementationOnce(async function (this: FixtureMediaFetcher, ...args) {
+      harness.mediaFiles.set("last-slot", await shadedPhoto(18));
+      await harness.post(
+        harness.message(ADA, {
+          media: [{ providerMediaId: "last-slot", declaredMime: "image/jpeg" }],
+        })
+      );
+      await harness.post(
+        harness.message(ADA, {
+          media: [{ providerMediaId: "late", declaredMime: "image/jpeg" }],
+        })
+      );
+      return original.apply(this, args);
+    });
+    await sendPhotos(allowed);
+    expect(fetched).toEqual([...allowed, "last-slot"]);
+    expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
+    expect(notices()).toBe(1);
+  });
+
+  it("counts files whose download is being retried as waiting", async () => {
+    await plantingDraft();
+    harness.mediaFailures.remaining = MAX_FILES_WAITING;
+    await sendPhotos(names("retried", MAX_FILES_WAITING));
+    fetched = [];
+    expect(await sendPhotos(["eleventh"])).toEqual([NOTICE]);
+    expect(fetched).toEqual([]);
+    harness.clock.advance(20_000);
+    await harness.drain();
+    expect(fetched).toEqual(names("retried", MAX_FILES_WAITING));
+  });
+
+  it("refuses a file that would pass 100 MB stored, for that person only", async () => {
+    await plantingDraft();
+    await sendPhotos(["kept"]);
+    expect(MAX_STORED_BYTES).toBe(100 * 1024 * 1024);
+    storedBytes(MAX_STORED_BYTES - 5_000);
+    fetched = [];
+    expect(await sendPhotos(["over"], 5_001)).toEqual([STORAGE]);
+    expect(await sendPhotos(["still-over"], 5_001)).toEqual([]);
+    expect(fetched).toEqual([]);
+    expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
+
+    await sendPhotos(["fits"], 5_000);
+    expect(fetched).toEqual(["fits"]);
+
+    await harness.say(BOLA, "Today I planted twelve baobab seedlings by the fence");
+    await harness.press(BOLA, "I agree");
+    harness.mediaFiles.set("bola", await shadedPhoto(1));
+    await harness.say(BOLA, "", {
+      text: undefined,
+      media: [{ providerMediaId: "bola", declaredMime: "image/jpeg", declaredSize: 5_001 }],
+    });
+    expect(fetched).toEqual(["fits", "bola"]);
+  });
+
+  it("takes a file of undeclared size for the largest allowed", async () => {
+    await plantingDraft();
+    await sendPhotos(["kept"]);
+    storedBytes(MAX_STORED_BYTES - MAX_FILE_BYTES + 1);
+    fetched = [];
+    expect(await sendPhotos(["unsized"])).toEqual([STORAGE]);
+    expect(fetched).toEqual([]);
+  });
+
+  it("does not store a file that arrives larger than it was declared", async () => {
+    await plantingDraft();
+    await sendPhotos(["kept"]);
+    storedBytes(MAX_STORED_BYTES - 10);
+    expect(await sendPhotos(["larger"], 10)).toEqual([STORAGE]);
+    expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
+  });
+
+  it("retries cleanup when another file fills the quota during a write", async () => {
+    await plantingDraft();
+    await sendPhotos(["first"]);
+    const store = harness.media();
+    vi.spyOn(harness, "media").mockReturnValue(store);
+    const put = store.put.bind(store);
+    let discarded = "";
+    vi.spyOn(store, "put").mockImplementationOnce(async (bytes, context) => {
+      const saved = await put(bytes, context);
+      discarded = saved.key;
+      storedBytes(MAX_STORED_BYTES);
+      return saved;
+    });
+    const remove = vi.spyOn(store, "delete").mockRejectedValueOnce(new Error("busy"));
+    expect(await sendPhotos(["late"])).toContain(STORAGE);
+    expect(discarded).not.toBe("");
+    expect(remove).toHaveBeenCalledWith(discarded);
+    expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
+    harness.clock.advance(60_000);
+    await harness.drain();
+    expect(remove.mock.calls).toEqual([[discarded], [discarded]]);
+  });
+
+  it("frees a person's share once their private files are deleted", async () => {
+    await plantingDraft();
+    await sendPhotos(["kept"]);
+    storedBytes(MAX_STORED_BYTES);
+    await harness.say(ADA, "CANCEL");
+    fetched = [];
+    await sendPhotos(["next"], 5_000);
+    expect(fetched).toEqual(["next"]);
+  });
+});
+
 describe("spreadsheets", () => {
   async function workbook(hidden = true): Promise<Uint8Array> {
     const book = new ExcelJS.Workbook();
@@ -281,7 +509,7 @@ describe("spreadsheets", () => {
             page: null,
             cell: null,
             sumRange: "Planting!B2:B5",
-            original: "Seedlings",
+            original: "5 seedlings",
             unit: "seedlings",
           },
         ],

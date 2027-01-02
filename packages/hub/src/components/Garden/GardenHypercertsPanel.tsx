@@ -29,7 +29,7 @@ export const GardenHypercertsPanel: React.FC<GardenHypercertsPanelProps> = ({
   isLoading,
   canManage,
 }) => {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const navigate = useNavigate();
   const gardenRouteContext = { gardenId: gardenAddress ?? gardenId };
 
@@ -69,7 +69,7 @@ export const GardenHypercertsPanel: React.FC<GardenHypercertsPanelProps> = ({
             <ul className="flex flex-col gap-(--gg-list-gap)">
               {hypercerts.map((record) => {
                 const mintedDate = record.mintedAt
-                  ? formatDate(record.mintedAt * 1000, { dateStyle: "medium" })
+                  ? formatDate(record.mintedAt * 1000, { locale, dateStyle: "medium" })
                   : formatMessage({ id: "app.hypercerts.list.dateUnknown" });
                 const title =
                   record.title?.trim() ||

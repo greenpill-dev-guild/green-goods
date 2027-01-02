@@ -166,6 +166,14 @@ describe("ImpactPage", () => {
     const proof = document.querySelector(
       'section[aria-labelledby="public-impact-proof-title"]'
     ) as HTMLElement;
+    expect(within(proof).getByRole("link", { name: /How we count/ })).toHaveAttribute(
+      "href",
+      "https://docs.greengoods.app/community/public-metrics"
+    );
+    expect(within(proof).getByRole("link", { name: /See endowment/ })).toHaveAttribute(
+      "href",
+      "/fund"
+    );
     const markers = Array.from(proof.querySelectorAll("dl > div")).map((marker) => [
       marker.querySelector("dt")?.textContent,
       marker.querySelector("dd")?.textContent,

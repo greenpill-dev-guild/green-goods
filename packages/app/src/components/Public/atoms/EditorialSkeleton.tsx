@@ -184,7 +184,8 @@ export function EditorialCookieJarActionsSkeleton({ isConnected }: { isConnected
             <span className="invisible">
               {formatMessage({
                 id: "public.cookies.connectHint",
-                defaultMessage: "Connect a wallet to check claim access and add funds.",
+                defaultMessage:
+                  "Sign in above or connect a wallet to check claim access and add funds.",
               })}
             </span>
           </p>

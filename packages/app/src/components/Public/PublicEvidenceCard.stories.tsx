@@ -1,22 +1,24 @@
 import type { PublicImpactEvidenceRecord } from "@green-goods/shared/public-contracts/public-impact";
 import type { Meta, StoryObj } from "@storybook/react";
 import { IntlProvider } from "react-intl";
+import {
+  FIXTURE_IMAGE_AGROFORESTRY,
+  FIXTURE_IMAGE_BANNER,
+  FIXTURE_IMAGE_EDU,
+  FIXTURE_IMAGE_SOLAR,
+  FIXTURE_IMAGE_WASTE,
+} from "../../../../shared/.storybook/fixtures";
 import { PublicEvidenceCard } from "./PublicEvidenceCard";
 
 const messages = {
   "public.impact.evidence.thumbnailFallback": "no image",
 };
 
-const HUDSON =
-  "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80";
-const SUSSEX =
-  "https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1200&q=80";
-const BRAZIL =
-  "https://images.unsplash.com/photo-1601758174114-e711c0cbaa69?auto=format&fit=crop&w=1200&q=80";
-const TERRACES =
-  "https://images.unsplash.com/photo-1542451313-7d8d5b8aac20?auto=format&fit=crop&w=1200&q=80";
-const SOIL_CORE =
-  "https://images.unsplash.com/photo-1500076656116-558758c991c1?auto=format&fit=crop&w=1200&q=80";
+const HUDSON = FIXTURE_IMAGE_BANNER;
+const SUSSEX = FIXTURE_IMAGE_AGROFORESTRY;
+const BRAZIL = FIXTURE_IMAGE_SOLAR;
+const TERRACES = FIXTURE_IMAGE_EDU;
+const SOIL_CORE = FIXTURE_IMAGE_WASTE;
 // Deliberately broken to exercise the per-cell fallback (IPFS gateway exhaustion
 // or 404 Hypercert imageUri in the wild).
 const BROKEN_IMAGE = "https://example.invalid/not-a-real-image.jpg";

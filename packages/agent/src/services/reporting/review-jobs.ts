@@ -304,7 +304,12 @@ export function reopenReview(
   const review = loadReview(core, reviewId);
   if (!review) return;
   const account = activeAccount(core, review.participantId, core.settings.chainId);
-  const out = writerFor(core, review.participantId, review.conversationId, prefix);
+  const out = participantWriter(core, {
+    participantId: review.participantId,
+    conversationId: review.conversationId,
+    dedupePrefix: prefix,
+    requireActive: true,
+  });
   const { review: refreshed } = commitReview(
     core,
     review,

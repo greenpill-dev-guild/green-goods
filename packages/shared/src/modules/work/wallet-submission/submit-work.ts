@@ -161,6 +161,8 @@ export async function submitWorkDirectly(
         },
         uploaderAddress: walletClient.account.address,
         clientWorkId: options.clientWorkId,
+        domain: options.domain,
+        actionSlug: options.actionSlug,
         checkpoint: options.checkpoint,
         onCheckpoint: options.onCheckpoint,
         gardenAddress,

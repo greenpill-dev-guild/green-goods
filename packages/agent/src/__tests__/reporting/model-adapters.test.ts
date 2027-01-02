@@ -5,6 +5,7 @@ import {
   InterpretationUnavailableError,
 } from "../../services/reporting/interpretation";
 import { extractWithOpenAI } from "../../services/reporting/model-extraction";
+import { planWithOpenAI } from "../../services/reporting/model-planner";
 import { routeWithJev } from "../../services/reporting/model-routing";
 import type {
   ModelMeter,
@@ -234,12 +235,75 @@ describe("OpenAI extraction", () => {
     expect(calls[0]?.url).toBe("https://openai.test/v1/responses");
     expect(sent.store).toBe(false);
     expect(sent.text.format).toMatchObject({ type: "json_schema", strict: true });
-    expect(sent.text.format.schema.properties.facts.items.properties.field.enum).toEqual([
-      "title",
-      "timeSpentMinutes",
-      "feedback",
-      "details.seedlings",
+    expect(sent.text.format.schema.properties.facts.items.anyOf).toMatchObject([
+      { properties: { field: { enum: ["title", "feedback"] }, value: { type: "string" } } },
+      {
+        properties: {
+          field: { enum: ["timeSpentMinutes", "details.seedlings"] },
+          value: { type: "number" },
+        },
+      },
     ]);
+  });
+
+  it("offers arrays only for multi-selects in both readers and excludes repeaters", async () => {
+    const template = request.actions[0]!.inputs[0]!;
+    const reading: InterpretationRequest = {
+      ...withAction,
+      actions: [
+        {
+          ...request.actions[0]!,
+          inputs: [
+            template,
+            { ...template, key: "species", type: "select", options: ["neem"] },
+            { ...template, key: "tags", type: "multi-select", options: ["shade"] },
+            { ...template, key: "rows", type: "repeater" },
+          ],
+        },
+      ],
+    };
+    const facts = [
+      { field: "details.tags", value: ["shade"], original: "shade", unit: null },
+      { field: "details.seedlings", value: ["12"], original: "12", unit: null },
+      { field: "details.species", value: ["neem"], original: "neem", unit: null },
+    ];
+    const extract = recorder(
+      output({ intent: "report_content", gardenKey: null, actionUID: 7, facts })
+    );
+    const planner = recorder(
+      output({ garden: null, activity: null, corrects: false, facts, ask: [], next: "continue" })
+    );
+    const result = await extractWithOpenAI(
+      { ...config, fetch: extract.fetchStub },
+      reading,
+      signal()
+    );
+    const plan = await planWithOpenAI({ ...config, fetch: planner.fetchStub }, reading, signal());
+    expect(result.facts.map((f) => f.field)).toEqual(["details.tags"]);
+    expect(plan.actions).toEqual([{ kind: "set_fields", corrects: false, facts: result.facts }]);
+    for (const stub of [extract, planner]) {
+      const schema = JSON.parse(String(stub.calls[0]?.init.body)).text.format.schema;
+      expect(schema.properties.facts.items.anyOf).toMatchObject([
+        {
+          properties: {
+            field: { enum: ["title", "feedback", "details.species"] },
+            value: { type: "string" },
+          },
+        },
+        {
+          properties: {
+            field: { enum: ["timeSpentMinutes", "details.seedlings"] },
+            value: { type: "number" },
+          },
+        },
+        {
+          properties: {
+            field: { enum: ["details.tags"] },
+            value: { type: "array", items: { type: "string" } },
+          },
+        },
+      ]);
+    }
   });
 
   it("rejects refusals, incomplete responses and invalid JSON", async () => {

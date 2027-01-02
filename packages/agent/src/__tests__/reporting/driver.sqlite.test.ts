@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decodeAbiParameters, parseAbiParameters } from "viem";
 import { describe, expect, it } from "vitest";
-import { startDriver, WALLETS } from "./driver/server";
+import { DRIVER_API_TOKEN, startDriver, WALLETS } from "./driver/server";
 import { Browser, createTelegramWalkthrough, REPORTER, runWalkthrough } from "./driver/walkthrough";
 import { completeGrantActivation, prepareGrantActivation } from "./support/activation";
 import { ManualClock, TAS } from "./support/fixtures";
@@ -484,33 +484,45 @@ describe("loopback reporting driver", () => {
     }
   });
 
-  it("quiesces at once: a message still arrives, but no pass takes it up", async () => {
+  it("reports drain before voice is used and resumes accepted intake once after restart", async () => {
     const driver = await startDriver({ port: 0 });
-    try {
-      driver.runtime.quiesce();
-      // Routes keep the database open while the server drains, so intake still records it.
-      const accepted = await fetch(`${driver.url}/__synthetic/events`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          kind: "message",
-          providerRealm: "whatsapp-fixture:wefa",
-          eventId: "after-quiesce",
-          providerMessageId: "after-quiesce-in",
-          chat: { externalChatId: "chat-quiesce", kind: "direct" },
-          sender: { externalSubjectId: "subject-quiesce" },
-          sentAt: Date.now(),
-          text: "Hello",
-        }),
+    const health = `${driver.url}/reporting/ops/health`;
+    const snapshot = async () => {
+      const response = await fetch(health, {
+        headers: { authorization: `Bearer ${DRIVER_API_TOKEN}` },
       });
-      expect(accepted.status).toBe(202);
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    try {
+      const walk = createTelegramWalkthrough(driver.url);
+      expect((await fetch(health)).status).toBe(401);
+      expect(await snapshot()).toMatchObject({
+        worker: "ready",
+        controls: { voice: { enabled: false } },
+      });
+      driver.runtime.quiesce();
+      driver.runtime.start();
+      expect(await snapshot()).toMatchObject({ worker: "draining" });
+
+      // The database stays open while HTTP drains. A successful intake must survive shutdown.
+      expect(await walk.say(...REPORTER, "Today I planted twelve baobab seedlings")).toEqual([]);
       expect(await driver.runtime.tickOnce()).toEqual({
         statuses: 0,
         turns: 0,
         jobs: 0,
         sent: 0,
       });
-      expect(driver.transport.sent).toHaveLength(0);
+      expect(await snapshot()).toMatchObject({ inbox: { quarantined: 1 } });
+
+      await driver.restart();
+      expect(await snapshot()).toMatchObject({ worker: "ready" });
+      expect((await walk.replayLastDelivery()).status).toBe(200);
+      expect(await walk.settle()).toHaveLength(1);
+      const drafts = driver.runtime.core.db.query("SELECT count(*) AS n FROM work_drafts");
+      expect(drafts.get()).toEqual({ n: 0 });
+      await walk.press(...REPORTER, "I agree");
+      expect(drafts.get()).toEqual({ n: 1 });
     } finally {
       await driver.stop();
     }

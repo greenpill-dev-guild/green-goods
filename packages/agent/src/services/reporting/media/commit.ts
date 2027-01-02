@@ -6,6 +6,7 @@ import {
 } from "@green-goods/shared/modules/agent-reporting";
 import {
   commitContentChange,
+  questionProfileOf,
   EDITABLE_STATES,
   lifecycleState,
   StaleDraftError,
@@ -18,6 +19,7 @@ import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
 import { type DraftRecord, loadReadableDraft } from "../drafts";
 import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
+import { acceptsModelFact, claimsOutcome, proposedInputs } from "../model-fields";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
 import { openPrompt } from "../prompts";
@@ -25,6 +27,7 @@ import { findGarden, gardenScope, soleGarden } from "../gardens";
 import type { ReportingCore } from "../runtime";
 import type { JobOutcome } from "../worker";
 import type { MediaExtraction } from "./extract";
+import { toldOfLimit } from "./quota";
 
 /**
  * Applies one processed asset to its draft: the sanitized photo as candidate evidence and any
@@ -46,7 +49,8 @@ export type Limitation =
   | "media.voiceFailed"
   | "media.documentsOff"
   | "media.fetchFailed"
-  | "media.failed";
+  | "media.failed"
+  | "media.storageFull";
 
 export interface ProcessedAsset {
   id: string;
@@ -133,8 +137,29 @@ export function giveUpOnAsset(core: ReportingCore, asset: ProcessedAsset): void 
   );
 }
 
-function changesFrom(asset: ProcessedAsset, result: ProcessingResult): FieldChange[] {
-  return (result.extraction?.facts ?? []).map((fact) => ({
+function changesFrom(
+  core: ReportingCore,
+  asset: ProcessedAsset,
+  result: ProcessingResult,
+  draft: DraftRecord
+): FieldChange[] {
+  const profile = questionProfileOf(core, draft);
+  const extracted = result.extraction?.facts ?? [];
+  const inputs = proposedInputs(
+    draft.snapshot?.definition.inputs ?? [],
+    extracted,
+    profile,
+    draft.content.details
+  );
+  const facts = extracted.filter((fact) =>
+    // A computed total comes from verified cells, not the model's quotation of one row.
+    acceptsModelFact(
+      fact.kind === "computed" ? { ...fact, original: undefined } : fact,
+      inputs,
+      result.transcript?.text ?? null
+    )
+  );
+  return facts.map((fact) => ({
     field: fact.field,
     value: fact.value,
     provenance: {
@@ -229,7 +254,9 @@ function commitInTransaction(
   const editable = EDITABLE_STATES.has(lifecycleState(draft));
   const batch = batchOf(core, asset);
   if (result.limitation) {
-    writer.say(result.limitation);
+    // Files over a person's limits are often many at once: the chat is told once per window.
+    if (result.limitation !== "media.storageFull" || !toldOfLimit(core, asset.conversationId))
+      writer.say(result.limitation);
     if (!editable) return done;
     // A report that can still change is never left with nothing asked. When the file that could
     // not be used was all it had to go on, its next step is put as it is after one that could.
@@ -270,8 +297,8 @@ function commitInTransaction(
   // A photo the report did not keep, a repeat or one past the limit, gives it nothing the model
   // read from it either.
   const keptOut = result.evidence !== null && !content.evidence.some((p) => p.assetId === asset.id);
-  let changes = keptOut ? [] : changesFrom(asset, result);
-  if (result.transcript && !content.feedback) {
+  let changes = keptOut ? [] : changesFrom(core, asset, result, draft);
+  if (result.transcript && !content.feedback && !claimsOutcome(result.transcript.text)) {
     // The recording's words become the description, marked transcribed rather than typed.
     changes = [
       {

@@ -122,6 +122,7 @@ function useConfirmGroupSizes(
 }
 
 export function useReviewConfirmQueueController(input: {
+  garden?: string;
   chainId: number;
   toConfirm: CommitmentsToConfirm;
   /** Review's search term, already normalized. */
@@ -169,12 +170,15 @@ export function useReviewConfirmQueueController(input: {
   // join the end. Taken while rendering, so a row never flashes in late. A
   // failed read moves nothing for good: states are read from the queue anew.
   const [visit, setVisit] = useState<{
+    garden?: string;
     read: string;
     entries: ConfirmVisitEntry<ConfirmQueueProjectionRow>[];
-  }>({ read: "", entries: [] });
+  }>({ garden: input.garden, read: "", entries: [] });
   const read = live.map(confirmRowKey).join("|");
-  if (!toConfirm.isLoading && visit.read !== read) {
-    setVisit({ read, entries: reconcileConfirmVisit(visit.entries, live) });
+  if (visit.garden !== input.garden) {
+    setVisit({ garden: input.garden, read: "", entries: [] });
+  } else if (!toConfirm.isLoading && visit.read !== read) {
+    setVisit({ garden: input.garden, read, entries: reconcileConfirmVisit(visit.entries, live) });
   }
   const [decisions, setDecisions] = useState<Record<string, ConfirmDecision>>({});
 

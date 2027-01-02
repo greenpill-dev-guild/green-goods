@@ -174,15 +174,15 @@
       "page": "docs/docs/builders/architecture/anatomy.mdx",
       "images": ["/img/screenshots/client-work-review.webp"],
       "capture_note": "Submit Work on Review for the east-beds promise: the promise, the garden and two seedling photos.",
-      "recorded_at": "2026-10-25",
+      "recorded_at": "2026-12-29",
       "proof_class": "Storybook",
-      "engine": "Headless Chromium 148 (Playwright), Storybook 10.6.2 static build",
-      "data": "Fictional garden/account/work records; the fixture photo is CC0 (packages/shared/.storybook/fixture-art/LICENSES.md).",
+      "engine": "Headless Chromium 158 (Playwright), Storybook 10.6.6 dev server",
+      "data": "Fictional garden/account/work records; fixture photos are public domain or CC0 (packages/shared/.storybook/fixture-art/LICENSES.md).",
       "capture_name": "work-review",
       "width": 780,
       "height": 1688,
-      "sha256": "12e06def46b60e10ce6f8279d568655d47996da8756381fea0f57783c1868784",
-      "source_revision": "1a5c8d643",
+      "sha256": "4b8b1efa8ca612a963587e56cb4d3786d16754daed35d295c1d4cc4eab10fc49",
+      "source_revision": "567879c87 plus PRD-1352 journey garden banner fixture",
       "status": "current",
       "story_id": "client-work-submitwork--review-for-a-promise",
       "viewport": {
@@ -305,7 +305,7 @@
     {
       "page": "docs/docs/community/welcome.mdx",
       "images": ["/img/screenshots/client-work-media-current.png"],
-      "capture_note": "Start with the work in front of you. The app asks what to photograph,\n    then gives you space for the details. Someone from your garden reviews the record you send.\n    Submit Work walks through it.\n    Source: local Storybook, Client/Work/SubmitWork,\n    Media With Example Photo; 8 November 2026, 390 \u00d7 844. Fixture build is recorded in the Plan Hub image ledger.\n    Photo: Leon Brooks, Seedlings, public domain.\n    This is a fictional example, not a real Green Goods submission."
+      "capture_note": "Storybook, Client/Work/SubmitWork, Media With Example Photo. Captured 1 January 2027 at 390 \u00d7 844 on ada08c489. The counter reads 1 media item added. Photo by Leon Brooks, Seedlings, public domain. The submission is fictional."
     },
     {
       "page": "docs/docs/community/how-it-works.mdx",
@@ -374,7 +374,7 @@
     {
       "page": "docs/docs/community/gardener-guide/uploading-your-work.mdx",
       "images": ["/img/screenshots/client-work-media-current.png"],
-      "capture_note": "Step 2: check the photo rule. Read what this action asks you to photograph. The counter tells you when you have enough; Details takes you to the questions.\n    Source: local Storybook, Client/Work/SubmitWork, Media With Example Photo.\n    Captured 8 November 2026, 390 \u00d7 844; fixture build recorded in the Plan Hub image ledger.\n    Photo: Leon Brooks, Seedlings, public domain.\n    The photo illustrates this fictional example. Use your own work photos when submitting."
+      "capture_note": "Storybook, Client/Work/SubmitWork, Media With Example Photo. Captured 1 January 2027 at 390 \u00d7 844 on ada08c489. The counter reads 1 media item added. Photo by Leon Brooks, Seedlings, public domain. The submission is fictional."
     },
     {
       "page": "docs/docs/community/gardener-guide/uploading-your-work.mdx",
@@ -597,15 +597,15 @@
     {
       "page": "docs/docs/community/gardener-guide/commitments.mdx",
       "images": ["/img/screenshots/guide-promise-choose.webp"],
-      "recorded_at": "2026-11-16",
+      "recorded_at": "2026-12-29",
       "proof_class": "Storybook",
-      "engine": "Headless Chromium (Playwright)",
-      "data": "Fictional garden/account/work records; write callbacks are local stubs.",
+      "engine": "Headless Chromium 158 (Playwright), Storybook 10.6.6 dev server",
+      "data": "Fictional garden/account/work records; fixture photos are public domain or CC0 (packages/shared/.storybook/fixture-art/LICENSES.md).",
       "capture_name": "promise-choose",
       "width": 480,
       "height": 900,
-      "sha256": "a2d62ee2eac351531a0f5780735d33d3443ff07560566edbaf6cf3415ecd469e",
-      "source_revision": "9195d6d0f plus the Home Offer or Ask stories (DL-181)",
+      "sha256": "4a6ef1ca3fa5aa821b41d099291a8d24dcd21f59f49d803936e49c365bd44e0a",
+      "source_revision": "567879c87 plus PRD-1352 journey garden banner fixture",
       "status": "current",
       "story_id": "client-pwa-home--offer-or-ask-open",
       "viewport": {

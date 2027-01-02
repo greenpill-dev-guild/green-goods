@@ -254,6 +254,29 @@ Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopba
 
 For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
 
+### Read-only QA follow-up
+
+Run the twelve controlled checks for the remaining App, Hub, website, Docs and QA recorder cases:
+
+```sh
+bun --no-env-file run playwright test --config tests/production-qa/playwright.controlled.config.ts --grep '\b(ADM-218|ADM-220|PWA-163|PWA-026|PWA-143|PUB-012|PUB-042|PUB-050|QA-004|DOCS-011|DOCS-034|DOCS-035) '
+```
+
+The runner uses isolated component, API and tooling tests. A pass confirms those checks only.
+Keep live verdicts separate. These cases still need the following evidence:
+
+| Cases | Remaining verification |
+| --- | --- |
+| ADM-218, ADM-220 | Compare protocol and non-team accounts, missing factory behavior and gardens with and without a paying Safe. Discard drafts before creation. |
+| PWA-163 | Switch gardens in the installed App, compare member and steward tabs and check the outstanding booking against History. |
+| PWA-026, PWA-143 | Use a controlled wallet and test service with separate approvals for any write. Verify network refusal, reconnect, changed terms and recovery. |
+| PUB-012 | Verify the actual wallet prompt on the wrong network and cancellation without a payment. The component and network guard run separately here. |
+| PUB-042 | Confirm a real signup on an approved test list. The controlled provider never contacts a mailing list. |
+| PUB-050 | Try a phone browser, Brave and an installed app. Verify the OS opens the intended destination. |
+| DOCS-011 | Record both [onboarding paths](../docs/docs/builders/getting-started.mdx) on fresh checkouts. The connected stack needs Docker, indexer access and the team vault. |
+| DOCS-034, DOCS-035 | Confirm the review branch with an authorized editor. Reopen, preview and restore a disposable edit. Check signed-out denial and recovery after an interrupted save. |
+| QA-004 | Use an allowlisted reader and a named private run to verify the recorded revision, builds, rollout separation and retired history. |
+
 ## Write cases
 
 Lane B's live write cases are the `*.writes.ts` files in `tests/production-qa`, run with `playwright.writes.config.ts`. A write case sets `test.use({ writes: true })` and calls `qa.authorizeWrite` before its first upload or broadcast. Without Afo's approval file, the claim ledger and a job id, it is Blocked. Approvals are single-use, so a case must fail on the product, never on its own timing, its cleanup or a path nobody had walked. Every new write case uses the helpers in `tests/fixtures/qa-write-safety.ts`. A step that makes a record a case needs is a fixture step, titled with its `QA-FIXTURE-<ID>`. The writes config runs every selected fixture step before any selected case, whatever the files' names, so a case and its fixture can share one run and its job. Select both with `--grep`; a run selects nothing it does not name.

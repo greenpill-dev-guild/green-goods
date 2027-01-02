@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import {
   type LoaderFunctionArgs,
   type RouteObject,
@@ -13,6 +14,11 @@ import {
   requireWebsitePresentationLoader,
 } from "@/routes/presentationMode";
 import { PresentationHydrationFallback } from "@/routes/PresentationHydrationFallback";
+
+// Router lazy functions run for every matched route, even before SessionGate
+// redirects a signed-out /home visit. Only load these views when its outlet renders.
+const AuthenticatedShell = lazy(() => import("@/routes/AppShell"));
+const AuthenticatedHome = lazy(() => import("@/views/Home"));
 
 export const CLIENT_ROUTE_IDS = {
   root: "root",
@@ -275,7 +281,7 @@ const combinedAppRoutes = [
             children: [
               {
                 id: CLIENT_ROUTE_IDS.appShell,
-                lazy: async () => ({ Component: (await import("@/routes/AppShell")).default }),
+                Component: AuthenticatedShell,
                 children: [
                   errorFrame("screen", [
                     {
@@ -292,7 +298,7 @@ const combinedAppRoutes = [
                       id: CLIENT_ROUTE_IDS.home,
                       path: APP_ROUTES.home.slice(1),
                       loader: homeLoader,
-                      lazy: async () => ({ Component: (await import("@/views/Home")).default }),
+                      Component: AuthenticatedHome,
                       children: [
                         {
                           // Declared before the garden's id, so "explore" is never read as one.

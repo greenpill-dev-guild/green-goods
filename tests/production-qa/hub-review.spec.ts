@@ -8,6 +8,7 @@ import {
   field,
   go,
   observeReads,
+  observeGardenRead,
   results,
   rows,
   settledRows,
@@ -206,6 +207,65 @@ test("ADM-193 Assessments list the garden's records and open the attestation", a
   await explorer.close();
   await closeRecord(hub);
   await expect(tab).toHaveAttribute("aria-selected", "true");
+});
+
+test("ADM-194 Hypercerts lists minted records in order and opens the selected record", async ({
+  qa,
+}) => {
+  const read = observeGardenRead<{
+    id: string;
+    garden: string;
+    mintedAt: string;
+    attestationCount: number;
+  }>(qa, "GardenHypercerts", "Hypercert");
+  const hub = await signedInReview(qa);
+  await stage(hub, "/review/assess", "Assessments");
+  if (!(await (await settledRows(hub, "No assessments yet")).count()))
+    blocked("Needs an assessment in the QA garden to check it stays out of Hypercerts.");
+  await stage(hub, "/review/certify", "Hypercerts");
+  const cards = await settledRows(hub, "No hypercerts yet");
+  const selected = new URL(hub.url()).searchParams.get("gardenId");
+  if (!selected) blocked("Needs a selected garden to compare its minted records.");
+  const minted = (await read(selected))
+    .filter((row) => row.garden.toLowerCase() === selected.toLowerCase())
+    .sort((a, b) => Number(b.mintedAt) - Number(a.mintedAt));
+  if (!minted.length) {
+    await expect(cards).toHaveCount(0);
+    blocked("Needs a minted hypercert in the selected QA garden.");
+  }
+  // The indexer returns one extra record to decide whether to offer older records.
+  const limit = Math.min(minted.length, 50);
+  await expect(cards).toHaveCount(limit);
+  await expect(hub.getByRole("tab", { name: "Hypercerts", exact: true })).toHaveText("Hypercerts");
+  for (const [i, record] of minted.slice(0, limit).entries()) {
+    const details = cards.nth(i).locator(".gg-item-row-detail-text");
+    const date = await hub.evaluate(
+      (seconds) => new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(seconds * 1000),
+      Number(record.mintedAt)
+    );
+    await expect(details.first()).toHaveText(date);
+    const count = Number(record.attestationCount);
+    await expect(details.last()).toHaveText(
+      count.toLocaleString("en") + (count === 1 ? " work" : " works")
+    );
+  }
+  const id = minted[0].id;
+  await cards.first().click();
+  await expect(hub).toHaveURL(
+    (url) => url.pathname === "/garden/impact/hypercerts/" + encodeURIComponent(id)
+  );
+  await expect(hub.locator(`a[href="https://app.hypercerts.org/hypercerts/${id}"]`)).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(qa.writes).toHaveLength(0);
+  // A minted record may legitimately have no work scopes. That fixture
+  // cannot demonstrate the scope part of ADM-194, even if its record opens.
+  const scopes = hub.getByRole("heading", { name: "Work scopes", exact: true });
+  if (!(await scopes.isVisible()))
+    blocked(
+      "Scope coverage needs a minted record with verified work-scope metadata. Check the newest record in the selected garden."
+    );
+  await expect(scopes.locator("..").locator("p")).toHaveText(/\S/);
 });
 
 test("ADM-195 Empty record tabs explain the flows in English, Spanish and Portuguese", async ({

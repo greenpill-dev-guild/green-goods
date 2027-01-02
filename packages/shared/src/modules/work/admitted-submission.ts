@@ -280,6 +280,7 @@ async function admitAndSend(
           {
             ...input,
             images,
+            storedActionFields: { domain: payload.domain, actionSlug: payload.actionSlug },
             assertOwnership,
             onCheckpoint: persist,
             onBroadcast: async (hash) => {

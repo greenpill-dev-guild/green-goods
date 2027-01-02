@@ -372,7 +372,7 @@ export function ReviewForm({
                       <button
                         type="button"
                         onClick={() => setReviewAudioFile(null)}
-                        className="type-meta text-error-base hover:text-error-dark"
+                        className="type-meta text-error-dark hover:underline"
                       >
                         {formatMessage({ id: "app.common.remove" })}
                       </button>

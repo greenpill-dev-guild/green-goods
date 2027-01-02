@@ -4,6 +4,8 @@ import {
   type ReportField,
 } from "@green-goods/shared/modules/agent-reporting";
 import type { WorkInput } from "@green-goods/shared/types/domain";
+import { profiledInput } from "../questions";
+import { questionProfileOf } from "./draft-commit";
 import { pendingGoal } from "../dialogue-goal";
 import { validateProposal } from "../dialogue-proposal";
 import type { ReportingGarden } from "../gardens";
@@ -28,6 +30,7 @@ import { earlierTurns, openQuestion } from "./dialogue-turns";
  * turns come only from this chat, this identity and this consent.
  */
 interface DialogueView {
+  profile: ReturnType<typeof questionProfileOf>;
   request: InterpretationRequest;
   /** A model's answer with its garden named as the directory names it. */
   resolve(result: InterpretationResult): InterpretationResult;
@@ -146,6 +149,7 @@ function dialogueView(
   }
 ): DialogueView {
   const content = ctx.draft?.content ?? null;
+  const profile = ctx.draft ? questionProfileOf(core, ctx.draft) : null;
   const offered = input.gardens.slice(0, MODEL_INPUT_POLICY.maxGardens);
   const gardenKeys = new Map(offered.map((garden, index) => [`g${index + 1}`, garden.key]));
   /** The identifier this turn gave a garden, or null for one it does not offer. */
@@ -211,11 +215,20 @@ function dialogueView(
     actions: activities.slice(0, MODEL_INPUT_POLICY.maxActivities).map((activity) => ({
       uid: activity.definition.actionUID,
       title: label(activity.definition.title),
-      inputs: activity.definition.inputs.filter((input) => namedField(input.key)).map(publicInput),
+      inputs: activity.definition.inputs
+        .filter((input) => namedField(input.key))
+        .map((input) =>
+          publicInput(
+            content?.actionUID === activity.definition.actionUID
+              ? profiledInput(profile, input, content.details)
+              : input
+          )
+        ),
     })),
     observations: [],
   });
   return {
+    profile,
     request: snapshot as InterpretationRequest,
     resolve: (result) => ({
       ...result,
@@ -253,11 +266,11 @@ export async function interpretTurn(
     interpreter,
     view.request,
     timeoutMs,
-    modelMeter(core)
+    modelMeter(core, ctx.binding?.participantId ?? null)
   );
   if (!proposal) return null;
   // Every reading is a proposal, checked against the snapshot it answers before anything is done.
-  const validated = validateProposal(proposal, view.request);
+  const validated = validateProposal(proposal, view.request, view.profile);
   if (!validated || validated.refused.length > 0)
     log.warn(
       { refused: validated ? validated.refused : "another revision or language" },

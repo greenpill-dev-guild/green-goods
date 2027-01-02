@@ -2,9 +2,9 @@
 
 **Feature Slug**: `certified-approval-publishing`  
 **Status**: BACKLOG — architecture proposed; runtime execution pending phase 0  
-**Created / Last Updated**: 2026-10-15 / 2026-10-16
+**Created / Last Updated**: 2026-10-15 / 2027-01-01 Pacific
 **PR**: [#640](https://github.com/greenpill-dev-guild/green-goods/pull/640)  
-**Related research**: [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) — In Progress; conformance remains open
+**Related research**: [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69), In Progress; [verdict recorded 1 January 2027](./spec.md#conformance-verdict-1-january-2027), live test and partner answers open
 
 The [public architecture](../../../docs/docs/builders/reference/certified-atproto-integration-spec-2026-07.md)
 owns diagrams and dependency IDs. This hub owns execution order and evidence. No runtime code,
@@ -18,17 +18,18 @@ external account, provider record, or live publishing policy is changed by the p
 | Add a publication module to the existing Agent runtime | Proposed; covers every approval path and browser closure without a new deployment |
 | Separate personal link, Garden binding, grant and policy | Proposed; each has different authority and revocation rules |
 | Preview each report before enabling standing automation | Proposed rollout default; bounds initial attribution/privacy/correction risk |
-| Use an existing CGS repository/project | Proposed; provisioning and custody migration add an independent operational problem |
+| Create or connect a Certified group/project in the Hub | Accepted direction December 31; native creation gated by provider conformance, recovery ownership and readback; provider redirect/reconnect fallback. |
 | Read canonical EAS sources; keep existing approval mutation paths intact | Proposed; client completion events cannot cover all confirmed decisions |
 | Use v2.1.0 as the candidate schema until conformance evidence selects a pin | Accepted 19 December 2026, replacing v1.5.1. Research baseline, not dependency-install authorization |
+| Proceed with Certified linking and build the publisher on staging; block Ma Earth visibility for projects created elsewhere | Recorded 1 January 2027. [Evidence, limits and design corrections](./spec.md#conformance-verdict-1-january-2027) |
 
 ## Requirements coverage
 
 | Requirement | Steps | Completion evidence |
 |---|---|---|
 | Architecture first, with all requested diagram types | Planning PR | Component, DFD, ERD, three sequences, two state machines, activity and class diagrams |
-| Steward connects an existing Certified identity | 3–5 | Verified account/DID, replay rejection and authenticated browser proof |
-| Garden selects the correct external project | 4–5 | Both authorities checked; explicit existing project binding and disconnect |
+| Steward connects or creates a Certified identity | 3–5 | Verified account/DID, first-time and returning sign-in, replay rejection and authenticated browser proof |
+| Garden selects or creates the correct external project | 4–5 | Both authorities checked; exact URI/CID, safe retry, duplicate prevention and disconnect |
 | Work approvals cross-post under native provider structure | 6–10 | Activity/evaluation/evidence/project receipts with exact source provenance |
 | Delivery survives offline submission, browser exit and retry | 6–10 | Chain scanner, durable intent, replay and recovery controls |
 | Historical work can be synced and compared | 6–10 | Bounded manifest, adoption preview, current consent, three-way comparison and gaps visible |
@@ -66,10 +67,12 @@ dependencies; do not start several incomplete lanes in the shared checkout.
 
 ### 1. Verify the provider contract
 
-- [ ] Record D1, D3, D4, D5 and D9 evidence in `spec.md` and the architecture dependency table.
+- [x] Record D1–D6 and D9 evidence in `spec.md` (1 January 2027).
+- [ ] Carry the same evidence and design corrections into the public architecture's dependency table and create-only rule.
 - [ ] Use an authorized test identity/project to prove scopes, group role, schema keys, conditional
   writes, attribution and Ma Earth discovery; obtain dependency approval before installing anything.
-- [ ] Produce a pass/block decision for the chosen topology, including correction display semantics.
+- [ ] With Certified and Ma Earth, agree a test environment and verify new identity/group/project creation, community-controlled recovery, current collection schema and same-project discovery/reuse in Ma Earth for an application. If any part fails, record provider redirect/reconnect fallback; publication alone does not prove platform listing or funding eligibility. No real application or transaction.
+- [x] Produce a pass/block decision for the chosen topology, including correction display semantics (1 January 2027).
 
 **Verify:** every claimed capability has a versioned source or observed test receipt; unsupported
 capabilities remain blocked. No live mutation is authorized by this planning step alone.
@@ -92,6 +95,7 @@ Phase 1 can begin once its subset of gates passes; later unresolved gates stay v
 **Proposed files:** Shared `public-contracts/impact-publication.ts` and its behavioral test,
 Shared `package.json` export, Agent `api/routes/integration-proof.ts`.
 
+- [ ] Support returning or first-time provider-hosted Certified sign-in without needing a Ma Earth project or exposing credentials in Green Goods; offline setup remains independent.
 - [ ] Define nonce-bound account/DID/chain/audience/action/expiry claims and sanitized status types.
 - [ ] Verify replay, account switching, and supported wallet/passkey/embedded proofs using reviewed primitives.
 
@@ -104,17 +108,19 @@ nonce fail. Manifest/export changes are sensitive and require reporting.
 `api/routes/integration-oauth.ts`, and the owning integration test.
 
 - [ ] Implement bounded BFF OAuth callbacks and encrypted credential references with account-link epochs.
-- [ ] Add tested CGS capability discovery, role checks and revocation through the selected provider flow.
+- [ ] Add tested CGS capability discovery, role checks and revocation through the selected provider flow. The background grant is a group key tied to the steward who issued it; handle that steward leaving or changing role.
 
 **Verify:** expired callbacks and missing capabilities fail closed; secrets do not appear in logs,
 API responses, browser storage or public snapshots. D2/D3/D7 must pass first.
 
-### 5. Bind an existing project and expose account controls
+### 5. Create or connect a Certified project and expose account controls
 
 **Proposed files:** Agent `api/routes/integration-destinations.ts`, Shared integration hook,
 Admin existing settings entry, Admin connection panel/test boundary (split if more than four files).
 
-- [ ] Show linked identity, repository publisher and existing project; validate Garden-management authority.
+- [ ] Show linked identity, repository publisher and existing projects; validate Garden-management and external project/group authority.
+- [ ] Offer native group/project creation after D1–D4/D8–D9. Prefill only approved public garden details, confirm publication, verify recovery ownership and stable project URI/CID, reconcile lost responses without duplication. Where provisioning or reuse is unsupported, redirect to the correct provider and reconnect the existing project.
+- [ ] Keep assisted Community-Owned Server and Blockchain setup in [PRD-1823](https://linear.app/green-goods/issue/PRD-1823); one form triggers support, not provisioning or transactions. No Green Goods-hosted private Space; later work, not a Jan 3 local slice.
 - [ ] Save explicit destination/policy and implement disconnect with epoch invalidation.
 
 **Verify:** linking alone enables no writes; unauthorized Garden/project selections fail; authenticated
@@ -154,7 +160,7 @@ be published; confidence is preserved as review evidence, not an invented impact
 under `services/impact-publication`.
 
 - [ ] Implement tested write/readback and project merge with correct record key rules and strong references.
-- [ ] Prove create-only writes at reserved keys and CID-conditional updates for every record type. A concurrent create or remote edit must preserve the other writer’s content.
+- [ ] Prove create-only writes (`putRecord` with `swapRecord: null`) at reserved keys and CID-conditional updates for every record type. A concurrent create or remote edit must preserve the other writer’s content.
 
 **Verify:** exact deployed API fixtures prove unknown-outcome recovery and CAS behavior; a missing
 remote capability blocks the operation instead of falling back to blind overwrite.
@@ -191,7 +197,7 @@ intent; UI reflects partial/blocked/uncertain results without claiming Ma Earth 
 
 **Targets:** provider conformance fixtures, focused integration test, sanitized evidence in `eval.md`.
 
-- [ ] Publish approved test evidence to the selected project and verify actual Ma Earth display.
+- [ ] Publish approved synthetic test evidence to the selected project. Verify the same Green Goods-created project URI appears in Certified and can be selected/reused in Ma Earth without duplication; actual Ma Earth visibility and correction evidence are distinct. Confirm funding application handoff and receipt linkage with partners; never submit an actual application or move funds in this test.
 - [ ] Exercise later contradictory decisions, multiple reviewers, activity versions and stale positive reports.
 
 **Verify:** D4–D6 pass with actual result links and observed semantics. If correction is unsupported,

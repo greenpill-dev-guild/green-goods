@@ -7,7 +7,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Must mock before imports
-vi.mock("@wagmi/core", () => ({
+vi.mock("@wagmi/core", async (original) => ({
+  ConnectorNotConnectedError: (await original<typeof import("@wagmi/core")>())
+    .ConnectorNotConnectedError,
+  switchChain: vi.fn(),
   estimateGas: vi.fn(),
   getAccount: vi.fn(),
   getBlock: vi.fn(),
@@ -119,7 +122,7 @@ import { encodeEventTopics, type WalletClient } from "viem";
 import { waitForReceipt } from "../../modules/transactions/receipt-wait";
 import { worksKeys } from "../../config/query-keys/work";
 import { queryClient } from "../../config/react-query";
-import type { WorkApprovalDraft, WorkDraft } from "../../types/domain";
+import { Domain, type WorkApprovalDraft, type WorkDraft } from "../../types/domain";
 import type { EASWork } from "../../types/eas-responses";
 import { EASABI } from "../../utils/blockchain/contracts";
 import * as polling from "../../utils/blockchain/polling";
@@ -187,6 +190,52 @@ describe("wallet-submission", () => {
       expect(encoders.encodeWorkData).not.toHaveBeenCalled();
       expect(mockWalletClient.sendTransaction).not.toHaveBeenCalled();
     });
+    it("PWA-026 gates a wrong-network write through a disconnect and resumes the same draft", async () => {
+      const { ensureWagmiWalletChain } = await vi.importActual<
+        typeof import("../../modules/transactions/chain-guard")
+      >("../../modules/transactions/chain-guard");
+      mockEnsureWagmiWalletChain.mockImplementation(ensureWagmiWalletChain);
+      const draft = structuredClone(mockWorkDraft);
+      const submit = () =>
+        submitWorkDirectly(draft, "0xGardenAddress", 123, "Test Action", mockChainId, mockImages);
+      let network = 42161;
+      const connected = {
+        address: mockWalletClient.account!.address,
+        connector: { uid: "test-wallet", getChainId: async () => network },
+      } as ReturnType<typeof wagmiCore.getAccount>;
+      vi.mocked(wagmiCore.getAccount).mockReturnValue(connected);
+      // The wallet disappears while its switch prompt is open. A resolved prompt alone cannot sign.
+      vi.mocked(wagmiCore.switchChain).mockImplementationOnce(async () => {
+        vi.mocked(wagmiCore.getAccount).mockReturnValue(
+          {} as ReturnType<typeof wagmiCore.getAccount>
+        );
+        return mockWalletClient.chain!;
+      });
+      await expect(submit()).rejects.toBeInstanceOf(wagmiCore.ConnectorNotConnectedError);
+      expect(wagmiCore.switchChain).toHaveBeenCalledWith({}, { chainId: mockChainId });
+      expect(encoders.encodeWorkData).not.toHaveBeenCalled();
+      expect(mockWalletClient.sendTransaction).not.toHaveBeenCalled();
+      expect(draft).toEqual(mockWorkDraft);
+
+      vi.mocked(wagmiCore.getAccount).mockReturnValue(connected);
+      vi.mocked(wagmiCore.switchChain).mockImplementationOnce(async () => {
+        network = mockChainId;
+        return mockWalletClient.chain!;
+      });
+      mock(wagmiCore.getWalletClient).mockResolvedValue(mockWalletClient as WalletClient);
+      mock(encoders.encodeWorkData).mockResolvedValue("0xEncodedWorkData");
+      mock(mockWalletClient.sendTransaction!).mockResolvedValue("0xTransactionHash");
+      mock(waitForReceipt).mockResolvedValue({ status: "success" });
+      await expect(submit()).resolves.toBe("0xTransactionHash");
+      expect(wagmiCore.switchChain).toHaveBeenCalledTimes(2);
+      expect(encoders.encodeWorkData).toHaveBeenCalledWith(
+        expect.objectContaining({ title: draft.title, media: mockImages }),
+        mockChainId,
+        expect.anything()
+      );
+      expect(mockWalletClient.sendTransaction).toHaveBeenCalledOnce();
+    });
+
     it("should successfully submit work when wallet is connected", async () => {
       // Setup mocks
       mock(wagmiCore.getWalletClient).mockResolvedValue(mockWalletClient as WalletClient);
@@ -204,7 +253,12 @@ describe("wallet-submission", () => {
         "Test Action",
         mockChainId,
         mockImages,
-        { attemptId: "submit-attempt-1" }
+        {
+          attemptId: "submit-attempt-1",
+          clientWorkId: "client-1",
+          domain: Domain.SOLAR,
+          actionSlug: "solar.cleaning",
+        }
       );
 
       // Verify
@@ -232,6 +286,9 @@ describe("wallet-submission", () => {
           gardenAddress: "0xGardenAddress",
           // Each upload's signing request names the Submit's attempt (PRD-1601).
           attemptId: "submit-attempt-1",
+          clientWorkId: "client-1",
+          domain: Domain.SOLAR,
+          actionSlug: "solar.cleaning",
         })
       );
       expect(mockWalletClient.sendTransaction).toHaveBeenCalledWith(

@@ -28,7 +28,7 @@ function CookiesLoadingPage() {
         lede={formatMessage({
           id: "public.cookies.description",
           defaultMessage:
-            "Campaign jars hold funds for seasonal work, event rewards, and garden cohort budgets. Connect a wallet to claim from jars on your allowlist, or add funds to keep the jar full.",
+            "Campaign jars fund seasonal work and garden rewards. Sign in to check your claims or add funds.",
         })}
       />
       <section className="bg-bg-weak-50 px-6 py-24 sm:px-10 md:py-32">
@@ -39,8 +39,7 @@ function CookiesLoadingPage() {
           <p className="mt-4 text-base leading-[1.6] text-text-sub-600 md:text-lg">
             {formatMessage({
               id: "public.cookies.gridLedeDisconnected",
-              defaultMessage:
-                "Connect a wallet to see which jars you can claim from, or add funds to support a seasonal campaign.",
+              defaultMessage: "Use the same account you use for your garden.",
             })}
           </p>
         </div>

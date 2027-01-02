@@ -82,14 +82,16 @@ export function CampaignCookieJarPanel({ headerAction }: CampaignCookieJarPanelP
   );
 
   const syncMetadataUrlsValid = isValidCampaignCookieJarMetadataUrl(syncCampaignImage);
+  const operatorPolicy = (syncJar.jar?.metadata ?? selectedCampaign?.metadata)?.operatorPolicy;
   const syncAggregation = useMemo(
     () =>
       aggregateCampaignCookieJarStewards({
         gardens: gardensForAggregation(gardens),
+        operatorPolicy,
         selectedGardenIds: syncGardenIds,
         extraAddressesInput: syncExtraAddresses,
       }),
-    [gardens, syncExtraAddresses, syncGardenIds]
+    [gardens, syncExtraAddresses, syncGardenIds, operatorPolicy]
   );
   const syncDiff = useMemo(
     () =>
@@ -161,6 +163,7 @@ export function CampaignCookieJarPanel({ headerAction }: CampaignCookieJarPanelP
         description: syncCampaignDescription,
         image: syncCampaignImage,
         externalUrl: selectedCampaignPublicUrl,
+        operatorPolicy: currentMetadata?.operatorPolicy,
         sourceGardens: syncSourceGardens,
         extraAllowlist: syncAggregation.extraAllowlist,
         chainId,

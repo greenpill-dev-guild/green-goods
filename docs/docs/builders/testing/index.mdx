@@ -4,10 +4,12 @@ sidebar_label: Testing Guide
 slug: /builders/testing
 audience: developer
 owner: docs
-last_verified: 2026-10-11
+last_verified: 2026-12-29
 feature_status: Live
 source_of_truth:
   - CONTRIBUTING.md
+  - .github/workflows/app.yml
+  - .github/workflows/hub.yml
   - package.json
   - playwright.config.ts
   - scripts/data/validation-policy.json
@@ -76,16 +78,29 @@ copy any single line on its own.
 | Contracts | <CopyCommand command="bun run --cwd packages/contracts test --suite solidity --profile match test/E2EWorkflow.t.sol" /> for one behavior (swap in your test file) | <CopyCommand command="bun run --cwd packages/contracts test" /> for the package, <CopyCommand command="bun run --cwd packages/contracts test:audit full" /> for the audit suite |
 | Docs | <CopyCommand command="bun run --cwd docs test" /> for the site scripts and components, and <CopyCommand command="bun run check -- --intent qa --only docs-authority" /> for the generators, the Mermaid diagram parser, the audits, and the generated-page drift check | <CopyCommand command="bun run --cwd docs build" /> when pages, generators, or the site config change; it runs the search-index check too |
 
-For end-to-end work, run the CI-parity Playwright project that matches your surface. This is the
-exact command CI runs:
+For end-to-end work, run the CI-parity Playwright project that matches your surface with the
+same environment settings the `Playwright App CI` and `Playwright Hub CI` jobs set
+(`.github/workflows/app.yml` and `.github/workflows/hub.yml`):
 
 ```bash
-PLAYWRIGHT_APP=app APP_ENV=test bunx playwright test --project=app-ci
+CI=true \
+SKIP_INDEXER=true \
+VITE_CHAIN_ID=11155111 \
+VITE_WALLETCONNECT_PROJECT_ID=test \
+VITE_PIMLICO_API_KEY=test \
+VITE_ENVIO_INDEXER_URL=http://localhost:3006/v1/graphql \
+VITE_PINATA_GATEWAY_URL=https://greengoods.mypinata.cloud \
+VITE_PINATA_API_URL=https://api.pinata.cloud \
+PLAYWRIGHT_APP=app \
+APP_ENV=test \
+bunx playwright test --project=app-ci
 ```
 
-Use `hub-ci` for hub work. `bun run browser e2e --preset smoke` boots a local web stack and
-runs the app and hub smoke specs in one go, and `bun run browser e2e --help` lists the deeper
-presets.
+Swap `PLAYWRIGHT_APP=hub` and `--project=hub-ci` for hub work. `CI=true` runs Vite on HTTP
+instead of mkcert HTTPS and enables CI retry and worker settings; `SKIP_INDEXER=true` skips
+starting the local Envio indexer because the CI specs intercept GraphQL routes. For a faster
+local smoke loop, `bun run browser e2e --preset smoke` boots a local web stack and runs the
+app and hub smoke specs in one go, and `bun run browser e2e --help` lists the deeper presets.
 
 ## Manual QA
 

@@ -65,6 +65,7 @@ import {
 import { uploadQueuedWork } from "../../../modules/work/upload-queued-work";
 import { createDefaultUploadQueuedWorkPorts } from "../../../modules/work/upload-queued-work-defaults";
 import { queuedUploadStatus } from "../../../modules/work/upload-state";
+import { forgetWorkBroadcast } from "../../../modules/work/work-confirmation";
 import type { Address } from "../../../types/domain";
 import type { ApprovalJobPayload, WorkJobPayload } from "../../../types/job-queue";
 import { createMockTransactionSender } from "../../test-utils/transaction-fakes";
@@ -224,6 +225,93 @@ afterEach(async () => {
 });
 
 describe("Upload all, composed with the real queue", () => {
+  it("recovers one broadcast after reconnecting and switching away and back", async () => {
+    const id = await queueWork("east beds");
+    await prepare([id]);
+    const queued = (await jobQueueDB.getJob(id))!;
+    const { clientWorkId } = queued.payload as WorkJobPayload;
+    const first = passkeySender(async (options) => {
+      await broadcast(options);
+      throw new Error("Response lost");
+    });
+    await expect(upload(first)).resolves.toMatchObject({ status: "send-unconfirmed" });
+    expect(first.sendContractCall).toHaveBeenCalledOnce();
+
+    forgetWorkBroadcast(id);
+    (await jobQueueDB.init()).close();
+    const restored = passkeySender(broadcast);
+    const ports = await createDefaultUploadQueuedWorkPorts();
+    const other = "0x3333333333333333333333333333333333333333" as Address;
+    expect(await jobQueue.getJobs(other)).toEqual([]);
+    await expect(
+      uploadQueuedWork({ userAddress: other, chainId: CHAIN, sender: restored }, ports)
+    ).resolves.toEqual({ status: "nothing-ready" });
+    expect(await stillQueued()).toEqual(["work:sent"]);
+    await expect(upload(restored)).resolves.toEqual({ status: "nothing-ready" });
+    await expect(jobQueue.processJob(id, { transactionSender: restored })).resolves.toMatchObject({
+      success: true,
+      txHash: TX,
+    });
+    expect(restored.reconcileBroadcast).toHaveBeenCalledOnce();
+    expect(restored.sendContractCall).not.toHaveBeenCalled();
+    expect(await stillQueued()).toEqual([]);
+    expect(await jobQueueDB.getWorkCompletion(USER, CHAIN, clientWorkId!)).toMatchObject({
+      transactionHash: TX,
+    });
+    expect(await jobQueueDB.getWorkCompletion(other, CHAIN, clientWorkId!)).toBeUndefined();
+    expect(await jobQueueDB.addJob(queued)).toBe(id);
+    expect(await stillQueued()).toEqual([]);
+  });
+
+  it("keeps both items ready after a partial intent write fails, then retries once", async () => {
+    const ids = [await queueWork("east beds"), await queueDecision()];
+    await prepare(ids);
+    const ports = await createDefaultUploadQueuedWorkPorts();
+    const save = ports.save;
+    let writes = 0;
+    ports.save = async (...args) => {
+      if (++writes === 2) throw new Error("Storage full");
+      await save(...args);
+    };
+    const sent = vi.fn();
+    const sender = passkeySender(async (options) => {
+      await broadcast(options);
+      sent();
+      await options?.onBroadcast?.(TX);
+    });
+    await expect(
+      uploadQueuedWork({ userAddress: USER, chainId: CHAIN, sender }, ports)
+    ).resolves.toMatchObject({
+      status: "failed",
+      sent: 0,
+    });
+    expect(sent).not.toHaveBeenCalled();
+    expect((await stillQueued()).sort()).toEqual(["approval:ready", "work:ready"]);
+    expect(await (await jobQueueDB.init()).execution_claims.bulkGet(ids)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    await expect(upload(sender)).resolves.toMatchObject({ status: "uploaded", sent: 2 });
+    expect(sent).toHaveBeenCalledOnce();
+    expect(await stillQueued()).toEqual([]);
+  });
+
+  it("leaves another holder's job untouched until the claim is released", async () => {
+    const id = await queueWork("west beds");
+    await prepare([id]);
+    const sender = passkeySender(broadcast);
+    expect(await jobQueueDB.acquireExecutionClaim([id], "other-tab")).toBe(true);
+    try {
+      await expect(upload(sender)).resolves.toMatchObject({ status: "nothing-sent" });
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+      expect(await stillQueued()).toEqual(["work:ready"]);
+    } finally {
+      await jobQueueDB.releaseExecutionClaim([id], "other-tab");
+    }
+    await expect(upload(sender)).resolves.toMatchObject({ status: "uploaded", sent: 1 });
+    expect(sender.sendContractCall).toHaveBeenCalledOnce();
+  });
+
   it("prepares work and a decision, sends them in one call, and finishes each through the queue", async () => {
     const ids = [await queueWork("east beds"), await queueWork("west beds"), await queueDecision()];
 

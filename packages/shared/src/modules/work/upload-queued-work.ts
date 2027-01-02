@@ -1,15 +1,9 @@
 /**
  * Upload all: send every prepared job in one call
  *
- * The person's tap confirms the connection and holds background preparation
- * back. Ready items are claimed, turned into attestations from what preparation
- * saved, and sent as one EAS call per chunk, so a passkey signs one
- * UserOperation and a wallet approves one transaction. The send is recorded on
- * every item before it can reach the network: a lost answer is confirmed later,
- * never sent twice. A call the chain would refuse is split to find the items it
- * refuses; those are flagged and the rest stay ready. The call holds each item's
- * send lock until its answer (`send-guards`), and an item another tab holds is
- * left to that tab.
+ * Each chunk shares one signature. Record the send on every item before it can
+ * reach the network so a lost answer leads to reconciliation. A refused chunk
+ * is checked one item at a time to leave the rest ready for the next tap.
  *
  * Nothing here knows what a work or a decision is. Each kind says what
  * attestation it becomes (upload-kinds.ts) and where it keeps its send record
@@ -44,7 +38,7 @@ import { SimulationRejected } from "./simulation-rejected";
 import { createUploadItemRecords } from "./upload-item-records";
 import { UploadItemAlreadyDone, UploadItemUnchecked } from "./upload-item-refusals";
 import { UploadPolicyRequiredError } from "./upload-policy";
-import { isUploadJob, queuedUploadStatus, type UploadPreparation } from "./upload-state";
+import { isPendingUploadFor, queuedUploadStatus, type UploadPreparation } from "./upload-state";
 import { UnpublishablePhotoError } from "./work-attachments";
 import { forgetWorkBroadcast } from "./work-confirmation";
 
@@ -143,7 +137,10 @@ export async function uploadQueuedWork(
   let settled = 0;
   /** How many items were ready to go when the tap began. */
   let readyCount = 0;
-  const { chainId, sender } = input;
+  const { chainId, sender, userAddress } = input;
+  const isReady = (job: Job, listed?: readonly Job[]) =>
+    isPendingUploadFor(job, userAddress, chainId) &&
+    queuedUploadStatus(job, { takeUp: listed && takeUpOf(job, listed) }).state === "ready";
   const explicitSend: ProcessJobContext = { transactionSender: sender, explicit: true };
   /** Tells each item's screen where the send carrying it stands (PRD-1552); null lets it go. */
   const tellStage = (jobs: readonly Job[], stage: JobSendPhase["stage"] | null) => {
@@ -192,7 +189,7 @@ export async function uploadQueuedWork(
     const accepted: ChunkItem[] = [];
     for (const item of items) {
       try {
-        await ports.simulate(callOf([item]), chainId, input.userAddress);
+        await ports.simulate(callOf([item]), chainId, userAddress);
         accepted.push(item);
       } catch (error) {
         if (!(error instanceof SimulationRejected && error.definitive)) throw error;
@@ -300,7 +297,7 @@ export async function uploadQueuedWork(
         const claim = claims.get(id);
         if (!claim) continue;
         const job = await ports.getJob(id);
-        if (!job || queuedUploadStatus(job).state !== "ready") continue;
+        if (!job || !isReady(job)) continue;
         try {
           const attestation = await ports.attestation(job, {
             chainId,
@@ -362,7 +359,7 @@ export async function uploadQueuedWork(
       itemRecords.started(items);
 
       try {
-        await ports.simulate(callOf(items), chainId, input.userAddress);
+        await ports.simulate(callOf(items), chainId, userAddress);
       } catch (error) {
         if (!(error instanceof SimulationRejected && error.definitive)) {
           itemRecords.ended(items, "failed");
@@ -393,7 +390,8 @@ export async function uploadQueuedWork(
           stageReported = true;
           tellStage(jobs, stage);
         }),
-        call: { ...callOf(items), chainId },
+        call: { ...callOf(items), chainId, account: userAddress },
+        assertOwnership: () => sender.assertOwnership?.(userAddress, chainId),
         jobIds: items.map(({ job }) => job.id),
         // Read just before the intent, after any prompt: every item the call
         // carries is then timed on the chain's clock if the answer is lost.
@@ -450,14 +448,10 @@ export async function uploadQueuedWork(
 
   try {
     const selected = input.jobIds ? new Set(input.jobIds) : undefined;
-    const listed = await ports.listJobs(input.userAddress);
+    const listed = await ports.listJobs(userAddress);
     // A work whose promise this account is still taking up waits for that take-up.
     const ready = listed.filter(
-      (job) =>
-        (!selected || selected.has(job.id)) &&
-        isUploadJob(job) &&
-        (job.chainId ?? chainId) === chainId &&
-        queuedUploadStatus(job, { takeUp: takeUpOf(job, listed) }).state === "ready"
+      (job) => (!selected || selected.has(job.id)) && isReady(job, listed)
     );
     if (ready.length === 0) return { status: "nothing-ready" };
     readyCount = ready.length;

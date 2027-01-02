@@ -3,14 +3,8 @@
  *
  * What the offline queue currently holds for this member's commitments.
  *
- * Both of the things this replaces were local React state, and both were the
- * wrong shape for the same reason. A flag set when an act is queued never hears
- * that the act landed, so the screen stays suppressed for the component's
- * lifetime. A counter incremented on `job:failed` never resets, is lost on
- * unmount, and double-counts when two components subscribe.
- *
- * The queue already knows all of this and survives both remount and navigation,
- * so it is asked rather than mirrored.
+ * Read the durable queue directly. Local flags miss completed jobs, and
+ * event counters lose failures on remount or count one failure per subscriber.
  *
  * @module hooks/commitment-pooling/useCommitmentQueueState
  */
@@ -44,6 +38,7 @@ import {
 } from "../../modules/commitment-pooling/jobs";
 import type { Job } from "../../types/job-queue";
 import type { Address } from "../../types/domain";
+import { compareAddresses } from "../../utils/blockchain/address";
 import { parseContractError } from "../../utils/errors/contract-errors";
 import { classifyTxError } from "../../utils/errors/tx-error-classifier";
 
@@ -323,7 +318,12 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
     enabled: Boolean(viewer),
     queryFn: async (): Promise<QueueRead> => {
       const all = await jobQueue.getJobs(viewer as string);
-      const jobs = all.filter((job) => COMMITMENT_JOB_KINDS.includes(job.kind as never));
+      const jobs = all.filter(
+        (job) =>
+          (job.chainId ?? DEFAULT_CHAIN_ID) === DEFAULT_CHAIN_ID &&
+          compareAddresses(job.userAddress, viewer) &&
+          COMMITMENT_JOB_KINDS.includes(job.kind as never)
+      );
       return { jobs, failedLinkRecordIds: await recordIdsOfFailedLinks(jobs, viewer as Address) };
     },
     // The queue is this phone's own storage, so no read of it waits for a connection: not a
@@ -397,7 +397,7 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
         const refusal = failed ? creationRefusalOf(job.lastError) : null;
         pendingCreates.push({
           jobId: job.id,
-          chainId: job.chainId ?? 0,
+          chainId: job.chainId ?? DEFAULT_CHAIN_ID,
           poolId: String(payload.poolId ?? ""),
           direction: payload.direction === 1 ? "REQUEST" : "OFFER",
           title: payload.metadata?.title ?? null,

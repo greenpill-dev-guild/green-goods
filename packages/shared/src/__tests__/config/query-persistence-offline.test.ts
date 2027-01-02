@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import {
   dehydrate,
+  hashKey,
   hydrate,
   onlineManager,
   QueryClient,
@@ -16,6 +17,7 @@ import {
   QUERY_CACHE_SCHEMA_VERSION,
   restoreDurableWorkQuery,
 } from "../../config/query-persistence";
+import { createTestQueryClient } from "../test-utils/query-client";
 import { attachQueryPersistence } from "../../providers/QueryPersistence";
 import { GC_TIMES, queryClient } from "../../config/react-query";
 import { agentReportingKeys } from "../../config/query-keys/agent-reporting";
@@ -64,6 +66,8 @@ describe("durable offline reads", () => {
     source.getQueryCache().build(source, { queryKey: gardensKeys.byChain(11155111) });
     source.setQueryData(["wallet", "secret"], "session");
     source.setQueryData(["greengoods", "queue"], [{ id: "job" }]);
+    source.setQueryData(commitmentPoolingKeys.queueState("member"), { jobs: [] });
+    source.setQueryData(commitmentPoolingKeys.queuedGroupCopies("member", 42161), []);
     // How far a steward paged a list belongs to that session's screen.
     source.setQueryData(worksKeys.window("garden", 11155111), 100);
     source.setQueryData(hypercertsKeys.window("garden", 11155111), 100);
@@ -185,6 +189,36 @@ describe("reading cache entries", () => {
     await expect(persistence.gc()).resolves.toBe(0);
     source.clear();
     restored.clear();
+  });
+
+  it.each(["restore", "fetch"])("ignores old commitment queue snapshots on %s", async (path) => {
+    vi.stubGlobal("indexedDB", undefined);
+    const storage = memoryStorage();
+    const config = { dbName: "queue-views", storage };
+    const key = commitmentPoolingKeys.queueState("member");
+    const old = createQueryPersistence({ ...config, shouldPersistQuery: () => true });
+    const source = createTestQueryClient();
+    source.setQueryData(key, { jobs: ["already-sent"] });
+    await old.persistQuery(source, key);
+    expect(storage.length).toBe(1);
+
+    const persistence = createQueryPersistence(config);
+    const fresh = createTestQueryClient();
+    fresh.setQueryDefaults(key, { persister: persistence.persister });
+    if (path === "restore") {
+      await persistence.restore(fresh);
+      expect(fresh.getQueryData(key)).toBeUndefined();
+      expect(storage.length).toBe(0);
+    } else {
+      const current = await fresh.fetchQuery({
+        queryKey: key,
+        queryFn: async () => ({ jobs: [] }),
+        staleTime: Infinity,
+      });
+      expect(current).toEqual({ jobs: [] });
+    }
+    source.clear();
+    fresh.clear();
   });
 
   it("writes a settled fetch through the persister and restores it with its age", async () => {
@@ -316,6 +350,38 @@ describe("reading cache entries", () => {
     expect(client.getQueryData(worksKeys.online(checksummed, 1))).toEqual([{ id: "saved" }]);
     source.clear();
     client.clear();
+  });
+
+  it("opens a personal list saved as one array as its first page", () => {
+    const row = (n: number, createdAt: number) => ({ id: `0x${n}`, createdAt });
+    const saved = (limit: number) =>
+      restoreDurableWorkQuery({
+        queryKey: ["greengoods", "works", "mine", "0xgardener", 1, false, null, limit],
+        queryHash: "saved",
+        state: { data: [row(3, 100), row(2, 200), row(1, 200)], dataUpdatedAt: 1000 },
+      } as unknown as Parameters<typeof restoreDurableWorkQuery>[0]);
+
+    const queryKey = worksKeys.mine("0xgardener", 1, undefined, 2);
+    expect(saved(2)).toEqual({
+      queryKey,
+      queryHash: hashKey(queryKey),
+      state: {
+        dataUpdatedAt: 1000,
+        data: {
+          pages: [
+            {
+              works: [row(1, 200), row(2, 200), row(3, 100)],
+              nextCursor: null,
+              fromSavedList: true,
+            },
+          ],
+          pageParams: [null],
+        },
+      },
+    });
+    expect(saved(50).state.data).toMatchObject({ pages: [{ nextCursor: null }] });
+    // A list already in pages is left as it is.
+    expect(restoreDurableWorkQuery(saved(2))).toEqual(saved(2));
   });
 
   it("excludes live retired-Safe sweep, retired balances, and bulk USDC payout reads from persistence", () => {

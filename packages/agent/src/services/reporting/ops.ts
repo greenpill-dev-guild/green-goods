@@ -9,6 +9,7 @@ import type { ReportingCore } from "./runtime";
  * day's model spend against its cap.
  */
 export interface OperatorSnapshot {
+  worker: NonNullable<ReportingCore["workerState"]>;
   controls: Record<string, { enabled: boolean; version: number }>;
   modelSpend: ModelSpend;
   inbox: Record<string, number>;
@@ -28,9 +29,15 @@ function countBy(core: ReportingCore, sql: string): Record<string, number> {
 export function operatorSnapshot(core: ReportingCore): OperatorSnapshot {
   const controls = Object.fromEntries(CONTROL_NAMES.map((name) => [name, readControl(core, name)]));
   return {
+    worker: core.workerState ?? "stopped",
     controls,
     modelSpend: modelSpend(core),
-    inbox: countBy(core, "SELECT state AS key, count(*) AS n FROM inbox_events GROUP BY state"),
+    // Messages shed over a person's limits are parked as dead, but need no investigation.
+    inbox: countBy(
+      core,
+      `SELECT CASE WHEN state = 'dead' AND shed_reason IS NOT NULL THEN 'shed' ELSE state END AS key,
+              count(*) AS n FROM inbox_events GROUP BY 1`
+    ),
     jobs: countBy(
       core,
       "SELECT kind || ':' || state AS key, count(*) AS n FROM processing_jobs GROUP BY kind, state"

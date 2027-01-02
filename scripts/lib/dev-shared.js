@@ -95,22 +95,115 @@ export function assertDockerReady(env = dockerEnvironment()) {
 function executableExists(candidate) {
   try {
     accessSync(candidate, constants.X_OK);
-    return true;
+    return statSync(candidate).isFile();
   } catch {
     return false;
   }
 }
 
-function probeNodeVersion(candidate) {
-  const result = spawnSync(
+export const NODE_PROBE_TIMEOUTS_MS = Object.freeze([5_000, 10_000]);
+export const TOOL_VERSION_PROBE_TIMEOUTS_MS = Object.freeze([5_000, 10_000]);
+
+function isProbeTimeout(result) {
+  return result?.error?.code === "ETIMEDOUT";
+}
+
+function formatProbeFailure(result) {
+  if (result?.error) {
+    return `${result.error.code || "error"}: ${result.error.message}`;
+  }
+  if (result?.signal) {
+    return `terminated by ${result.signal}`;
+  }
+  const firstErrorLine = (result?.stderr || "").trim().split("\n")[0] || "";
+  return `exited with status ${result?.status}${firstErrorLine ? ` (${firstErrorLine})` : ""}`;
+}
+
+function probeExecutableWithRetry(
+  candidate,
+  args,
+  { spawn = spawnSync, timeoutsMs = NODE_PROBE_TIMEOUTS_MS, parse = (stdout) => stdout.trim() } = {},
+) {
+  const attempts = timeoutsMs.length > 0 ? timeoutsMs : NODE_PROBE_TIMEOUTS_MS;
+  let lastFailure = null;
+
+  for (let index = 0; index < attempts.length; index += 1) {
+    const timeout = attempts[index];
+    const result = spawn(candidate, args, {
+      encoding: "utf8",
+      timeout,
+    });
+
+    if (!result.error && result.status === 0) {
+      const version = parse(result.stdout || "");
+      if (version) {
+        return { ok: true, version, attempts: index + 1, failure: null };
+      }
+      return {
+        ok: false,
+        version: "",
+        attempts: index + 1,
+        failure: {
+          candidate,
+          kind: "empty",
+          detail: "exited 0 without printing a version",
+        },
+      };
+    }
+
+    if (isProbeTimeout(result)) {
+      lastFailure = {
+        candidate,
+        kind: "timeout",
+        detail: `timed out after ${timeout}ms`,
+      };
+      continue;
+    }
+
+    // Real failures (missing executable, permission error, non-zero exit,
+    // non-timeout signal) stop immediately instead of retrying and masking them.
+    return {
+      ok: false,
+      version: "",
+      attempts: index + 1,
+      failure: {
+        candidate,
+        kind: "error",
+        detail: formatProbeFailure(result),
+      },
+    };
+  }
+
+  return {
+    ok: false,
+    version: "",
+    attempts: attempts.length,
+    failure: lastFailure ?? { candidate, kind: "timeout", detail: "timed out" },
+  };
+}
+
+export function probeNodeVersionDetails(candidate, options = {}) {
+  return probeExecutableWithRetry(
     candidate,
     ["-p", "process.versions.bun ? `bun:${process.versions.bun}` : process.versions.node"],
-    {
-      encoding: "utf8",
-      timeout: 2_000,
-    }
+    options,
   );
-  return (result.stdout || "").trim();
+}
+
+export function probeNodeVersion(candidate, options) {
+  return probeNodeVersionDetails(candidate, options).version;
+}
+
+export function probeBunVersionDetails(candidate, options = {}) {
+  return probeExecutableWithRetry(candidate, ["--version"], {
+    timeoutsMs: TOOL_VERSION_PROBE_TIMEOUTS_MS,
+    ...options,
+    parse: (stdout) => (stdout || "").trim().split("\n")[0]?.trim() || "",
+  });
+}
+
+export function probeBunVersion(candidate, options) {
+  return probeBunVersionDetails(candidate, options).version;
 }
 
 function isSupportedSystemNode(version) {
@@ -126,18 +219,39 @@ function nodeExecutableName() {
   return process.platform === "win32" ? "node.exe" : "node";
 }
 
+function bunExecutableName() {
+  return process.platform === "win32" ? "bun.exe" : "bun";
+}
+
 /** True for the `node` Bun injects into the environment of a `bun run` child. */
 function isBunNodeShimDirectory(entry) {
   return entry.includes("bun-node") || entry.includes(`${path.sep}.bun${path.sep}bin`);
 }
 
-function nodeCandidates() {
-  const executable = nodeExecutableName();
-  const miseData = miseDataDirectory();
-  const candidates = [path.join(miseData, "shims", executable)];
-  if (process.env.NODE) candidates.push(process.env.NODE);
+function isDevMachineBinDirectory(entry) {
+  const normalized = entry.replaceAll("\\", "/").replace(/\/+$/, "");
+  return normalized.endsWith("/dev-machine/bin") || normalized.endsWith("/.local/share/dev-machine/bin");
+}
 
-  const pathEntries = (process.env.PATH || "").split(path.delimiter);
+function nodeCandidates({ cwd = process.cwd(), env = process.env } = {}) {
+  const executable = nodeExecutableName();
+  const miseData = miseDataDirectory(env);
+  const candidates = [];
+
+  // Prefer the direct pinned mise install when present on disk: it avoids slow
+  // mise shim startup under load and takes precedence over newer majors on PATH.
+  const pinnedNode = (pinnedMiseTools(cwd).node ?? "").replace(/^v/, "");
+  if (pinnedNode) {
+    const pinnedInstall = path.join(miseData, "installs/node", pinnedNode, "bin", executable);
+    if (executableExists(pinnedInstall)) {
+      candidates.push(pinnedInstall);
+    }
+  }
+
+  candidates.push(path.join(miseData, "shims", executable));
+  if (env.NODE) candidates.push(env.NODE);
+
+  const pathEntries = (env.PATH || "").split(path.delimiter);
   for (const entry of pathEntries) {
     if (!entry || isBunNodeShimDirectory(entry)) {
       continue;
@@ -159,13 +273,17 @@ function nodeCandidates() {
 
 export function findCompatibleNode({
   isSupported = isSupportedSystemNode,
-  candidates = nodeCandidates(),
-  probe = probeNodeVersion,
+  candidates,
+  cwd = process.cwd(),
+  env = process.env,
+  probe,
   exists = executableExists,
+  onProbeFailure,
 } = {}) {
+  const candidateList = candidates ?? nodeCandidates({ cwd, env });
   const seen = new Set();
 
-  for (const candidate of candidates) {
+  for (const candidate of candidateList) {
     if (!exists(candidate)) continue;
 
     let key = candidate;
@@ -179,8 +297,23 @@ export function findCompatibleNode({
 
     let version = "";
     try {
-      version = probe(candidate);
-    } catch {
+      if (probe) {
+        version = probe(candidate);
+      } else {
+        const result = probeNodeVersionDetails(candidate);
+        version = result.version;
+        if (!result.ok && result.failure && onProbeFailure) {
+          onProbeFailure(result.failure);
+        }
+      }
+    } catch (error) {
+      if (onProbeFailure) {
+        onProbeFailure({
+          candidate,
+          kind: "error",
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
       continue;
     }
     if (!version || version.startsWith("bun:")) continue;
@@ -190,11 +323,28 @@ export function findCompatibleNode({
   return "";
 }
 
-export function findSystemNode() {
-  const candidates = nodeCandidates();
+export function findSystemNode({ cwd = process.cwd(), env = process.env, onProbeFailure } = {}) {
+  const candidates = nodeCandidates({ cwd, env });
+  const probeCache = new Map();
+  const cachedProbe = (candidate) => {
+    if (!probeCache.has(candidate)) {
+      const result = probeNodeVersionDetails(candidate);
+      probeCache.set(candidate, result);
+      if (!result.ok && result.failure && onProbeFailure) {
+        onProbeFailure(result.failure);
+      }
+    }
+    return probeCache.get(candidate).version;
+  };
+  const pinned = (pinnedMiseTools(cwd).node ?? "").replace(/^v/, "");
+  const isPinnedMajor = pinned
+    ? (version) => majorVersion(version) === majorVersion(pinned)
+    : isSupportedSystemNode;
   return (
-    findCompatibleNode({ isSupported: isSupportedSystemNode, candidates }) ||
-    findCompatibleNode({ isSupported: () => true, candidates })
+    (pinned && findCompatibleNode({ isSupported: (version) => version === pinned, candidates, probe: cachedProbe })) ||
+    findCompatibleNode({ isSupported: isPinnedMajor, candidates, probe: cachedProbe }) ||
+    findCompatibleNode({ isSupported: isSupportedSystemNode, candidates, probe: cachedProbe }) ||
+    findCompatibleNode({ isSupported: () => true, candidates, probe: cachedProbe })
   );
 }
 
@@ -227,6 +377,15 @@ function pinnedMiseTools(cwd) {
   return tools;
 }
 
+export function readPinnedMiseTools(cwd = process.cwd()) {
+  const tools = pinnedMiseTools(cwd);
+  return {
+    node: (tools.node ?? "").replace(/^v/, ""),
+    bun: (tools.bun ?? "").replace(/^v/, ""),
+    foundry: (tools.foundry ?? "").replace(/^v/, ""),
+  };
+}
+
 const EXACT_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 
 /**
@@ -238,6 +397,18 @@ export function readPinnedNodeVersion(cwd = process.cwd()) {
   const pinned = (pinnedMiseTools(cwd).node ?? "").replace(/^v/, "");
   if (!EXACT_VERSION_PATTERN.test(pinned)) {
     throw new Error(".mise.toml must pin Node to an exact x.y.z version");
+  }
+  return pinned;
+}
+
+/**
+ * The exact Bun version `.mise.toml` pins. CI and packageManager enforce this
+ * exact release so lockfiles and contract tooling stay aligned.
+ */
+export function readPinnedBunVersion(cwd = process.cwd()) {
+  const pinned = (pinnedMiseTools(cwd).bun ?? "").replace(/^v/, "");
+  if (!EXACT_VERSION_PATTERN.test(pinned)) {
+    throw new Error(".mise.toml must pin Bun to an exact x.y.z version");
   }
   return pinned;
 }
@@ -267,6 +438,13 @@ function isAtLeastVersion(version, floor) {
   return patch >= floorPatch;
 }
 
+export function isAcceptedNodeVersion(version, { pinned, minimum } = {}) {
+  if (!version || !pinned) return false;
+  const major = majorVersion(version);
+  const pinnedMajor = majorVersion(pinned);
+  return major !== null && pinnedMajor !== null && major === pinnedMajor && isAtLeastVersion(version, minimum);
+}
+
 /**
  * The first `node` on PATH, skipping the shim Bun injects into a `bun run`
  * child. `process.versions.node` cannot answer this: under `bun run` the
@@ -294,6 +472,24 @@ function firstNodeOnPath({ env, probe, exists }) {
   return { path: "", version: "" };
 }
 
+function firstBunOnPath({ env, probe, exists }) {
+  const executable = bunExecutableName();
+  // On POSIX an explicit empty slot means the working directory. An unset PATH has no slots.
+  for (const entry of env.PATH?.split(path.delimiter) ?? []) {
+    if (!entry && process.platform === "win32") continue;
+    const candidate = path.resolve(entry, executable);
+    if (!exists(candidate)) continue;
+    let version = "";
+    try {
+      version = probe(candidate);
+    } catch {
+      version = "";
+    }
+    return { path: candidate, version };
+  }
+  return { path: "", version: "" };
+}
+
 /**
  * Where mise keeps the Node this repository pins, most specific first. The
  * repair worth suggesting is the pinned toolchain, so this deliberately does
@@ -304,6 +500,15 @@ function pinnedNodeCandidates(pinned, env) {
   const miseData = miseDataDirectory(env);
   return [
     path.join(miseData, "installs/node", pinned, "bin", executable),
+    path.join(miseData, "shims", executable),
+  ];
+}
+
+function pinnedBunCandidates(pinned, env) {
+  const executable = bunExecutableName();
+  const miseData = miseDataDirectory(env);
+  return [
+    path.join(miseData, "installs/bun", pinned, "bin", executable),
     path.join(miseData, "shims", executable),
   ];
 }
@@ -325,19 +530,20 @@ export function inspectPinnedNode({
   env = process.env,
   bunRuntime = process.versions.bun ?? "",
   interpreterNode = process.versions.node ?? "",
+  checkPath = false,
   probe = probeNodeVersion,
   exists = executableExists,
 } = {}) {
   const pinnedMajor = majorVersion(pinned);
   // Outside Bun the interpreter running this script is the `node` the machine
   // resolved for it, so read it directly: no probe is cheaper or more accurate.
-  // Under `bun run` the interpreter is Bun and its Node version is an
-  // emulation, so walk PATH for the Node that `node scripts/...` will run.
-  const detected = bunRuntime
+  // Under `bun run` (or when inspecting a candidate PATH explicitly) walk PATH
+  // for the Node that `node scripts/...` will run.
+  const detected = checkPath || bunRuntime
     ? firstNodeOnPath({ env, probe, exists })
     : { path: "", version: interpreterNode };
   const major = majorVersion(detected.version);
-  const accepted = (version) => majorVersion(version) === pinnedMajor && isAtLeastVersion(version, minimum);
+  const accepted = (version) => isAcceptedNodeVersion(version, { pinned, minimum });
   const state = major === null ? "unknown" : accepted(detected.version) ? "matched" : "mismatched";
 
   const installed = state === "matched"
@@ -371,45 +577,176 @@ export function inspectPinnedNode({
         : `Install Node ${pinnedMajor}: run mise install from the repository root, or install ${pinned} from nodejs.org.`,
     // `bun run` scripts execute under Bun's node shim, so name the interpreter
     // whose reported version this check deliberately ignored.
-    runtimeNote: bunRuntime
+    runtimeNote: !checkPath && bunRuntime
       ? `Bun ${bunRuntime} ran this check and emulates Node ${interpreterNode}; the pinned-Node check reads PATH instead.`
       : "",
   };
 }
 
-function matchingToolchainPathEntries(node, cwd) {
+/**
+ * Compare the first `bun` on PATH against the exact version `.mise.toml` pins.
+ */
+export function inspectPinnedBun({
+  pinned,
+  env = process.env,
+  probe = probeBunVersion,
+  exists = executableExists,
+} = {}) {
+  const detected = firstBunOnPath({ env, probe, exists });
+  const normalizedVersion = detected.version.replace(/^v/, "").trim();
+  const hasVersion = EXACT_VERSION_PATTERN.test(normalizedVersion);
+  const state = !hasVersion ? "unknown" : normalizedVersion === pinned ? "matched" : "mismatched";
+
+  let installed = "";
+  if (state !== "matched") {
+    for (const candidate of pinnedBunCandidates(pinned, env)) {
+      if (!exists(candidate)) continue;
+      let version = "";
+      try {
+        version = probe(candidate).replace(/^v/, "").trim();
+      } catch {
+        continue;
+      }
+      if (version === pinned) {
+        installed = candidate;
+        break;
+      }
+    }
+  } else {
+    installed = detected.path;
+  }
+
+  const where = detected.path ? ` at ${detected.path}` : "";
+  return {
+    state,
+    pinned,
+    version: normalizedVersion,
+    path: detected.path,
+    detail: state === "matched"
+      ? `${normalizedVersion}${where}; .mise.toml pins ${pinned}.`
+      : state === "mismatched"
+        ? `${normalizedVersion}${where}; .mise.toml pins ${pinned}.`
+        : detected.path
+          ? `Bun at ${detected.path} answered no version; .mise.toml pins ${pinned}.`
+          : `No Bun on PATH; .mise.toml pins ${pinned}.`,
+    fix: state === "matched"
+      ? ""
+      : installed
+        ? `Put the pinned Bun first on PATH: export PATH="${path.dirname(installed)}:$PATH" (or run with mise exec -- <command>).`
+        : `Install Bun ${pinned} from .mise.toml: run mise install from the repository root, or run with mise exec -- <command>.`,
+  };
+}
+
+export function assertPinnedBun({
+  cwd = process.cwd(),
+  env = process.env,
+  required = false,
+  probe = probeBunVersion,
+  exists = executableExists,
+} = {}) {
+  const pinned = readPinnedBunVersion(cwd);
+  const inspection = inspectPinnedBun({ pinned, env, probe, exists });
+  if (inspection.state === "matched") {
+    return { ok: true, skipped: false, message: "", ...inspection };
+  }
+  if (inspection.state === "unknown" && !inspection.path && !required) {
+    return { ok: true, skipped: true, message: "", ...inspection };
+  }
+  const message = inspection.state === "mismatched"
+    ? `Bun ${inspection.version} does not match .mise.toml (pins Bun ${pinned}). ${inspection.fix}`
+    : `${inspection.detail} ${inspection.fix}`;
+  return { ok: false, skipped: false, message, ...inspection };
+}
+
+export function pinnedToolchainPathEntries({
+  cwd = process.cwd(),
+  env = process.env,
+  node = "",
+  exists = executableExists,
+  includeShimsFallback = false,
+} = {}) {
   const entries = [];
-  const tools = pinnedMiseTools(cwd);
-  const miseData = miseDataDirectory();
+  const tools = readPinnedMiseTools(cwd);
+  const miseData = miseDataDirectory(env);
+  let missingPinnedInstall = false;
+
   if (tools.bun) {
-    const bun = path.join(miseData, "installs/bun", tools.bun, "bin", "bun");
-    if (executableExists(bun)) entries.push(path.dirname(bun));
+    const bun = path.join(miseData, "installs/bun", tools.bun, "bin", bunExecutableName());
+    if (exists(bun)) entries.push(path.dirname(bun));
+    else missingPinnedInstall = true;
   }
   if (tools.foundry) {
+    let foundFoundry = false;
     for (const forge of [
       path.join(miseData, "installs/foundry", tools.foundry, "forge"),
       path.join(miseData, "installs/foundry", tools.foundry, "bin", "forge"),
     ]) {
-      if (!executableExists(forge)) continue;
+      if (!exists(forge)) continue;
       entries.push(path.dirname(forge));
+      foundFoundry = true;
       break;
     }
+    if (!foundFoundry) missingPinnedInstall = true;
   }
-  entries.push(path.dirname(node));
-  return entries;
+  if (node) {
+    entries.push(path.dirname(node));
+  } else if (tools.node) {
+    const pinnedNode = path.join(miseData, "installs/node", tools.node, "bin", nodeExecutableName());
+    if (exists(pinnedNode)) entries.push(path.dirname(pinnedNode));
+    else missingPinnedInstall = true;
+  }
+
+  if (includeShimsFallback && missingPinnedInstall) {
+    const shimsDir = path.join(miseData, "shims");
+    if (exists(path.join(shimsDir, nodeExecutableName())) || exists(path.join(shimsDir, bunExecutableName()))) {
+      entries.push(shimsDir);
+    }
+  }
+
+  return [...new Set(entries)];
 }
 
-function reexecEnvironment(node, cwd, sentinel) {
+export function withPinnedToolchainEnv({
+  cwd = process.cwd(),
+  env = process.env,
+  node = "",
+  stripBunNodeShims = false,
+  preserveDevMachineFirst = false,
+  includeShimsFallback = false,
+  exists = executableExists,
+} = {}) {
+  const pinnedEntries = pinnedToolchainPathEntries({
+    cwd,
+    env,
+    node,
+    exists,
+    includeShimsFallback,
+  });
+  const currentEntries = (env.PATH || "")
+    .split(path.delimiter)
+    .filter(Boolean)
+    .filter((entry) => !stripBunNodeShims || !entry.includes("bun-node"));
+
+  const devMachineEntries = preserveDevMachineFirst
+    ? currentEntries.filter((entry) => isDevMachineBinDirectory(entry))
+    : [];
   const pathEntries = [
-    ...matchingToolchainPathEntries(node, cwd),
-    ...(process.env.PATH || "").split(path.delimiter),
-  ].filter(Boolean);
+    ...devMachineEntries,
+    ...pinnedEntries,
+    ...currentEntries,
+  ];
   return {
-    ...process.env,
-    [sentinel]: "1",
-    NODE: node,
-    npm_node_execpath: node,
+    ...env,
+    ...(node ? { NODE: node, npm_node_execpath: node } : {}),
     PATH: [...new Set(pathEntries)].join(path.delimiter),
+  };
+}
+
+function reexecEnvironment(node, cwd, sentinel, extraEnv = {}) {
+  return {
+    ...withPinnedToolchainEnv({ cwd, env: process.env, node }),
+    ...extraEnv,
+    [sentinel]: "1",
   };
 }
 
@@ -417,21 +754,31 @@ export function reexecUnderCompatibleNodeIfNeeded({
   scriptPath,
   sentinel,
   cwd,
+  configRoot = cwd,
   isSupported = isSupportedSystemNode,
   spawn = spawnSync,
   exit = (code) => process.exit(code),
   candidates,
   probe,
   exists,
+  onProbeFailure,
+  extraEnv,
 }) {
   if (process.env[sentinel] === "1") return false;
   if (!process.versions.bun && isSupported(process.versions.node || "")) return false;
 
-  const compatibleNode = findCompatibleNode({ isSupported, candidates, probe, exists });
+  const compatibleNode = findCompatibleNode({
+    isSupported,
+    candidates,
+    cwd: configRoot,
+    probe,
+    exists,
+    onProbeFailure,
+  });
   if (!compatibleNode) return false;
   const result = spawn(compatibleNode, [scriptPath, ...process.argv.slice(2)], {
     cwd,
-    env: reexecEnvironment(compatibleNode, cwd, sentinel),
+    env: reexecEnvironment(compatibleNode, configRoot, sentinel, extraEnv),
     stdio: "inherit",
   });
   if (result.error) return false;
@@ -450,13 +797,20 @@ export function reexecUnderCompatibleNodeIfNeeded({
  *   - sentinel:  env-var name to set on re-exec (e.g. "GREEN_GOODS_E2E_NODE_REEXEC")
  *   - cwd:       working directory for the spawned child (usually the project root)
  */
-export function reexecUnderSystemNodeIfNeeded({ scriptPath, sentinel, cwd }) {
+export function reexecUnderSystemNodeIfNeeded({
+  scriptPath,
+  sentinel,
+  cwd,
+  configRoot = cwd,
+  onProbeFailure,
+  extraEnv,
+}) {
   if (!process.versions.bun || process.env[sentinel] === "1") return;
-  const systemNode = findSystemNode();
+  const systemNode = findSystemNode({ cwd: configRoot, onProbeFailure });
   if (!systemNode) return;
   const result = spawnSync(systemNode, [scriptPath, ...process.argv.slice(2)], {
     cwd,
-    env: reexecEnvironment(systemNode, cwd, sentinel),
+    env: reexecEnvironment(systemNode, configRoot, sentinel, extraEnv),
     stdio: "inherit",
   });
   if (result.error) return;
@@ -866,14 +1220,32 @@ export async function waitForService({ urls, deadlineMs, perAttemptMs = 2500, ga
   return { ok: false, attempts: attempts.slice(-urls.length) };
 }
 
+// Older installs use the postinstall shim. Check the local ESM target directly:
+// Bun's CommonJS resolver can miss an import-only export, and a parent checkout
+// can otherwise mask a missing package. Never execute dependency code in setup.
+function hasMultiformatsBasics(root) {
+  const pkg = path.resolve(root, "node_modules/multiformats");
+  try {
+    if (existsSync(path.join(pkg, "basics.js"))) return statSync(path.join(pkg, "basics.js")).isFile();
+    const manifest = JSON.parse(readFileSync(path.join(pkg, "package.json"), "utf8"));
+    const entry = manifest.exports?.["./basics"];
+    const target = typeof entry === "string" ? entry : entry?.import ?? entry?.default;
+    if (typeof target !== "string" || !target.startsWith("./")) return false;
+    const file = realpathSync(path.join(pkg, target));
+    return file.startsWith(realpathSync(pkg) + path.sep) && statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** Markers required by the existing setup workflow; never installs or repairs dependencies. */
 export function dependencyReadiness(root = process.cwd()) {
   const requiredPaths = [
     "node_modules/.bun",
     "node_modules/.bin/turbo",
     "node_modules/.bin/oxlint",
-    "node_modules/multiformats/basics.js",
   ];
   const missing = requiredPaths.filter((entry) => !existsSync(path.join(root, entry)));
+  if (!hasMultiformatsBasics(root)) missing.push("multiformats/basics");
   return { ready: missing.length === 0, missing };
 }

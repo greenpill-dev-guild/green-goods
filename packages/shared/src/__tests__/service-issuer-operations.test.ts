@@ -1013,6 +1013,20 @@ describe("member-owned service operations", () => {
     await expect(ops.execute(review)).rejects.toThrow("bounded window");
     expect(f.state.broadcast).toBe(0);
   });
+  it("keeps a contradictory pending revocation unresolved after an approval receipt", async () => {
+    const f = fixture();
+    f.state.pending = true;
+    const ops = f.create();
+    await ops.execute(await ops.review(f.actor, { kind: "approveReserve", amount: 40n }));
+    const pending = ops.pending(f.actor)!;
+    const contradictory = { kind: "revokeReserve", amount: 40n } as const;
+    pending.review.action = contradictory;
+    pending.review.fingerprint = issuerReviewFingerprint(pending.review);
+    createIssuerPendingStore(() => f.storage).save(pending);
+    await expect(ops.reconcile(f.actor)).rejects.toThrow(/revocation|receipt effect/i);
+    expect(ops.pending(f.actor)).not.toBeNull();
+    expect(f.state.broadcast).toBe(1);
+  });
   it("confirms exact finite approval even when earned distribution consumed it before reconciliation", async () => {
     const f = fixture();
     f.state.pending = true;
@@ -1697,6 +1711,32 @@ describe("member-owned service operations", () => {
     );
     await ops.execute(await ops.review(f.actor, { kind: "configureReserve", enabled: true }));
     expect(f.state.enabled).toBe(true);
+  });
+  it.each([
+    { kind: "approveReserve" },
+    { kind: "approveExchange" },
+    { kind: "revokeReserve", amount: 10n },
+    { kind: "revokeExchange", amount: 10n },
+  ])("rejects an amount inconsistent with $kind before review", async (action) => {
+    const f = fixture();
+    await expect(f.create().review(f.actor, action as ServiceIssuerAction)).rejects.toThrow(
+      /approval|revocation/i
+    );
+    expect(f.state.broadcast).toBe(0);
+  });
+  it("revokes only the selected allowance and requires a fresh review after a change", async () => {
+    const f = fixture();
+    f.state.reserve = 20n;
+    f.state.pool = 10n;
+    const ops = f.create();
+    const review = await ops.review(f.actor, { kind: "revokeExchange" });
+    f.state.pool = 5n;
+    await expect(ops.execute(review)).rejects.toThrow("changed");
+    expect(f.state.broadcast).toBe(0);
+    await ops.execute(await ops.review(f.actor, { kind: "revokeExchange" }));
+    expect(f.state.pool).toBe(0n);
+    expect(f.state.reserve).toBe(20n);
+    expect(f.state.broadcast).toBe(1);
   });
   it("requires an explicit revoke action instead of a zero-sized approval", async () => {
     const f = fixture();

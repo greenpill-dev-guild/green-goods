@@ -43,7 +43,8 @@ export function PublicGardenMeta({ garden, className }: PublicGardenMetaProps) {
       ),
     },
   ];
-  if (garden.lastActivityAt > 0) {
+  // For a newly listed garden, the fallback date is its creation, not a submission.
+  if (garden.actionCount > 0 && garden.lastActivityAt > 0) {
     record.push({
       label: formatMessage(
         { id: "public.gardens.latestWork", defaultMessage: "Latest {date}" },

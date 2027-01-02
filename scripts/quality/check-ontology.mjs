@@ -142,35 +142,294 @@ export function sourceContainsSymbol(source, symbol) {
   return new RegExp(`(?<![\\w$])${escapeRegExp(symbol)}(?![\\w$])`).test(stripCode(source));
 }
 
-function maskNonCode(source, { lineComment = "//", preserveStrings = false } = {}) {
+// Whether the file has a test of this name: a Foundry test function, or a plain `it` or `test` with this
+// exact title. `it.skip` does not match, because a skipped test proves nothing. A test skipped another way,
+// or run only with a flag or an RPC, still matches: the source alone does not show that.
+//
+// The declaration has to be code that starts its own line, so a sample in a string or a comment does not count.
+// Nothing counts in a file the reader is unsure of, and `unsure` says where that was.
+function findTest(file, source, name) {
+  const language = file.endsWith(".sol") ? "solidity" : /\.[cm]?ts$/.test(file) ? "ts" : "tsx";
+  const { tokens, unsure } = readSource(source, language);
+  if (unsure !== null) return { found: false, unsure };
+  const code = tokens.filter(({ kind }) => kind !== "comment");
+  const text = (index) => (code[index] ? source.slice(code[index].start, code[index].end) : "");
+  if (language === "solidity") {
+    const found = /^(?:test|invariant)/.test(name) && code.some(({ opensLine }, index) =>
+      opensLine && text(index) === "function" && text(index + 1) === name && text(index + 2) === "(");
+    return { found, unsure };
+  }
+  // The literal must be the whole first argument. A prefix in a concatenation is not the title.
+  const found = code.some(({ opensLine }, index) =>
+    opensLine && /^(?:it|test)$/.test(text(index)) && !/^\??\.$/.test(text(index - 1)) && text(index + 1) === "(" &&
+    text(index + 3) === "," && code[index + 2].kind === "literal" && decodeLiteral(text(index + 2)) === name);
+  return { found, unsure };
+}
+
+const CONTROL_ESCAPES = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" };
+
+// The text a JavaScript string or template stands for, or null when it is neither or the source does not
+// settle it: a template with a substitution, or an escape the language refuses.
+function decodeLiteral(literal) {
+  const quote = literal[0];
+  if (!["'", '"', "`"].includes(quote)) return null;
+  let settled = true;
+  // However the file ends its lines, a template reads each ending as \n.
+  const text = literal.slice(1, -1).replace(/\r\n?/g, "\n").replace(
+    /\\(?:u\{([\da-fA-F]+)\}|u([\da-fA-F]{4})|x([\da-fA-F]{2})|(0(?!\d)|[^\dux]))|\\[^]|\$\{/g,
+    (match, braced, unicode, hex, other) => {
+      // A backslash before a line break continues the line and adds nothing.
+      if (other !== undefined) return /[\n\u2028\u2029]/.test(other) ? "" : (CONTROL_ESCAPES[other] ?? other);
+      const codePoint = Number.parseInt(braced ?? unicode ?? hex, 16);
+      if (codePoint <= 0x10ffff) return String.fromCodePoint(codePoint);
+      if (match !== "${" || quote === "`") settled = false;
+      return match;
+    },
+  );
+  return settled ? text : null;
+}
+
+function maskNonCode(source, { language = "tsx", preserveStrings = false } = {}) {
   const masked = source.split("");
-  for (let index = 0; index < source.length; index += 1) {
-    let end = index;
-    let literal = false;
-    if (source.startsWith(lineComment, index)) {
-      end = source.indexOf("\n", index);
-      if (end === -1) end = source.length;
-    } else if (source.startsWith("/*", index)) {
-      end = source.indexOf("*/", index + 2);
-      end = end === -1 ? source.length : end + 2;
-    } else if (source.startsWith('"""', index)) {
-      literal = true;
-      end = source.indexOf('"""', index + 3);
-      while (end !== -1 && source[end - 1] === "\\") end = source.indexOf('"""', end + 3);
-      end = end === -1 ? source.length : end + 3;
-    } else if ('"\'`'.includes(source[index])) {
-      literal = true;
-      end = skipQuoted(source, index) + 1;
+  for (const { kind, start, end } of readSource(source, language).tokens) {
+    if (kind === "code" || (kind === "literal" && preserveStrings)) continue;
+    for (let cursor = start; cursor < end; cursor += 1) {
+      if (masked[cursor] !== "\n") masked[cursor] = " ";
     }
-    if (end === index) continue;
-    if (!literal || !preserveStrings) {
-      for (let cursor = index; cursor < Math.min(end, source.length); cursor += 1) {
-        if (masked[cursor] !== "\n") masked[cursor] = " ";
-      }
-    }
-    index = end - 1;
   }
   return masked.join("");
+}
+
+// What each token looks like. A string or a pattern closes on its own line, and `#!` can only open a file.
+const COMMENT = /\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|(?<![^])#!.*/y;
+const GRAPHQL_COMMENT = /#.*/y;
+const GRAPHQL_BLOCK_STRING = /"""(?:\\"""|[^])*?"""/y;
+const QUOTED = /(["'])(?:\\(?:\r\n|[^])|(?!\1)[^\\\n\r])*\1/y;
+const PATTERN = /\/(?![*/])(?:\\.|\[(?:\\.|(?![\]\\]).)*\]|(?![/[\\]).)+\/[\w$]*/y;
+const NUMBER = /\d\w*\.?\w*/y;
+const WORD = /[#@]?(?:[\p{ID_Continue}$\u200c\u200d]|\\u(?:[\da-fA-F]{4}|\{[\da-fA-F]+\}))+/uy;
+const MARK = /=>|<<|\+\+|--|!==?|\.{3}|\?\.(?!\d)|[^]/uy;
+const TAG_WORD = /[\p{ID_Continue}$-]+/uy;
+// How TypeScript tells the type parameters of a function from a tag, in a file that can hold both.
+const TYPE_PARAMETERS = /<\s*(?:const\s+)?[\p{ID_Continue}$]+\s*(?:[,=]|extends\s|>\s*\()/uy;
+
+const CLOSED_BY = { "(": ")", "[": "]", "{": "}" };
+const TAKES_STATEMENT = new Set(["if", "while", "for", "with", "switch", "catch"]); // after its parentheses
+const BEFORE_STATEMENT = new Set(["else", "do", "try", "finally", "catch", "break", "continue", "debugger"]);
+const BEFORE_VALUE = new Set(["return", "typeof", "case", "throw", "in", "instanceof", "new", "delete", "extends", "default"]);
+// Two of these are names in older scripts, and the third is also a type.
+const BEFORE_EITHER = new Set(["await", "yield", "void"]);
+
+// Splits source into comments, literals and pieces of code, in order.
+//
+// In JavaScript a slash divides after a value and opens a pattern where a value is due. Read one of them the
+// wrong way and the quotes after it pair up wrong, so a sample can come out as code and code as a string. So
+// this keeps track of the brackets and of what can come next. Where that is not enough, `unsure` is the
+// first place with two possible readings, or with something no valid file has.
+//
+// The language is "ts", "solidity", "graphql", or "tsx" for any script that can hold JSX.
+function readSource(source, language) {
+  const tokens = [];
+  let unsure = null;
+  const doubt = (index) => { unsure ??= index; };
+  const add = (kind, start, end, opensLine = false) => { tokens.push({ kind, start, end, opensLine }); };
+  // Where the pattern ends if it matches at `index`, or null.
+  const after = (pattern, index) => {
+    pattern.lastIndex = index;
+    return pattern.test(source) ? pattern.lastIndex : null;
+  };
+
+  // Reads to the end of the file, or to what closes the code: the brace of a substitution or a JSX expression,
+  // or the `>` of a tag's type arguments, where every `<` opens a bracket too.
+  function readCode(from, closer = "") {
+    const brackets = [];
+    // What can come next: the start of a "statement", a "value", or an "operator" because a value just ended.
+    // "either" is a value or an operator, and the tokens alone do not say which.
+    let next = closer === "" ? "statement" : "value";
+    let previous = "";
+    let opensLine = closer === "";
+    let index = from;
+    while (index < source.length) {
+      const start = index;
+      const space = after(/\s+/y, start);
+      const comment = space === null ? after(language === "graphql" ? GRAPHQL_COMMENT : COMMENT, start) : null;
+      if (space !== null || comment !== null) {
+        index = space ?? comment;
+        if (comment !== null) add("comment", start, index);
+        opensLine ||= /[\n\r\u2028\u2029]/.test(source.slice(start, index));
+        continue;
+      }
+
+      // Whether a value has to start here, or only could: a type can end at its line without a semicolon.
+      const isDue = next === "value" || next === "statement";
+      const isPossible = isDue || next === "either" || opensLine;
+      const literal = readLiteral(start, isDue, isPossible);
+      const element = literal === null && isPossible ? readElement(start, isDue) : null;
+      if (literal !== null || element !== null) {
+        if (literal !== null) add("literal", start, literal, opensLine);
+        else if (!isDue) doubt(start);
+        index = literal ?? element;
+        [next, previous, opensLine] = ["operator", "", false];
+        continue;
+      }
+
+      const word = after(NUMBER, start) ?? after(WORD, start);
+      index = word ?? after(MARK, start);
+      add("code", start, index, opensLine);
+      const text = source.slice(start, index);
+      const bracket = brackets.at(-1);
+      if (word !== null) {
+        const isProperty = previous === "." || previous === "?.";
+        // In `for (const of of list)` the first is a name.
+        const isLoopOf = text === "of" && bracket?.after === "for" && /^(?:operator|either)$/.test(next) && !/^(?:const|let|var)$/.test(previous);
+        if (isProperty) next = "operator";
+        else if (BEFORE_EITHER.has(text)) next = "either";
+        else if (BEFORE_STATEMENT.has(text)) next = "statement";
+        else next = BEFORE_VALUE.has(text) || isLoopOf ? "value" : "operator";
+        // `for await (` is still a `for`, and a property named `if` is no `if`.
+        if (previous !== "for" || text !== "await") previous = isProperty ? "" : text;
+      } else {
+        const closedBy = text === "<" && closer === ">" ? ">" : CLOSED_BY[text];
+        if (closedBy !== undefined) {
+          let then = "operator";
+          if (text === "(" && TAKES_STATEMENT.has(previous)) then = "statement";
+          if (text === "{") {
+            // A block, or else an object, unless a word, a colon or a new line leaves room for both.
+            if (next === "statement" || previous === "=>") then = "statement";
+            else if (next !== "value" || opensLine || /^[:\w]/.test(previous)) then = "either";
+          }
+          brackets.push({ closedBy, after: previous, then });
+          next = text === "{" ? "statement" : "value";
+        } else if (")]}".includes(text) || (text === ">" && closer === ">")) {
+          if (bracket === undefined && text === closer) return index;
+          if (bracket?.closedBy !== text) doubt(start);
+          next = brackets.pop()?.then ?? "either";
+        } else if (text === ";") next = bracket?.closedBy === ")" ? "value" : "statement";
+        else if (text === "." || text === "?.") next = "operator";
+        else if (text === ">") next = "either"; // it compares, or it closes a type
+        // After a value and on its line these belong to that value. Anywhere else they start one.
+        else if (!["++", "--", "!"].includes(text) || opensLine || next === "statement") next = "value";
+        // Scripts that are not modules take these for comments.
+        if (source.startsWith("<!--", start) || (opensLine && source.startsWith("-->", start))) doubt(start);
+        previous = text;
+      }
+      opensLine = false;
+    }
+    if (closer !== "" || brackets.length > 0) doubt(source.length);
+    return source.length;
+  }
+
+  // Where the string, template or pattern at `start` ends, or null when there is none.
+  function readLiteral(start, isDue, isPossible) {
+    const character = source[start];
+    if (character === '"' || (character === "'" && language !== "graphql")) {
+      const end = (language === "graphql" ? after(GRAPHQL_BLOCK_STRING, start) : null) ?? after(QUOTED, start);
+      if (end === null) doubt(start);
+      return end;
+    }
+    if (language === "solidity" || language === "graphql") return null;
+    if (character === "`") return readTemplate(start);
+    if (character !== "/") return null;
+    const end = after(PATTERN, start);
+    // A slash opens a pattern where a value is due, and divides where none is possible.
+    if (isDue ? end === null : isPossible && end !== null) doubt(start);
+    return isDue ? end : null;
+  }
+
+  // A template can hold code, and that code can hold another template. All of it is one literal.
+  function readTemplate(start) {
+    const before = tokens.length;
+    let index = start + 1;
+    while (index < source.length && source[index] !== "`") {
+      if (source[index] === "\\") index += 2;
+      else if (source.startsWith("${", index)) index = readCode(index + 2, "}");
+      else index += 1;
+    }
+    tokens.length = before;
+    if (index >= source.length) doubt(start);
+    return Math.min(index + 1, source.length);
+  }
+
+  // Where the JSX element at `start` ends, or null when there is none. Type parameters look like a tag at first,
+  // but never read as an element, because page text cannot hold the `>` or `}` that follows them.
+  function readElement(start, isDue) {
+    if (language !== "tsx" || source[start] !== "<") return null;
+    const before = { length: tokens.length, unsure };
+    const end = readTag(start);
+    if (end !== null) return end;
+    [tokens.length, unsure] = [before.length, before.unsure];
+    if (isDue && after(TYPE_PARAMETERS, start) === null) doubt(start);
+    return null;
+  }
+
+  function readTag(start) {
+    add("code", start, start + 1);
+    let [name, index] = readTagName(start + 1);
+    if (source[index] === "<") index = skipBlank(readCode(index + 1, ">"));
+    while (source[index] !== ">") {
+      // An attribute has no escapes, and can run over several lines.
+      const quoted = after(/"[^"]*"|'[^']*'/y, index);
+      if (quoted !== null) add("literal", index, quoted);
+      if (source[index] === "/") {
+        index = skipBlank(index + 1);
+        return source[index] === ">" ? index + 1 : null;
+      }
+      if (source[index] === "{") index = readCode(index + 1, "}");
+      else if (source[index] === "<") index = readTag(index);
+      else index = quoted ?? after(/[\p{ID_Continue}$:-]+|=/uy, index);
+      if (index === null) return null;
+      index = skipBlank(index);
+    }
+    index += 1;
+    for (;;) {
+      const text = after(/[^<>{}]+/y, index);
+      if (text !== null) add("literal", index, text);
+      index = text ?? index;
+      if (source[index] === "{") index = readCode(index + 1, "}");
+      else if (source[index] !== "<") return null;
+      else {
+        const before = tokens.length;
+        const slash = skipBlank(index + 1);
+        if (source[slash] === "/") {
+          // Babel takes `<//` for a comment after the `<`, and TypeScript for a comment after `</`.
+          if (source.startsWith("<//", index)) doubt(index);
+          const [closingName, end] = readTagName(slash + 1);
+          return closingName === name && source[end] === ">" ? end + 1 : null;
+        }
+        tokens.length = before;
+        index = readTag(index);
+      }
+      if (index === null) return null;
+    }
+  }
+
+  // A tag's name, and where the next thing in the tag starts. Spaces and comments can surround its dots.
+  function readTagName(start) {
+    let name = "";
+    let index = skipBlank(start);
+    let end = after(TAG_WORD, index);
+    while (end !== null) {
+      name += source.slice(index, end);
+      index = skipBlank(end);
+      end = after(/[.:]$/.test(name) ? TAG_WORD : /[.:]/y, index); // another word is an attribute
+    }
+    return [name, index];
+  }
+
+  // Passes the spaces and comments inside a tag.
+  function skipBlank(start) {
+    let index = start;
+    for (;;) {
+      const comment = after(COMMENT, index);
+      if (comment !== null) add("comment", index, comment);
+      const end = comment ?? after(/\s+/y, index);
+      if (end === null) return index;
+      index = end;
+    }
+  }
+
+  readCode(0);
+  return { tokens, unsure };
 }
 
 export function checkEntityAnchorSymbols(ontology, sourceOf) {
@@ -188,7 +447,7 @@ export function checkEntityAnchorSymbols(ontology, sourceOf) {
       const source = sourceOf(anchor.file);
       if (source === null) continue; // sourceOf records missing-file infrastructure failures.
       checked += 1;
-      const code = maskNonCode(source, { lineComment: anchor.layer === "indexer" ? "#" : "//" });
+      const code = maskNonCode(source, { language: { indexer: "graphql", solidity: "solidity" }[anchor.layer] });
       const declaration = anchor.layer === "indexer" ? "type" : anchor.kind === "value"
         ? "(?:function|const|let)" : "(?:interface|type|class|enum|contract|struct|library)";
       const body = anchor.layer === "indexer" ? "(?=\\s*(?:\\{|@|implements\\b))"
@@ -710,6 +969,10 @@ export function collectAnchorFiles(ontology) {
   for (const constraint of ontology.constraints) {
     if (constraint.spec_source) files.add(constraint.spec_source);
     for (const anchor of constraint.enforced_at) files.add(anchor.file);
+    // checkRuleProof explains a malformed list, so this only has to survive one.
+    if (Array.isArray(constraint.tested_by)) {
+      for (const entry of constraint.tested_by) if (typeof entry?.file === "string") files.add(entry.file);
+    }
     for (const hole of constraint.holes) for (const anchor of hole.anchors) files.add(anchor.file);
   }
   for (const machine of ontology.state_machines) {
@@ -723,6 +986,56 @@ export function collectAnchorFiles(ontology) {
     if ((ontology.declared_terms ?? []).some((term) => term.id === mirror.term)) files.add(mirror.file);
   }
   return files;
+}
+
+// A rule can name the tests that prove it. Each one has to be there.
+export function checkRuleTests(ontology, sourceOf) {
+  const errors = [];
+  let checked = 0;
+  for (const constraint of ontology.constraints) {
+    for (const { file, test } of constraint.tested_by ?? []) {
+      checked += 1;
+      const source = sourceOf(file);
+      if (source === null) continue; // sourceOf records missing-file infrastructure failures.
+      const { found, unsure } = findTest(file, source, test);
+      if (found) continue;
+      errors.push(unsure === null
+        ? `[rule-test] constraint "${constraint.id}" names a test the gate cannot find in ${file}: ${test}`
+        : `[rule-test] constraint "${constraint.id}" names a test in ${file}, but the gate cannot tell code from text at line ${source.slice(0, unsure).split("\n").length}: ${test}`);
+    }
+  }
+  return { errors, checked };
+}
+
+// A rule counts as checked once it names its test. It then also says where it applies, and points at
+// the symbol that enforces it, because nothing notices when line numbers move.
+function checkRuleProof(constraint, layers, errors) {
+  const { tested_by: tests, applies_to: appliesTo } = constraint;
+  if (tests === undefined && appliesTo === undefined) return;
+  const label = `constraint ${constraint.id}`;
+  if (constraint.source_status === "specified") errors.push(`${label}: a rule nobody has built cannot name a test`);
+  if (tests === undefined || appliesTo === undefined) {
+    errors.push(`${label}: tested_by and applies_to go together`);
+    return;
+  }
+  const isText = (value) => typeof value === "string" && value.trim() !== "";
+  if (!Array.isArray(tests) || !tests.length || !tests.every((entry) => isText(entry?.file) && isText(entry?.test))) {
+    errors.push(`${label}: tested_by must name at least one test, each with a file and a test name`);
+    return;
+  }
+  if (!Array.isArray(appliesTo) || !appliesTo.length) errors.push(`${label}: applies_to must name at least one layer`);
+  else {
+    for (const layer of appliesTo) {
+      if (!layers.has(layer)) errors.push(`${label}: applies_to "${layer}" is not a value of the layer term`);
+    }
+    if (tests.some(({ file }) => file.endsWith(".sol")) && !appliesTo.includes("public-chain")) {
+      errors.push(`${label}: a rule proved by a contract test applies to the public-chain layer`);
+    }
+  }
+  if (!constraint.enforced_at.length) errors.push(`${label}: a rule that names its test must say which symbol enforces it`);
+  for (const anchor of constraint.enforced_at) {
+    if (!anchor.symbol) errors.push(`${label}: a rule that names its test needs a symbol for ${anchor.file}, not line numbers`);
+  }
 }
 
 export function collectPlannedAnchors(ontology) {
@@ -1821,7 +2134,10 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
   }
 
+  const layerTerm = (ontology.declared_terms ?? []).find((term) => term.id === "layer");
+  const layers = new Set((layerTerm?.members ?? []).map((member) => member.id));
   for (const constraint of ontology.constraints) {
+    checkRuleProof(constraint, layers, errors);
     if (constraint.source_status === "specified") {
       if (!constraint.spec_source) {
         errors.push(`constraint ${constraint.id}: specified source requires spec_source`);
@@ -2155,7 +2471,7 @@ export function checkDomainDocumentation(ontology, projections, glossary, refere
   return {fatal, findings, counts};
 }
 
-function runGuards(ontology, projections) {
+export function runGuards(ontology, projections) {
   // Aliases are the third way a glossary heading can resolve: `Impact Certificate`
   // is Hypercert, `Work Submission` is Work, `Garden Operator` is the Steward persona.
   const projectionAliases = (projections.human_concepts ?? []).flatMap((concept) =>
@@ -2467,6 +2783,9 @@ function runGuards(ontology, projections) {
   const entityAnchors = checkEntityAnchorSymbols(ontology, sourceOf);
   errors.push(...entityAnchors.errors);
   counts["anchor-symbols"] = anchorSymbolCount + entityAnchors.checked;
+  const ruleTests = checkRuleTests(ontology, sourceOf);
+  errors.push(...ruleTests.errors);
+  counts["rule-tests"] = ruleTests.checked;
 
   let arrivalWatched = 0;
   for (const { kind, id, anchor } of collectPlannedAnchors(ontology)) {
@@ -3201,6 +3520,7 @@ async function main() {
   console.log("✅ docs-glossary: entity count, entities, personas, surfaces, capital ordering, and definitions locked");
   console.log(`✅ mappings: ${counts.mappings} mappings verified`);
   console.log(`✅ anchor-symbols: ${counts["anchor-symbols"]} stable implementation anchors verified`);
+  console.log(`✅ rule-tests: ${counts["rule-tests"]} test(s) named by rules found`);
   console.log(`✅ spec-arrival: ${counts["spec-arrival"]} planned anchors watched`);
   console.log(`✅ pattern-watch: ${counts["pattern-watch"]} watches evaluated`);
   console.log(`✅ docs-term-reference: ${counts["docs-term-reference"]} glossary term entries resolved`);

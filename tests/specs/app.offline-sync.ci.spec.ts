@@ -145,6 +145,50 @@ test.describe("Offline Sync CI Tests", () => {
       await expect(page.getByRole("status", { name: "App is back online" })).toBeVisible({
         timeout: 10000,
       });
+      await expect(offlineStatus).toHaveCount(0);
+    });
+
+    test("replaces the offline indicator while a reconnect is unstable, then clears it", async ({
+      page,
+      context,
+    }) => {
+      // Fail the App's own connectivity probe inside the page: WebKit does not route requests
+      // that pass through a service worker, so page.route could miss it.
+      await page.addInitScript(() => {
+        const realFetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          const url = input instanceof Request ? input.url : String(input);
+          return document.documentElement.dataset.probe === "down" &&
+            url.includes("/connectivity-check.txt")
+            ? Promise.reject(new TypeError("Load failed"))
+            : realFetch(input, init);
+        };
+      });
+      const helper = await setupMockedEnvironment(page);
+      await page.goto("/home?presentation=pwa", { waitUntil: "domcontentloaded" });
+      await helper.waitForPageLoad();
+      await waitForAppShell(page);
+
+      const offlineStatus = page.getByRole("status", { name: "App is in offline mode" });
+      const unstableStatus = page.getByRole("status").filter({ hasText: "Connection unstable" });
+
+      await context.setOffline(true);
+      await expect(offlineStatus).toBeVisible({ timeout: 10000 });
+
+      await page.evaluate(() => {
+        document.documentElement.dataset.probe = "down";
+      });
+      await context.setOffline(false);
+      await expect(unstableStatus).toBeVisible({ timeout: 10000 });
+      await expect(offlineStatus).toHaveCount(0);
+
+      // A network change probes again at once; the App's own recheck is 30 seconds away.
+      await page.evaluate(() => {
+        delete document.documentElement.dataset.probe;
+        window.dispatchEvent(new Event("online"));
+      });
+      await expect(unstableStatus).toHaveCount(0);
+      await expect(offlineStatus).toHaveCount(0);
     });
   });
 

@@ -1,4 +1,4 @@
-import type { WorkUploadCheckpoint } from "../../../types/domain";
+import type { Domain, WorkUploadCheckpoint } from "../../../types/domain";
 import type { LiveSendStageReport } from "../../transactions/send-stage";
 
 /**
@@ -21,6 +21,9 @@ export interface WalletSubmissionOptions {
   checkpoint?: WorkUploadCheckpoint;
   onCheckpoint?: (checkpoint: WorkUploadCheckpoint) => Promise<void>;
   clientWorkId?: string;
+  /** The chosen Action's domain and slug (`workActionFields`); without them the metadata is legacy. */
+  domain?: Domain | null;
+  actionSlug?: string;
   /** The Submit attempt, sent with each upload's signing request (PRD-1601). */
   attemptId?: string;
   onProgress?: OnProgressCallback;

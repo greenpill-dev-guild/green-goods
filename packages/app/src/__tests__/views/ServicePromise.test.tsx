@@ -15,7 +15,7 @@ import {
   issuerStorySnapshot,
 } from "../../views/Profile/serviceIssuerStoryFixtures";
 import { ServicePromise } from "../../views/Home/Garden/Commitment/ServicePromise";
-import { renderWithProviders, screen, userEvent } from "../test-utils";
+import { renderWithProviders, screen, userEvent, within } from "../test-utils";
 
 const mocks = vi.hoisted(() => {
   const walletRefetch = vi.fn();
@@ -51,10 +51,11 @@ function promise(snapshot: ServiceAccessSnapshot, refetch: () => void, options: 
         confirmKept={null}
         takeUp={null}
       >
-        {({ body, bar }) => (
+        {({ body, bar, sheets }) => (
           <>
             {body}
             {bar}
+            {sheets}
           </>
         )}
       </ServicePromise>
@@ -95,6 +96,63 @@ describe("checking a voucher promise's remote status", () => {
     expect(link.closest("details")).toHaveTextContent(/^Booking details/);
     expect(link).toHaveAttribute("href", expect.stringContaining("https://ccip.chain.link/msg/0x"));
   });
+});
+
+it("PWA-143 distinguishes unreadable and short balances, then reviews the latest terms", async () => {
+  const offer = bookingStorySnapshot("hubDay", "open");
+  const wallet = (techAndSun: number) => bookingStoryWallet(offer, { techAndSun, greenGoods: 0 });
+  let data: VoucherWalletSnapshot = {
+    ...wallet(0),
+    evidence: "unavailable",
+    complete: false,
+    reason: "canonical-read-unavailable",
+    holdings: [],
+  };
+  const refetch = vi.fn();
+  await mocks.wallet.withImplementation(
+    () => ({ data, isError: false, refetch }),
+    async () => {
+      const view = renderWithProviders(promise(offer, vi.fn()));
+      expect(screen.getByRole("button", { name: "Review Terms" })).toBeInTheDocument();
+      expect(screen.queryByText(/You hold 0/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+      const warning = screen.getByText("We couldn't read your vouchers.").closest("section")!;
+      await userEvent.click(within(warning).getByRole("button", { name: "Check Status" }));
+      expect(refetch).toHaveBeenCalledOnce();
+
+      data = wallet(0);
+      view.rerender(promise(offer, vi.fn()));
+      expect(screen.getByText("You hold 0.")).toBeInTheDocument();
+      expect(screen.getByText(/A hub day takes 1/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+
+      data = wallet(3);
+      view.rerender(promise(offer, vi.fn()));
+      await userEvent.click(screen.getByRole("button", { name: "Book" }));
+      expect(
+        screen.getByText("You hold 3. They stay with you until you deposit them.")
+      ).toBeInTheDocument();
+      const revised = bookingStorySnapshot("hubDay", "open");
+      revised.offer!.revision = 3n;
+      revised.offer!.termsHash = bookingStorySnapshot("hubDay", "termsChanged").offer!.termsHash;
+      revised.offer!.voucher!.units *= 2n;
+      view.rerender(promise(revised, vi.fn()));
+      expect(screen.getByText("This offer just changed.")).toBeInTheDocument();
+      expect(screen.getByText("Was 1")).toBeInTheDocument();
+      expect(mocks.send).not.toHaveBeenCalled();
+      mocks.send.mockResolvedValueOnce({
+        snapshot: bookingStorySnapshot("hubDay", "waitingApproval"),
+      });
+      await userEvent.click(screen.getByRole("button", { name: "Agree to These Terms" }));
+      expect(mocks.send).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          action: "requestClaim",
+          expectedRevision: 3n,
+          expectedTermsHash: revised.offer!.termsHash,
+        })
+      );
+    }
+  );
 });
 
 describe("the wallet kept through a refresh that fails", () => {

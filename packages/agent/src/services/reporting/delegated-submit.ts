@@ -1,11 +1,11 @@
 import type { Hex } from "viem";
-import { attemptById, updateAttempt } from "./attempts";
+import { attemptById, markHandedOff, updateAttempt } from "./attempts";
 import { confirmationById } from "./confirmations";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
 import type { DelegatedDeps, DelegatedSender } from "./delegated";
 import { grantById, type GrantRecord } from "./grants-store";
-import { enqueueJob } from "./jobs";
+import { type ClaimedJob, enqueueJob, ownsJob } from "./jobs";
 import { participantWriter } from "./notify";
 import { type OperationSubject, operationSubject } from "./operation-subjects";
 import { operationById, setOperationState } from "./operations";
@@ -43,12 +43,51 @@ export function grantOriginMatches(
   return Boolean(binding);
 }
 
+/**
+ * Authority to send these signed bytes is gone. A process that died after sending them left the
+ * same `signed` row, so they may be on their way to the chain: the attempt becomes uncertain, its
+ * budget stays reserved and the chain decides. The operation moves to `reconciling` in the same
+ * write, because the check does nothing for an operation in any other state.
+ */
+function checkInsteadOfSending(
+  core: ReportingCore,
+  job: ClaimedJob,
+  attemptId: string
+): JobOutcome {
+  inTransaction(core.db, () => {
+    // Another worker may have sent it, or started its check, during the reads before this.
+    if (!ownsJob(core, job) || attemptById(core, attemptId)?.state !== "signed") return;
+    updateAttempt(core, attemptId, { state: "uncertain", reasonCode: "authority_lost" });
+    awaitChain(core, job.subjectId, attemptId, "OUTCOME_UNCERTAIN");
+  });
+  return done;
+}
+
+/** Moves the operation and its subject to the chain check. Call inside a transaction. */
+function awaitChain(
+  core: ReportingCore,
+  operationId: string,
+  attemptId: string,
+  event: "BROADCAST" | "OUTCOME_UNCERTAIN"
+): void {
+  setOperationState(core, operationId, "reconciling");
+  const operation = operationById(core, operationId);
+  if (operation) operationSubject(core, operation)?.advance(event, false);
+  enqueueJob(core, {
+    kind: "reconcile_operation",
+    subjectId: operationId,
+    dedupeKey: `reconcile:${attemptId}`,
+    maxAttempts: 40,
+  });
+}
+
 export async function submitSigned(
   deps: DelegatedDeps,
-  operationId: string,
+  job: ClaimedJob,
   attemptId: string
 ): Promise<JobOutcome> {
   const { core } = deps;
+  const operationId = job.subjectId;
   const attempt = attemptById(core, attemptId);
   const grant = attempt?.grantId ? grantById(core, attempt.grantId) : null;
   const operation = operationById(core, operationId);
@@ -65,13 +104,7 @@ export async function submitSigned(
     grant.identityEpoch !== participantEpoch(core, subject.participantId) ||
     !grantOriginMatches(core, grant, subject)
   ) {
-    enqueueJob(core, {
-      kind: "reconcile_operation",
-      subjectId: operationId,
-      dedupeKey: `reconcile:${attemptId}`,
-      maxAttempts: 40,
-    });
-    return done;
+    return checkInsteadOfSending(core, job, attemptId);
   }
   try {
     if (
@@ -82,16 +115,17 @@ export async function submitSigned(
         grant.permissionId as Hex
       ))
     )
-      return done;
+      return checkInsteadOfSending(core, job, attemptId);
     const confirmation = operation ? confirmationById(core, operation.confirmationId) : null;
-    if (!confirmation || !subject.consented(confirmation.summaryDigest)) return done;
+    if (!confirmation || !subject.consented(confirmation.summaryDigest))
+      return checkInsteadOfSending(core, job, attemptId);
     const roles = await deps.chain.gardenRoles(
       grant.chainId,
       grant.gardenAddress,
       grant.policy.account
     );
     if (!(grant.purpose === "review" ? roles.operator : roles.gardener || roles.operator))
-      return done;
+      return checkInsteadOfSending(core, job, attemptId);
   } catch {
     return { status: "retry", errorCode: "dependency_unavailable", delayMs: 30_000 };
   }
@@ -120,14 +154,9 @@ export async function submitSigned(
     !grantOriginMatches(core, refreshedGrant, refreshedSubject) ||
     !refreshedSubject.consented(refreshedConfirmation.summaryDigest)
   ) {
-    enqueueJob(core, {
-      kind: "reconcile_operation",
-      subjectId: operationId,
-      dedupeKey: `reconcile:${attemptId}`,
-      maxAttempts: 40,
-    });
-    return done;
+    return checkInsteadOfSending(core, job, attemptId);
   }
+  if (!ownsJob(core, job) || !markHandedOff(core, attemptId)) return done;
   let result: Awaited<ReturnType<DelegatedSender["submit"]>>;
   try {
     result = await deps.sender.submit(signed);
@@ -135,24 +164,13 @@ export async function submitSigned(
     result = { accepted: false, retryable: false, errorCode: "submit_unknown" };
   }
   inTransaction(core.db, () => {
+    if (!ownsJob(core, job) || attemptById(core, attemptId)?.state !== "signed") return;
     updateAttempt(core, attemptId, {
       state: result.accepted ? "broadcast" : "uncertain",
       ...(result.accepted ? {} : { reasonCode: result.errorCode ?? "submit_failed" }),
     });
-    setOperationState(core, operationId, "reconciling");
-    const operation = operationById(core, operationId);
-    if (operation)
-      operationSubject(core, operation)?.advance(
-        result.accepted ? "BROADCAST" : "OUTCOME_UNCERTAIN",
-        false
-      );
     // Whether or not the bundler answered, the chain decides; nothing is signed again.
-    enqueueJob(core, {
-      kind: "reconcile_operation",
-      subjectId: operationId,
-      dedupeKey: `reconcile:${attemptId}`,
-      maxAttempts: 40,
-    });
+    awaitChain(core, operationId, attemptId, result.accepted ? "BROADCAST" : "OUTCOME_UNCERTAIN");
   });
   return done;
 }

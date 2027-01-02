@@ -60,6 +60,43 @@ describe("converting a queued job's HEIC photos", () => {
     expect((await jobQueueDB.getJob(job.id))?.meta?.mediaConversion).toBeUndefined();
   });
 
+  it("records the converted photo on the job, and a stale copy of the job cannot undo it", async () => {
+    const converted = new File(["converted-bytes"], "b.jpg", { type: "image/jpeg" });
+    conversion.convertHeicPhoto.mockResolvedValue({ status: "converted", file: converted });
+    const notes = new File(["notes"], "notes.txt", { type: "text/plain" });
+    const job = await queueWork([notes, heic()]);
+    const stale = structuredClone(job);
+    expect(job.attachments?.map(({ name }) => name)).toEqual(["notes.txt", "b.heic"]);
+
+    await convertQueuedHeicMedia(job);
+    await jobQueueDB.updateJob({ ...stale, lastError: "retry me" });
+
+    const stored = await jobQueueDB.getJob(job.id);
+    const rows = await jobQueueDB.getImagesForJob(job.id);
+    expect(stored?.lastError).toBe("retry me");
+    expect(stored?.attachments).toEqual([
+      { id: rows[0].id, name: "notes.txt", type: "text/plain" },
+      { id: rows[1].id, name: "b.jpg", type: "image/jpeg" },
+    ]);
+  });
+
+  it("publishes ordered descriptors after converting a legacy job with no manifest", async () => {
+    const photo = new File(["converted"], "b.jpg", { type: "image/jpeg" });
+    conversion.convertHeicPhoto.mockResolvedValue({ status: "converted", file: photo });
+    const job = await queueWork([new File(["notes"], "a.txt", { type: "text/plain" }), heic()]);
+    await jobQueueDB.amendJob(job.id, (row) => {
+      delete row.attachments;
+    });
+    const legacy = (await jobQueueDB.getJob(job.id))!;
+    expect(legacy.attachments).toBeUndefined();
+    await expect(convertQueuedHeicMedia(legacy)).resolves.toEqual({ status: "ready" });
+    const images = await jobQueueDB.getImagesForJob(job.id);
+    expect((await jobQueueDB.getJob(job.id))?.attachments).toEqual([
+      { id: images[0].id, name: "a.txt", type: "text/plain" },
+      { id: images[1].id, name: "b.jpg", type: "image/jpeg" },
+    ]);
+  });
+
   it("leaves a job with no waiting photo untouched", async () => {
     const job = await queueWork([new File(["jpeg-bytes"], "a.jpg", { type: "image/jpeg" })]);
 

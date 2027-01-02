@@ -115,3 +115,18 @@ export const WithValidationErrors: Story = {
     triggerValidation: true,
   },
 };
+
+export const ReversedDates: Story = {
+  globals: { locale: "es" },
+  args: {
+    defaults: {
+      ...EMPTY_DEFAULTS,
+      title: "Limpieza",
+      slug: "waste.cleanup_event",
+      domain: 3,
+      startTime: FIXED_END,
+      endTime: FIXED_START,
+    },
+    triggerValidation: true,
+  },
+};

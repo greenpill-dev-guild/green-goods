@@ -1,3 +1,4 @@
+import { WEEKLY_STEWARD_PILOT } from "@green-goods/shared/public-contracts/steward-pilot";
 import { derivePublicGardenSlug } from "@green-goods/shared/public-contracts/garden-slug";
 import type {
   CampaignCookieJarCampaign,
@@ -129,7 +130,7 @@ export function getCampaignCookieJarPublicUrl(value: string): string {
   return `${PUBLIC_COOKIE_BASE_URL}?campaign=${deriveCampaignCookieJarSlug(value)}`;
 }
 
-export type CampaignCookieJarClaimSchedule = "one-time" | "recurring";
+export type CampaignCookieJarClaimSchedule = "one-time" | "recurring" | "weekly";
 
 export function buildCampaignCookieJarCreatePayload(params: {
   factoryAddress: Address;
@@ -145,8 +146,10 @@ export function buildCampaignCookieJarCreatePayload(params: {
   claimAmount: bigint;
   claimSchedule: CampaignCookieJarClaimSchedule;
 }): CreateCampaignCookieJarParams {
+  const weekly = params.claimSchedule === "weekly";
   const recurring = params.claimSchedule === "recurring";
   return {
+    ...(weekly ? { operatorPolicy: "weekly-stewards" as const } : {}),
     factoryAddress: params.factoryAddress,
     title: params.campaignTitle,
     slug: deriveCampaignCookieJarSlug(params.campaignTitle),
@@ -160,9 +163,9 @@ export function buildCampaignCookieJarCreatePayload(params: {
     extraAllowlist: params.extraAllowlist,
     fixedAmount: recurring ? 0n : params.claimAmount,
     maxWithdrawal: params.claimAmount,
-    withdrawalInterval: recurring ? 30n * 86_400n : 0n,
+    withdrawalInterval: weekly ? WEEKLY_STEWARD_PILOT.interval : recurring ? 30n * 86_400n : 0n,
     minDeposit: 0n,
-    oneTimeWithdrawal: !recurring,
+    oneTimeWithdrawal: !recurring && !weekly,
     strictPurpose: true,
     withdrawalType: recurring ? "variable" : "fixed",
   };

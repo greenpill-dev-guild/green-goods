@@ -7,7 +7,7 @@ import { testPhoto } from "./qa-photo";
 import { blocked, expect, profile, test } from "./qa-test";
 
 const GUIDE = "/community/gardener-guide/uploading-your-work";
-/** The QA garden's action that asks for two photos, as the guide's "1 of 2" example. */
+/** The QA garden's action that requires two media items, as the guide's "1 of 2" example. */
 const TWO_PHOTO_ACTION = "Repair Event";
 
 /** The step the flow's stepper marks as current. */
@@ -85,7 +85,7 @@ async function chooseAction(app: Page, drift: string[]): Promise<Locator> {
   }
   if (!(await action.isVisible()))
     blocked(
-      `Needs the ${TWO_PHOTO_ACTION} action, which asks for two photos, open in the QA garden.`
+      `Needs the ${TWO_PHOTO_ACTION} action, which requires two media items, open in the QA garden.`
     );
   return action;
 }
@@ -106,18 +106,21 @@ export async function walkToReview(app: Page, drift: string[], notes: string): P
   // Step 2: add evidence. The counter counts up to what the action needs; Details waits for it.
   const details = app.getByRole("button", { name: "Details", exact: true });
   const counter = app.getByRole("status").filter({ hasText: /\bof 2\b|\badded$/ });
-  await expect(counter, "the counter names the two the action needs").toHaveText(/^0 of 2 \w+/, {
-    timeout: 30_000,
-  });
+  await expect(counter, "the counter names the two the action needs").toHaveText(
+    "0 of 2 media items",
+    {
+      timeout: 30_000,
+    }
+  );
   await expect(details, "Details stays gray with no photo").toBeDisabled();
-  for (const name of ["Take a Photo", "Record a voice note"])
+  for (const name of ["Choose Media", "Take a Photo", "Record a voice note", "Choose Documents"])
     await expect(app.getByRole("button", { name, exact: true })).toBeVisible();
   const photos = app.locator("#work-media-upload");
   await photos.setInputFiles(testPhoto("qa-guide-before.png", 0));
-  await expect(counter).toHaveText(/^1 of 2 \w+/);
+  await expect(counter).toHaveText("1 of 2 media items");
   await expect(details, "Details stays gray with one of two photos").toBeDisabled();
   await photos.setInputFiles(testPhoto("qa-guide-after.png", 80));
-  await expect(counter).toHaveText(/^2 \w+(?: \w+)? added$/);
+  await expect(counter).toHaveText("2 media items added");
   test.info().annotations.push({
     type: "media counter",
     description: (await counter.innerText()).trim(),

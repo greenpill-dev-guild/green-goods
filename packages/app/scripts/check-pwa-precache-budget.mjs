@@ -76,6 +76,7 @@ const FORBIDDEN_REPORTING_MODULES = [
 // its wallet providers load first, then the gate, then Home when signed in, or Login once the gate
 // has sent a signed-out visitor there.
 const PWA_RUNTIME_SOURCES = [
+  "src/routes/Root.tsx",
   "src/routes/PwaRuntime.tsx",
   "src/routes/WalletRuntimeProviders.tsx",
   "src/routes/SessionGate.tsx",
@@ -96,6 +97,20 @@ const FORBIDDEN_INSTALLED_STARTUP_MODULES = [
   "/views/Home/Garden/Commitment/Voucher",
   "/views/Home/WalletSheet/VouchersTab",
   "/views/Home/WalletSheet/voucherWallet",
+];
+
+// The app shell and bottom app bar (PRD-1764) load behind the session gate, so signed-out
+// startup never loads the bar, its offline chrome, or the work-queue providers.
+const FORBIDDEN_SIGNED_OUT_STARTUP_MODULES = [
+  "/routes/AppShell",
+  "/components/Layout/AppBar",
+  "/components/Communication/Offline/OfflineIndicator",
+  "/components/Communication/Offline/InstallNudge",
+  "/components/Communication/PwaBadgeCoordinator",
+  "/providers/JobQueue",
+  "/modules/job-queue/",
+  "/providers/Work",
+  "/hooks/work/useYourWorkCount",
 ];
 
 // The shape of every lazy chunk's file name, set by `chunkFileNames` in
@@ -427,6 +442,15 @@ try {
       `voucher code in the installed startup bundle:\n  ${voucherCodeAtStartup.join("\n  ")}`
     );
   }
+  const appBarInSignedOutStartup = forbiddenUnder(
+    signedOut.files,
+    FORBIDDEN_SIGNED_OUT_STARTUP_MODULES
+  );
+  if (appBarInSignedOutStartup.length) {
+    failures.push(
+      `app bar code in the signed-out startup bundle:\n  ${appBarInSignedOutStartup.join("\n  ")}`
+    );
+  }
   for (const { source, key } of reportingPageKeys) {
     const page = collectManifestClosure(manifest, [key]);
     const forbiddenUnderPage = forbiddenUnder(page.files, FORBIDDEN_REPORTING_MODULES);
@@ -448,6 +472,7 @@ try {
       `public startup ${formatBytes(publicGzip)} gzip`,
       `installed entry ${formatBytes(pwaEntryGzip)} gzip`,
       `installed startup ${formatBytes(pwaStartupGzip)} gzip`,
+      `Home ${signedInGzip} bytes gzip, Login ${signedOutGzip} bytes gzip`,
       `${modulePreloads} module preloads`,
       `${lazyChunkFiles.length} opaque lazy chunks`,
       `offline shell ${formatBytes(shellRaw)} raw / ${formatBytes(shellGzip)} gzip`,

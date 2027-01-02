@@ -134,6 +134,22 @@ describe("useWorkUploads", () => {
       unmount();
     }
   });
+  it("counts only pending items for the current account and chain", async () => {
+    const ready = { preparation: { status: "ready", checkedAt: CHECKED } };
+    const mine = queued("work", ready);
+    const other = queued("approval", ready, { workUID: WORK_UID });
+    mocks.jobs = [
+      mine,
+      { ...other, userAddress: "0x2222222222222222222222222222222222222222" },
+      { ...queued("work", ready), chainId: 11155111 },
+      { ...queued("work", ready), synced: true },
+    ];
+    const { result } = renderHookWithProviders(() => useWorkUploads());
+    await waitFor(() => expect(result.current.statusOf(mine.id)).toMatchObject({ state: "ready" }));
+    expect(result.current.readyCount).toBe(1);
+    expect(result.current.decisionFor(WORK_UID)).toBeUndefined();
+  });
+
   it("counts what is ready, still preparing, or needs attention, and the decisions still waiting", async () => {
     mocks.jobs = [
       queued("work", { preparation: { status: "ready", checkedAt: CHECKED } }),
@@ -283,6 +299,33 @@ describe("useWorkUploads", () => {
         };
       }
     }
+  });
+
+  it("says how many of a work's files have uploaded, once its checkpoint records how many to expect", async () => {
+    const file = (contentHash: string) => ({
+      [contentHash]: { attachmentId: contentHash, contentHash, cid: `cid-${contentHash}` },
+    });
+    const work = (uploadCheckpoint?: Record<string, unknown>) =>
+      queued("work", {}, uploadCheckpoint ? { uploadCheckpoint } : {});
+    const partial = work({ submittedAt: "", files: file("one"), expectedFiles: 3 });
+    // An earlier version's file is still in the checkpoint.
+    const edited = work({
+      submittedAt: "",
+      files: { ...file("one"), ...file("removed") },
+      expectedFiles: 1,
+    });
+    const storedBefore = work({ submittedAt: "", files: file("one") });
+    const notStarted = work();
+    const decision = queued("approval", {}, { workUID: WORK_UID });
+    mocks.jobs = [partial, edited, storedBefore, notStarted, decision];
+
+    const { result } = renderHookWithProviders(() => useWorkUploads());
+
+    await waitFor(() => expect(result.current.queuedCount).toBe(5));
+    expect(result.current.uploadProgressOf(partial.id)).toEqual({ uploaded: 1, total: 3 });
+    expect(result.current.uploadProgressOf(edited.id)).toEqual({ uploaded: 1, total: 1 });
+    for (const { id } of [storedBefore, notStarted, decision])
+      expect(result.current.uploadProgressOf(id)).toBeUndefined();
   });
 
   it("says nothing is preparing when every item is ready", async () => {

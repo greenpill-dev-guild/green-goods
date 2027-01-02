@@ -120,6 +120,8 @@ export type {
   OutcomeRequest,
   ReportingErrorCode,
   ResourceView,
+  SummaryAnswer,
+  SummaryField,
   GrantView,
   GrantActivationOperation,
   GrantActivationSignatureRequest,

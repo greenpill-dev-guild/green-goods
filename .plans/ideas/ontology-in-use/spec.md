@@ -44,12 +44,14 @@ does this change touch, and what proves they still hold?"
 |---|---|---|
 | The loop | Four steps, seven season steps, and who acts in each | No link to rules |
 | Persona journeys | 26 entries on what each role does, most with a guide and code | No link to a step. Left out of the agent manifest |
-| Constraints | 21 rules, three of them for Needs | No link to a step or a person's act. Left out of the manifest |
+| Constraints | 22 rules, three of them for Needs | No link to a step or a person's act. Left out of the manifest |
 
 The gardener journey covers following and confirming promises. It does not cover making an offer or
 request, or taking one up, although the loop includes both.
 
 ### Four rules checked so far
+
+Step 3 made these changes on 1 January 2027. The table keeps what was wrong and why.
 
 Only the Work rules and the assessment rule have been compared with the contracts. Three of the four
 are incomplete. The other 14 live rules are unchecked.
@@ -67,16 +69,16 @@ Sources: `packages/contracts/src/accounts/Garden.sol` (`_isOperatorOrOwner`, `_i
 
 Two traps for whoever builds this:
 
-- **The resolver unit tests use a stand-in garden** that gives each account one role. In
+- **The resolver unit tests use a stand-in garden** where one role never brings another's permissions. In
   `testV3DeltaRequiresEvaluator` a steward is refused. In a real garden the account counts a steward as
   an evaluator, so the same steward passes. A rule about who may act must also name a test that uses
   the real account. `packages/contracts/test/unit/GardenAccount.t.sol` has them for owners and stewards.
-  Nothing there yet shows that an evaluator is not a gardener.
+  Since step 3 it also shows that an evaluator is not a gardener.
 - **A comment in `Garden.sol` describes the order as owner, operator, evaluator, gardener.** The code
   does not make an evaluator a gardener. Follow the code.
 
-16 of the 26 places where rules point at code use line numbers only. The gate does not notice when
-those lines move, and at least one has: `assessment-author-role` points at a comment.
+Before step 3, 16 of the 26 places where rules pointed at code used line numbers only. The gate does
+not notice when those lines move, and at least one had: `assessment-author-role` pointed at a comment.
 
 ### Delivery
 

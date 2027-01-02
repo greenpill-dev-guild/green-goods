@@ -2,6 +2,8 @@
 
 **Current state:** architecture/planning only. No runtime acceptance test below has run.
 The public architecture owns dependencies D1–D9; its linked action crosswalk owns G1–G5/A1–A4.
+
+**December 31 setup evidence (pending):** Authorized synthetic new/returning account and group creation/import; recovery owner and scoped authorization proof; create or connect project with exact URI/CID, explicit public preview, denied authority and interrupted creation without duplicate; actual project discovery and same-project reuse in Ma Earth, or documented redirect/reconnect fallback. Applications and fundraising transactions are outside test scope. A readable record is not proof of Ma Earth listing. PRD-1823 separately verifies assisted request submission, no provisioning or private-host service.
 The sync/provider architectures own S/M/H/SI/B/R gates. This file owns implementation proof
 expectations. AC17–AC22 and AC27–AC32 apply only when the relevant extension
 is accepted; they are not claims that every lifecycle trigger belongs in the first release.
@@ -42,6 +44,32 @@ is accepted; they are not claims that every lifecycle trigger belongs in the fir
 | AC30 | Regen operations | Native content hash/IRI, raw vs graph, explicit signer/network/fees, persisted tx before broadcast, sequence/timeout recovery, correction version; anchor is not attestation | state_api, qa_pass_1 / R pilot |
 | AC31 | Social/report output | Public preview equals crawler page/assets; missing vs targets vs observed, no double counting, PNG/PDF/text accessibility, sensitive-media exclusion, stale/correction behavior; cancelled/copy/handoff never claims Published | ui, state_api / H track |
 | AC32 | Modular provider boundary | Certified and second adapter pass capability-specific conformance and faults; unsupported operations disabled; one provider outage cannot block source actions or other destinations | state_api / M1 |
+
+## Evidence still required
+
+The [1 January 2027 verdict](./spec.md#conformance-verdict-1-january-2027) rests on source,
+documentation and public reads. None of the checks below has run. An unanswered check stays
+"unknown"; it does not become a pass.
+
+**Certified staging, with labeled synthetic public data (D1–D3, D5; AC1, AC6, AC9):**
+
+1. Validate each record type, then read it back from the server and the API.
+2. Create at a reserved key twice. The second create is refused and the first record is unchanged.
+3. Update with an out-of-date CID. The update is refused.
+4. Use a member's key on a record someone else created, then use a revoked key. Both are refused.
+5. Lose a response after the write commits. Reading the saved key recovers it with no duplicate.
+6. Publish an evaluation from the group that names a consenting reviewer, with and without that reviewer's signature.
+
+**Ma Earth, after the partner agrees the accounts, environment and cleanup (D4–D6; AC11, AC12):**
+
+1. **Discovery:** create an organization profile and a project on Certified. Record whether Ma Earth lists it, can import it or needs its own registration, and confirm no second project record appears.
+2. **Display:** publish an activity, an evaluation and an `update` attachment to one project. Record which of the three Ma Earth shows, and after how long. Repeat on a project created in Ma Earth.
+3. **Attribution:** record whether the page names the publisher and the reviewer separately.
+4. **Correction:** edit the original, publish a later negative evaluation, then delete a record. Record what Ma Earth shows after each step.
+5. **Hiding:** hide the project on Ma Earth and confirm the Certified record is unchanged.
+
+If discovery fails, the fallback is to create the project on Ma Earth and connect it. If correction
+fails, automatic publishing stays off.
 
 ## Proof strategy
 

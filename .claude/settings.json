@@ -83,6 +83,15 @@
         ]
       },
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/harness/session-toolchain.mjs\"",
+            "statusMessage": "Pinning Node and Bun from .mise.toml..."
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {

@@ -8,10 +8,12 @@ the repository root unless a command specifies `--cwd`.
 
 1. Read `AGENTS.md`, inspect the current branch and working-tree changes, and preserve
    work belonging to other sessions. Do not switch branches during shared-checkout work.
-2. Check Node, Bun, Git, and existing dependencies. Use the versions in
-   [.mise.toml](.mise.toml); Node must be version 22. Use WSL2 on Windows.
-3. Inspect existing services with `bun run dev -- status`. Reuse compatible services;
-   only the owning session may stop them. Missing dependencies may prevent status from running.
+2. Check Node, Bun and Git against [.mise.toml](.mise.toml). Use WSL2 on Windows.
+   In an existing checkout, run `bun run dev:health -- --profile web` before reinstalling
+   anything. Check the reported dependency or service first. A missing personal skill
+   in the Linux guest does not prevent the app from running.
+3. Inspect existing services with `bun run dev -- status`. Reuse compatible services.
+   Only the owning session may stop them. Check which checkout serves the browser before QA.
 4. Choose the public-contributor path without shared credentials, or the team path
    with 1Password access and Docker. Do not print environment values or credentials.
 
@@ -36,6 +38,7 @@ nor Docker. It starts no indexer and no agent, so gardens and other indexed data
 app and hub show messages such as "This public record is temporarily unavailable". That, and
 missing credentials for passkeys, wallets, or uploads, are capability limits, not proof of a
 broken public setup.
+Public browsing alone cannot verify account switching or offline recovery.
 
 Open the printed app URL. The hub sign-in/access gate is expected without steward
 credentials. Do not claim privileged workflows are verified. **This mode uses live Arbitrum and
@@ -150,10 +153,11 @@ Run `bun run dev:smoke -- <mode>` after startup. Automatic smoke checks reachabi
 for connected modes, chain/indexer readiness. It submits no transactions. If replay is
 behind, leave the owning launcher running and rerun smoke after catch-up.
 
-For local agent browser verification, follow `AGENTS.md § Browser Evidence`: label the engine and
-session behind every rendered proof, and use the authenticated Brave extension path only for the
-authenticated surface class. If it cannot be reached, record that proof as pending; never report
-an isolated profile as authenticated proof or an HTTP check as rendered proof.
+For browser checks, follow [Browser Evidence](AGENTS.md#browser-evidence) and label the
+engine and session. Use the [dedicated QA workflow](docs/docs/builders/quality/automated-qa.mdx)
+for wallet checks. Keep personal wallets out of QA. The keyless test wallet can exercise
+account switching locally. If the dedicated Brave profile is unavailable, keep authenticated
+proof pending. A local result applies only to the checkout you tested.
 
 Keep the launcher in the foreground; Ctrl-C stops only its services. A detached stop uses
 `GREEN_GOODS_DEV_OWNER=<same-owner> bun run dev -- stop`. Never stop an unknown listener.
@@ -167,4 +171,4 @@ Finish onboarding by reporting:
 
 Use [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and
 [the command reference](scripts/README.md) for specialist tooling. Agent-specific harness
-notes belong in [CLAUDE.md](CLAUDE.md), not in this procedure.
+notes live in [the Claude harness guide](.claude/context/claude-code.md).
