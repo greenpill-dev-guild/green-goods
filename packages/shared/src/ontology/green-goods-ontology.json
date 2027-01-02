@@ -5063,17 +5063,56 @@
     {
       "id": "domain-closed-set",
       "kind": "closed-set",
-      "statement": "Action domains form a closed four-member set; resolvers reject domain values above 3 and garden domain masks are validated as 4-bit.",
+      "statement": "Every action belongs to one of four domains: Solar, Agro, Education or Waste. An assessment must name one of the four. A garden can turn on any mix of them, or none.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/registries/Action.sol",
-          "lines": "28-34"
+          "symbol": "Domain"
+        },
+        {
+          "file": "packages/contracts/src/registries/Action.sol",
+          "symbol": "InvalidDomainMask"
         },
         {
           "file": "packages/contracts/src/resolvers/Assessment.sol",
-          "lines": "134-136"
+          "symbol": "InvalidDomain"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/ActionRegistry.t.sol",
+          "test": "testRegisterAction_AllDomains"
+        },
+        {
+          "file": "packages/contracts/test/unit/ActionRegistry.t.sol",
+          "test": "test_setGardenDomains_revertsForInvalidMask"
+        },
+        {
+          "file": "packages/contracts/test/unit/ActionRegistry.t.sol",
+          "test": "test_setGardenDomainsFromMint_revertsForInvalidMask"
+        },
+        {
+          "file": "packages/contracts/test/unit/ActionRegistry.t.sol",
+          "test": "test_gardenHasDomain_returnsCorrectly"
+        },
+        {
+          "file": "packages/contracts/test/unit/ActionRegistry.t.sol",
+          "test": "test_setGardenDomains_acceptsZero"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testOnAttestAllValidDomains"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testOnAttestRevertsForInvalidDomain"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testAssessmentResolver_refusesUnknownDomainInCurrentFormat"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
@@ -5374,64 +5413,197 @@
       "source_status": "implemented"
     },
     {
+      "id": "assessment-follow-up-baseline",
+      "kind": "functional",
+      "statement": "A follow-up assessment must name an earlier assessment from the same garden. No other kind of assessment can name one.",
+      "enforced_at": [
+        {
+          "file": "packages/contracts/src/resolvers/Assessment.sol",
+          "symbol": "_validateBaseline"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/Assessment.sol",
+          "symbol": "BaselineForbidden"
+        }
+      ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testAssessmentResolver_acceptsEvaluatorFollowUp"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testV3DeltaRequiresBaseline"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testV3DeltaRejectsUnknownBaseline"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testV3DeltaRejectsBaselineFromAnotherGarden"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testAssessmentResolver_onlyAFollowUpMayNameAnEarlierAssessment"
+        }
+      ],
+      "applies_to": ["public-chain"],
+      "holes": [],
+      "source_status": "implemented"
+    },
+    {
       "id": "yield-split-sum",
       "kind": "sum",
-      "statement": "The three-way yield split (CookieJar / Hypercert fractions / Juicebox) must sum to exactly 10000 bps.",
+      "statement": "A garden's yield is split three ways: its cookie jar, impact certificates and Juicebox. The shares must add up to exactly 100%. A garden that hasn't set its own split gets 48.65%, 48.65% and 2.7%.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/resolvers/Yield.sol",
-          "lines": "107,373"
+          "symbol": "InvalidSplitRatio"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/Yield.sol",
+          "symbol": "_getSplitConfig"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/Yield.sol",
+          "symbol": "splitYield"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/YieldSplitter.t.sol",
+          "test": "test_setSplitRatio_revertsIfNotSumTo10000"
+        },
+        {
+          "file": "packages/contracts/test/unit/YieldSplitter.t.sol",
+          "test": "test_setSplitRatio_byOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/YieldSplitter.t.sol",
+          "test": "test_getSplitConfig_returnsDefaultsWhenNotSet"
+        },
+        {
+          "file": "packages/contracts/test/unit/YieldSplitter.t.sol",
+          "test": "test_splitYield_defaultDistribution"
+        },
+        {
+          "file": "packages/contracts/test/unit/YieldSplitter.t.sol",
+          "test": "test_splitYield_customRatio50_30_20"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "garden-nft-transfer-restriction",
       "kind": "non-transferable",
-      "statement": "Garden NFT transfers obey the TransferRestriction mode (Unrestricted / OwnerOnly / Locked); minting is always allowed.",
+      "statement": "One setting decides who can move a garden's token to another wallet: its holder, only the Green Goods protocol owner with the holder's approval, or nobody. It never blocks creating a garden.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/tokens/Garden.sol",
           "symbol": "_beforeTokenTransfer"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/GardenToken.t.sol",
+          "test": "test_transferRestriction_unrestricted"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenToken.t.sol",
+          "test": "test_transferRestriction_ownerOnly"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenToken.t.sol",
+          "test": "testGardenToken_protocolOwnerNeedsTheHoldersApprovalToMoveAToken"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenToken.t.sol",
+          "test": "test_transferRestriction_locked"
+        },
+        {
+          "file": "packages/contracts/test/unit/GardenToken.t.sol",
+          "test": "testGardenToken_mintsWhileTransfersAreLocked"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "resolver-schema-pinning",
       "kind": "existence",
-      "statement": "Each core resolver validates that incoming attestations use its pinned schema UID.",
+      "statement": "Work, decisions on work and assessments must each use the record format set for them. Assessments have two: the original, and the current one that adds follow-ups. The check is skipped while no format is set, which is only meant for setting up a new deployment.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/resolvers/Work.sol",
-          "lines": "87-95"
+          "symbol": "InvalidSchema"
         },
         {
           "file": "packages/contracts/src/resolvers/WorkApproval.sol",
-          "lines": "115-123"
+          "symbol": "InvalidSchema"
         },
         {
           "file": "packages/contracts/src/resolvers/Assessment.sol",
-          "lines": "98-106"
+          "symbol": "InvalidSchema"
+        },
+        {
+          "file": "packages/contracts/src/resolvers/Assessment.sol",
+          "symbol": "assessmentV3SchemaUID"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "test_revert_InvalidSchema"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "test_revert_InvalidSchema"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "test_revert_InvalidSchema"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testV2AttestationStillResolvesAfterV3Activation"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testV3BaselineAllowsEvaluatorOrOperator"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkResolver.t.sol",
+          "test": "testOnAttestValidGardener"
+        },
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "testOnAttestValidOperatorApproval"
+        },
+        {
+          "file": "packages/contracts/test/unit/AssessmentResolver.t.sol",
+          "test": "testOnAttestValidEvaluatorAssessment"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [
         {
           "statement": "Schema validation is skipped while the stored schemaUID is zero (the deployment window) — a documented gap the commitment-pooling spec explicitly refuses to inherit (its module deploys fail-closed).",
           "anchors": [
             {
               "file": "packages/contracts/src/resolvers/Work.sol",
-              "lines": "60-62"
+              "symbol": "setSchemaUID"
             },
             {
               "file": "packages/contracts/src/resolvers/WorkApproval.sol",
-              "lines": "81-83"
+              "symbol": "setSchemaUID"
             },
             {
               "file": "packages/contracts/src/resolvers/Assessment.sol",
-              "lines": "71-73"
+              "symbol": "setSchemaUID"
             }
           ]
         }
@@ -5441,91 +5613,286 @@
     {
       "id": "pooling-allocation-bps-sum",
       "kind": "sum",
-      "statement": "The six-role allocation snapshot stored at cycle open must sum to exactly 10000 bps and is immutable for the cycle.",
+      "statement": "When a season or campaign opens, its shares for six groups are fixed: gardeners, treasury, stewards, evaluators, community and funders. They must add up to exactly 100% and can't change afterwards.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol",
-          "lines": "67-85"
+          "symbol": "InvalidAllocation"
+        },
+        {
+          "file": "packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol",
+          "symbol": "openCycle"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingCycles.t.sol",
+          "test": "testOpenCycleRequiresBothBpsVectorsToSumToTenThousand"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingCycles.t.sol",
+          "test": "testCommitmentPooling_openSeasonSharesCannotBeReplaced"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "pooling-provider-confirmation-disjoint",
       "kind": "disjoint",
-      "statement": "Every member of a commitment's accountable lead/contributor team is excluded from every fulfillment-confirmation path, including the steward fallback; confirmation defaults are direction-aware (Offer → recipient, Request → creator).",
+      "statement": "Nobody on the team doing a promise can confirm it's done: not as the person it was for, a named confirmer, a steward stepping in, or by settling a dispute. Unless the promise names who confirms, it's whoever took up the offer or made the request. If a garden took up the offer, its stewards or owners confirm.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol",
-          "lines": "101-195"
+          "symbol": "SelfConfirmation"
+        },
+        {
+          "file": "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol",
+          "symbol": "SelfConfirmation"
+        },
+        {
+          "file": "packages/contracts/src/lib/CommitmentPooling/CreditLib.sol",
+          "symbol": "isOrdinaryConfirmer"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/CommitmentPooling.t.sol",
+          "test": "testCommitmentPooling_namedConfirmerOnTheTeamCannotConfirm"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPooling.t.sol",
+          "test": "testCommitmentPooling_stewardOnTheTeamCannotStepIn"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPooling.t.sol",
+          "test": "testCommitmentPooling_onlyTheOfferTakerConfirmsByDefault"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPooling.t.sol",
+          "test": "testGardenRequestKeepsRequestCreatorAsDefaultConfirmer"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPooling.t.sol",
+          "test": "testProtocolOfferGardenClaimUsesClaimingGardenStewardsForDefaultConfirmation"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPooling.t.sol",
+          "test": "testCommitmentPooling_claimingGardenOwnerConfirmsByDefault"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol",
+          "test": "testDisputeResolvedFulfilledRejectsAContributorSteward"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "pooling-recognition-allocation-sum",
       "kind": "sum",
-      "statement": "The gardener-class recognition budget is fully allocated only after every fulfilled commitment has an eligible contributor: equal budget per fulfilled commitment, then the immutable cycle-open RecognitionPolicy allocates its equal-participation and verified-contribution components through separate deterministic remainder passes before the row results are added. The protocol default and immutable cycle-less preset are 20% equal / 80% verified, but an opened cycle may select any two values summing to 10000 bps. Zero eligible contributors block certificate expansion; there is no lead fallback.",
+      "statement": "When a certificate is built from a season's or campaign's kept promises, every promise counts the same, whatever its size. Within a promise, part of the gardeners' share is split equally among everyone with verified work or evidence, and the rest by each person's verified contributions. That balance is fixed at opening: 20% and 80% unless the steward changes it. Promises outside a season or campaign always use 20% and 80%. The lead gets nothing for leading alone.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/lib/CommitmentPooling/RecognitionLib.sol",
-          "lines": "58-147"
+          "symbol": "validateRecognitionSnapshot"
+        },
+        {
+          "file": "packages/contracts/src/lib/CommitmentPooling/CreditLib.sol",
+          "symbol": "isEligibleContributor"
+        },
+        {
+          "file": "packages/contracts/src/lib/CommitmentPooling/CommonLib.sol",
+          "symbol": "CYCLELESS_EQUAL_PARTICIPATION_BPS"
+        },
+        {
+          "file": "packages/hub/src/views/Garden/Pool/SetupFlow/AllocationEditor.tsx",
+          "symbol": "DEFAULT_RECOGNITION_PERCENT"
+        },
+        {
+          "file": "packages/indexer/src/handlers/hypercert-allocations.ts",
+          "symbol": "expandCommitmentAllocations"
         }
       ],
-      "holes": [],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingRecognition.t.sol",
+          "test": "testCyclelessPresetSplitsEqualParticipationRemaindersByAscendingAddress"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingRecognition.t.sol",
+          "test": "testVerifiedRemaindersAreAwardedByDescendingFractionalRemainder"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingRecognition.t.sol",
+          "test": "testOpenedCyclePolicyOverridesTheCyclelessPreset"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingRecognition.t.sol",
+          "test": "testCommitmentPooling_leadWithNothingVerifiedGetsNoShare"
+        },
+        {
+          "file": "packages/indexer/test/hypercertAllocationReview.test.ts",
+          "test": "defers every allocation until the complete referenced roster is stable"
+        },
+        {
+          "file": "packages/hub/src/__tests__/views/PoolSetupFlow.test.tsx",
+          "test": "seeds and opens a campaign on an open pool with two writes"
+        }
+      ],
+      "applies_to": ["public-chain"],
+      "holes": [
+        {
+          "statement": "The Hub can't create these certificates yet, and nothing compares the shares with what a certificate was actually created with.",
+          "anchors": [
+            {
+              "file": "packages/indexer/src/handlers/hypercert-allocations.ts",
+              "symbol": "expandCommitmentAllocations"
+            }
+          ]
+        }
+      ],
       "source_status": "implemented"
     },
     {
       "id": "pooling-payout-plan-conservation",
       "kind": "sum",
-      "statement": "An explicitly finalized commitment payout plan conserves the declared support amount exactly: garden-retained amount plus all contributor child amounts equals the parent amount. A zero-child all-retained plan completes at finalization without a transfer.",
+      "statement": "A G$ reward plan adds up to exactly what the promise declared. If the paying garden also did the work, it can keep a part. If another garden pays, nothing is kept back. If a garden took up the request as a garden, it gets the whole amount. A plan that keeps everything is complete once final, with no payment.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/lib/Settlement/PlanLib.sol",
-          "lines": "240-289, 562-586"
+          "symbol": "PayoutPlanInvariantMismatch"
+        },
+        {
+          "file": "packages/contracts/src/lib/Settlement/PlanLib.sol",
+          "symbol": "_createBeneficiarySnapshot"
+        },
+        {
+          "file": "packages/contracts/src/lib/Settlement/PlanLib.sol",
+          "symbol": "payoutPlanStatus"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/Settlement.t.sol",
+          "test": "testSettlementModule_refusesPayoutsThatDoNotAddUp"
+        },
+        {
+          "file": "packages/contracts/test/unit/Settlement.t.sol",
+          "test": "testGardenInternalContributorPlanMayRetainAndConserves"
+        },
+        {
+          "file": "packages/contracts/test/unit/Settlement.t.sol",
+          "test": "testCrossGardenContributorPlanRejectsRetention"
+        },
+        {
+          "file": "packages/contracts/test/unit/SettlementPayer.t.sol",
+          "test": "testGardenRequestCreatesImmutableBeneficiaryShape"
+        },
+        {
+          "file": "packages/contracts/test/unit/SettlementFunding.t.sol",
+          "test": "testSettlementFunding_completedPayoutPlanClosesConsumedFundingWithoutAnotherPayment"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "pooling-payout-plan-integrity",
       "kind": "functional",
-      "statement": "Each fulfilled commitment has at most one stable payout-plan pointer. The complete recognition vector matches its snapshot hash, payment weights derive from the atomic amount vector, finalization precedes dispatch, and child or batch cancellation never clears the parent pointer.",
+      "statement": "A promise gets one G$ reward plan. Canceling a payment doesn't remove the plan or allow another. Nothing is paid before the plan is final, and a final plan can't be edited. Paying people differently from their recognition, or keeping a part, needs a reason.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/lib/Settlement/PlanLib.sol",
-          "lines": "148-200, 240-337, 545-616"
+          "symbol": "CommitmentPayoutPlanExists"
+        },
+        {
+          "file": "packages/contracts/src/lib/Settlement/PlanLib.sol",
+          "symbol": "PayoutPlanNotFinalized"
+        },
+        {
+          "file": "packages/contracts/src/lib/Settlement/PlanLib.sol",
+          "symbol": "PayoutPlanFinalized"
+        },
+        {
+          "file": "packages/contracts/src/lib/Settlement/PlanLib.sol",
+          "symbol": "RecognitionPaymentDivergenceRequiresReason"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/Settlement.t.sol",
+          "test": "testSettlementModule_refusesASecondPlanEvenAfterCancellation"
+        },
+        {
+          "file": "packages/contracts/test/unit/Settlement.t.sol",
+          "test": "testSettlementModule_refusesPaymentBeforeThePlanIsFinal"
+        },
+        {
+          "file": "packages/contracts/test/unit/Settlement.t.sol",
+          "test": "testSettlementModule_refusesADifferentSplitWithoutAReason"
+        },
+        {
+          "file": "packages/contracts/test/unit/SettlementPayments.t.sol",
+          "test": "testPayCommitments_refusesASplitForAFinalizedPlan"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "pooling-one-open-season",
       "kind": "functional",
-      "statement": "A pool may have at most one open Season at a time (O(1) openSeasonCycleId guard); Campaigns may overlap freely.",
+      "statement": "A pool can have one open season at a time. Campaigns can run alongside it and each other.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol",
-          "lines": "73-88, 177-193"
+          "symbol": "SeasonAlreadyOpen"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingCycles.t.sol",
+          "test": "testOnlyOneSeasonMayBeOpenWhileCampaignsOverlapFreely"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentPoolingCycles.t.sol",
+          "test": "testCampaignCloseAndCancelNeverTouchTheSeasonGuard"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
     {
       "id": "commitment-register-non-transferable",
       "kind": "non-transferable",
-      "statement": "CommitmentRegistry unit classes are non-transferable by construction — no transfer, approval, or custody surface; balances move only via the module.",
+      "statement": "What a promise commits can't be sent, sold or approved for someone else. Only the promises contract can record it as taken on, released or done. Vouchers are different: they can move.",
       "enforced_at": [
         {
           "file": "packages/contracts/src/registries/Commitment.sol",
-          "lines": "11-159"
+          "symbol": "CommitmentRegistry"
+        },
+        {
+          "file": "packages/contracts/src/registries/Commitment.sol",
+          "symbol": "onlyModule"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/CommitmentRegistry.t.sol",
+          "test": "testHasNoTransferOrApprovalSurface"
+        },
+        {
+          "file": "packages/contracts/test/unit/CommitmentRegistry.t.sol",
+          "test": "testCommitmentRegistry_onlyTheModuleCanChangeUnits"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },
@@ -5571,8 +5938,7 @@
     {
       "id": "voucher-pool-policy-independence",
       "kind": "functional",
-      "source_status": "implemented",
-      "statement": "Issuer and token identity are canonical across pools. Listing admission, price, and holding cap belong to a selected pool, so local listing and delisting cannot change Green Goods policy implicitly.",
+      "statement": "A voucher has one issuer and one token, whichever pools list it. Each pool decides whether to list it, at what price and how many to hold. Delisting it in one pool changes nothing in another.",
       "enforced_at": [
         {
           "file": "packages/shared/src/modules/commitment-pooling/service-issuer-types.ts",
@@ -5583,34 +5949,80 @@
           "symbol": "serviceIssuerGovernanceDrafts"
         },
         {
-          "file": "packages/contracts/script/utils/clc-garden-release.ts",
-          "symbol": "buildCLCGardenPlan"
+          "file": "packages/shared/src/modules/commitment-pooling/service-issuer-governance.ts",
+          "symbol": "serviceIssuerDelistingDraft"
         }
       ],
-      "holes": []
-    },
-    {
-      "id": "voucher-two-pool-adoption",
-      "kind": "closed-set",
-      "source_status": "implemented",
-      "statement": "The garden-exchange release adopts the existing Green Goods pool and existing collective voucher tokens, provisions one separate Tech and Sun pool, and keeps funding and service activation explicit. Simulated deployment receipts cannot register a production pool.",
-      "enforced_at": [
+      "tested_by": [
         {
-          "file": "packages/contracts/script/utils/clc-garden-release.ts",
-          "symbol": "buildCLCGardenPlan"
+          "file": "packages/shared/src/__tests__/service-issuer-operations.test.ts",
+          "test": "exchanges the same held token in the explicitly selected second pool and binds its receipt"
         },
         {
-          "file": "packages/contracts/script/utils/clc-garden-execution.ts",
-          "symbol": "executeGardenDeployment"
+          "file": "packages/shared/src/__tests__/service-issuer-operations.test.ts",
+          "test": "requires independent admission and headroom in each pool"
+        },
+        {
+          "file": "packages/shared/src/__tests__/service-issuer-operations.test.ts",
+          "test": "prepares owner Safe governance drafts without granting the steward or member admission authority"
+        },
+        {
+          "file": "packages/shared/src/__tests__/service-issuer-operations.test.ts",
+          "test": "prepares delisting as a zero pool holding limit that leaves balances, bookings and authority alone"
         }
       ],
-      "holes": []
+      "applies_to": ["public-chain"],
+      "holes": [],
+      "source_status": "implemented"
+    },
+    {
+      "id": "voucher-pool-live-deployment",
+      "kind": "existence",
+      "statement": "A voucher pool counts as deployed only when confirmed on the real chain; a rehearsal never counts. Deploying a pool doesn't fund it or open it: the voucher issuers and the pool's owner do that separately.",
+      "enforced_at": [
+        {
+          "file": "packages/contracts/script/utils/clc-garden-execution.ts",
+          "symbol": "gardenRegistration"
+        },
+        {
+          "file": "packages/contracts/script/utils/clc-garden-downstream.ts",
+          "symbol": "assertGardenLiveRpc"
+        },
+        {
+          "file": "packages/contracts/script/utils/clc-garden-release.ts",
+          "symbol": "buildCLCGardenPlan"
+        }
+      ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/script/utils/clc-garden-execution.test.ts",
+          "test": "cannot register a simulated, incomplete, or mismatched deployment"
+        },
+        {
+          "file": "packages/contracts/script/utils/clc-garden-execution.test.ts",
+          "test": "binds the journal to exact plan, manifest and committed source"
+        },
+        {
+          "file": "packages/contracts/script/utils/clc-garden-execution.test.ts",
+          "test": "produces all six receipt-backed Shared pins and the exact indexer start block"
+        },
+        {
+          "file": "packages/contracts/script/utils/clc-garden-execution.test.ts",
+          "test": "rejects local fork endpoints even when they report chain 100"
+        },
+        {
+          "file": "packages/contracts/script/utils/clc-garden-release.test.ts",
+          "test": "requires explicit new inventory and admission decisions without assigning an invented rate"
+        }
+      ],
+      "applies_to": ["public-chain"],
+      "holes": [],
+      "source_status": "implemented"
     },
     {
       "id": "voucher-award-exact-reserve-transfer",
       "kind": "functional",
-      "source_status": "implemented",
-      "statement": "One award identity binds an immutable recipient, token, amount, reason, reference, and prepared Safe envelope. Preparation requires current reserve authority; confirmation requires the exact successful execution and transfer. A draft or submitted hash alone never establishes payment.",
+      "statement": "An award is fixed when it's prepared: who gets it, which voucher, how many, why, and the exact payment to sign. Only a current signer of the issuer's wallet can prepare one. It counts as paid only once the chain shows that exact payment went through.",
       "enforced_at": [
         {
           "file": "packages/agent/src/services/voucher-awards.ts",
@@ -5625,7 +6037,31 @@
           "symbol": "parseVoucherAwardInput"
         }
       ],
-      "holes": []
+      "tested_by": [
+        {
+          "file": "packages/agent/src/__tests__/voucher-awards.test.ts",
+          "test": "rejects changing a claimed award or reusing its Safe nonce for another award"
+        },
+        {
+          "file": "packages/agent/src/__tests__/voucher-awards.test.ts",
+          "test": "rejects invalid signatures, expired proof and revoked signer eligibility before writing"
+        },
+        {
+          "file": "packages/agent/src/__tests__/voucher-awards.test.ts",
+          "test": "confirms only through the chain verifier and never rewrites a confirmed receipt"
+        },
+        {
+          "file": "packages/agent/src/__tests__/voucher-awards-chain.test.ts",
+          "test": "requires current ownership and refuses an unrecognized guard"
+        },
+        {
+          "file": "packages/agent/src/__tests__/voucher-awards-chain.test.ts",
+          "test": "accepts an inner Safe receipt and refuses unrelated successful or reverted outer transactions"
+        }
+      ],
+      "applies_to": ["public-chain"],
+      "holes": [],
+      "source_status": "implemented"
     }
   ],
   "state_machines": [

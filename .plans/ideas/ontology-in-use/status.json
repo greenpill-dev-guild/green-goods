@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-25T00:00:00.000Z",
-    "updated_at": "2027-01-02T02:37:07.000Z"
+    "updated_at": "2027-01-02T06:31:41.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -258,12 +258,20 @@
       "note": "Step 2 is done: a rule can name the test that proves it, and the gate fails when it cannot find that test. One rule uses it, with no rule reworded. The other seven steps still wait for the maintainer's go-ahead."
     },
     {
-      "timestamp": "2027-01-02T02:37:07.000Z",
+      "timestamp": "2027-01-02T04:04:14.000Z",
       "actor": "claude",
       "lane": "system",
       "status": "step_3_done",
       "branch": null,
       "note": "Step 3 is done: the maintainer approved the wording of three corrected rules and one new one, and each names its tests. Four contract tests were missing and landed first. The other six steps wait for the maintainer's go-ahead."
+    },
+    {
+      "timestamp": "2027-01-02T06:31:41.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_4_done",
+      "branch": null,
+      "note": "Step 4 is done: the other 14 live rules were compared with the code. The maintainer approved new wording for all of them and one new rule, and each names its tests. Thirteen missing contract tests landed first. The other five steps wait for the maintainer's go-ahead."
     }
   ]
 }
