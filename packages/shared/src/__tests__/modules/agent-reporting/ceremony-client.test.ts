@@ -99,6 +99,57 @@ describe("ceremony client", () => {
       message: "Ceremony request failed: network",
     });
   });
+
+  const reservation = {
+    expectedAttemptVersion: 0,
+    payloadDigest: `0x${"ab".repeat(32)}` as const,
+    idempotencyKey: "attempt-key-1",
+  };
+  const reserved = {
+    ok: true,
+    attemptId: "at-1",
+    attemptNumber: 1,
+    permitVersion: 1,
+    payloadDigest: reservation.payloadDigest,
+  };
+
+  /** Reserves against these replies in turn; a null, or none left, is an answer that never came. */
+  function reserving(replies: Array<{ status: number; body: string } | null>) {
+    const sent: unknown[] = [];
+    const client = new CeremonyClient({
+      reservationRetryMs: [0, 0],
+      fetch: async (_url, init) => {
+        sent.push(JSON.parse(init.body as string));
+        const reply = replies.shift();
+        if (!reply) throw new TypeError("Failed to fetch");
+        return new Response(reply.body, { status: reply.status });
+      },
+    });
+    return { sent, answer: client.reserveAttempt("op-1", reservation) };
+  }
+
+  it("asks again under the same key when the answer to a reservation is lost", async () => {
+    const { sent, answer } = reserving([
+      null,
+      { status: 502, body: "<html>Bad gateway</html>" },
+      { status: 200, body: JSON.stringify(reserved) },
+    ]);
+    expect(await answer).toEqual(reserved);
+    expect(sent).toEqual([reservation, reservation, reservation]);
+  });
+
+  it("stops asking once the Agent refuses a reservation, or after its last repeat", async () => {
+    const refused = reserving([
+      null,
+      { status: 423, body: JSON.stringify({ ok: false, errorCode: "paused" }) },
+    ]);
+    await expect(refused.answer).rejects.toMatchObject({ code: "paused" });
+    expect(refused.sent).toHaveLength(2);
+    const silent = reserving([]);
+    await expect(silent.answer).rejects.toMatchObject({ code: "network" });
+    expect(silent.sent).toHaveLength(3);
+  });
+
   it("keeps the summary codes it knows and drops one a newer Agent added", async () => {
     const resource = {
       ok: true,

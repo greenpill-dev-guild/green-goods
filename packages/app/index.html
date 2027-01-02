@@ -1250,8 +1250,19 @@
 
       /* The shared Button on the website: a capsule, a 16px semibold label on a
          24px line. The hero's actions are size lg (48px, 20px inline) and the
-         header's is md (44px, 16px inline). */
+         header's is md (44px, 16px inline). Until Inter arrives the label is set in the
+         device's own Arial Bold at the width of Inter's semibold: in the narrower system
+         face two actions fitted one row, then wrapped and raised the card when Inter swapped
+         in. A device without Arial Bold uses the lede's fallback face. */
+      @font-face {
+        font-family: "Inter Fallback Semibold";
+        font-weight: 600;
+        src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+        size-adjust: 99.5%;
+      }
+
       .boot-hero-button {
+        font-family: Inter, "Inter Fallback Semibold", "Inter Fallback", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         display: inline-flex;
         min-height: 48px; /* --gg-button-block-lg */
         box-sizing: border-box;

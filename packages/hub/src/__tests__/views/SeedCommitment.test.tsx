@@ -40,7 +40,7 @@ import { acceptsCentRequest } from "../../../../../tests/fixtures/qa-cent-reques
 import { acceptsGardenRequest } from "../../../../../tests/fixtures/qa-request-call";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
+import { act, fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 
 const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 const VIEWER = "0x1111111111111111111111111111111111111111" as const;
@@ -483,6 +483,26 @@ async function toReview(answers: { title?: string; count?: string } = {}) {
   await waitFor(() => expect(screen.getByTestId("seed-review")).toBeInTheDocument());
 }
 
+/** An open Request for an individual, at its reward question, on a page the dialog can leave. */
+async function openReward(garden: Address) {
+  mocks.console = consoleFor("GARDEN", undefined, garden);
+  const { onClose, router } = renderSeed();
+  // Closing navigates back to the pool, which triggers the real dirty-route blocker.
+  onClose.mockImplementation(() => router.navigate("/garden/pool"));
+  fireEvent.click(within(dialog()).getByRole("radio", { name: /the pool asks/i }));
+  await toProof();
+  fireEvent.click(within(dialog()).getByRole("radio", { name: /^open\b/i }));
+  return within(screen.getByTestId("seed-reward"));
+}
+
+/** Leave by Escape and Discard: back on the pool, with no copy built. */
+async function discard() {
+  fireEvent.keyDown(dialog(), { key: "Escape" });
+  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  expect(await screen.findByText("Pool")).toBeVisible();
+  expect(mocks.built).toEqual([]);
+}
+
 describe("SeedCommitmentDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -633,24 +653,6 @@ describe("SeedCommitmentDialog", () => {
   });
 
   describe("ADM-220 individual USDC requests", () => {
-    async function openReward(garden: Address) {
-      mocks.console = consoleFor("GARDEN", undefined, garden);
-      const { onClose, router } = renderSeed();
-      // Closing navigates back to the pool, which triggers the real dirty-route blocker.
-      onClose.mockImplementation(() => router.navigate("/garden/pool"));
-      fireEvent.click(within(dialog()).getByRole("radio", { name: /the pool asks/i }));
-      await toProof();
-      fireEvent.click(within(dialog()).getByRole("radio", { name: /^open\b/i }));
-      return within(screen.getByTestId("seed-reward"));
-    }
-
-    async function discard() {
-      fireEvent.keyDown(dialog(), { key: "Escape" });
-      fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
-      expect(await screen.findByText("Pool")).toBeVisible();
-      expect(mocks.built).toEqual([]);
-    }
-
     it("validates six decimals and reviews the garden's configured paying Safe", async () => {
       const { garden, safe } = rewardSafes.safes[0]!;
       const reward = await openReward(garden as Address);
@@ -861,6 +863,39 @@ describe("SeedCommitmentDialog", () => {
       ).toBeInTheDocument()
     );
     expect(dialog().textContent).not.toContain("hub.garden.pool.seed.error");
+  });
+
+  // The local half of ADM-216, on a fixture garden whose settlement account and G$ price are
+  // stand-ins. It is not that case's verdict: a live garden still has to supply both.
+  it("refuses a fraction of a cent, repeats the G$ estimate on Review, and creates nothing on Discard", async () => {
+    mocks.settlementActive = true;
+    mocks.price = { status: "ready", price: SHOWN_PRICE, readAt: Date.now() };
+    const reward = await openReward(GARDEN);
+    fireEvent.click(reward.getByRole("radio", { name: /^yes/i }));
+    const amount = reward.getByLabelText("Amount for each (USD)");
+    const centError = "Enter an amount in dollars above zero, like 5.00.";
+
+    fireEvent.change(amount, { target: { value: "10.251" } });
+    expect(await reward.findByText(centError)).toBeVisible();
+    expect(reward.queryByText(/^About .* G\$/)).not.toBeInTheDocument();
+    await act(async () => next());
+    expect(screen.queryByTestId("seed-review")).not.toBeInTheDocument();
+
+    fireEvent.change(amount, { target: { value: "10.25" } });
+    expect(
+      await reward.findByText(
+        "About 79,674 G$ at today's rate. The G$ amount is fixed when you create."
+      )
+    ).toBeVisible();
+    expect(reward.queryByText(centError)).not.toBeInTheDocument();
+    next();
+    const review = within(await screen.findByTestId("seed-review"));
+    expect(review.getByText("$10.25, paid in G$ once it's kept")).toBeVisible();
+    expect(review.getByText("About 79,674 G$ each, fixed when you create")).toBeVisible();
+
+    await discard();
+    // Create reads the price again before it builds; leaving never got that far.
+    expect(mocks.readNow).not.toHaveBeenCalled();
   });
 
   it("prefills steward review when the pool is the protocol's, and lets the steward gate an offer", async () => {

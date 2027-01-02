@@ -35,7 +35,7 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:1c5a47c52e1fa2a1bdba04dd4ad4a2fde3e90f40636a356670629b7a43a393c8"
+source_digest: "sha256:66a85290c6f2446aa2a396647248aa409a9dd5a18a68a5382301857fdf7ebdfb"
 source_of_truth:
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
@@ -84,16 +84,16 @@ Every route the agent registers under `/public/`, and every route a shared route
 | `/api/uploads/sign` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.uploadSign` | `routes/upload-sign.ts` |
 | `/public/auth/openfort/recovery-session` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.openfortRecoverySession` | `routes/openfort-recovery.ts` |
 | `/public/commitments/:chainId/impact` | `GET`, `OPTIONS` | `PUBLIC_AGENT_ROUTES.commitmentImpact` | `routes/public-commitment-impact.ts` |
-| `/public/features/garden-join-requests` | `GET`, `OPTIONS` | none | `server.ts` |
+| `/public/features/garden-join-requests` | `GET`, `OPTIONS` | `GARDEN_JOIN_REQUEST_ROUTES.availability` | `server.ts` |
 | `/public/funding-intents` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.fundingIntents` | `funding/routes.ts` |
 | `/public/funding-intents/:id` | `GET`, `OPTIONS` | `PUBLIC_AGENT_ROUTES.fundingIntentReceipt` | `funding/routes.ts` |
 | `/public/funding-intents/proof` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.fundingIntentProof` | `funding/routes.ts` |
 | `/public/gardens/:chainId/:gardenAddress/impact` | `GET`, `OPTIONS` | `PUBLIC_AGENT_ROUTES.gardenImpact` | `routes/public-garden-impact.ts` |
-| `/public/gardens/:garden/join-requests` | `GET`, `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
-| `/public/gardens/:garden/join-requests/:requestId/resolve` | `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
-| `/public/gardens/:garden/join-requests/count` | `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
-| `/public/gardens/:garden/join-requests/me` | `DELETE`, `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
-| `/public/join-requests/steward-grant` | `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
+| `/public/gardens/:garden/join-requests` | `GET`, `OPTIONS`, `POST` | `GARDEN_JOIN_REQUEST_ROUTES.collection` | `routes/garden-join-requests.ts` |
+| `/public/gardens/:garden/join-requests/:requestId/resolve` | `OPTIONS`, `POST` | `GARDEN_JOIN_REQUEST_ROUTES.resolve` | `routes/garden-join-requests.ts` |
+| `/public/gardens/:garden/join-requests/count` | `GET`, `OPTIONS` | `GARDEN_JOIN_REQUEST_ROUTES.count` | `routes/garden-join-requests.ts` |
+| `/public/gardens/:garden/join-requests/me` | `DELETE`, `GET`, `OPTIONS` | `GARDEN_JOIN_REQUEST_ROUTES.mine` | `routes/garden-join-requests.ts` |
+| `/public/join-requests/steward-grant` | `OPTIONS`, `POST` | `GARDEN_JOIN_REQUEST_ROUTES.stewardGrant` | `routes/garden-join-requests.ts` |
 | `/public/member-emails/account` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.memberEmailAccount` | `routes/member-emails.ts` |
 | `/public/member-emails/notice` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.memberEmailNotice` | `routes/member-emails.ts` |
 | `/public/member-emails/read` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.memberEmailRead` | `routes/member-emails.ts` |
@@ -117,7 +117,7 @@ The agent also registers routes that are not public contracts, and this table le
 The route constants are exported by these Shared files:
 
 - `packages/shared/src/public-contracts/profile-avatar.ts`: `PROFILE_AVATAR_BATCH_ROUTE`, `PROFILE_AVATAR_ROUTE`
-- `packages/shared/src/public-contracts/routes.ts`: `PUBLIC_AGENT_ROUTES`
+- `packages/shared/src/public-contracts/routes.ts`: `GARDEN_JOIN_REQUEST_ROUTES`, `PUBLIC_AGENT_ROUTES`
 - `packages/shared/src/public-contracts/saved-offers/types.ts`: `SAVED_OFFERS_ROUTES`
 - `packages/shared/src/modules/commitment-pooling/service-issuer-desk-protocol.ts`: `SERVICE_ISSUER_DESK_ROUTE`
 - `packages/shared/src/public-contracts/voucher-awards.ts`: `VOUCHER_AWARDS_ROUTE`

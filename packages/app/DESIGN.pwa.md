@@ -128,7 +128,8 @@ Green accents follow one theme-aware rhythm (DL-086, DL-088; PRD-1150):
 ## Do's and Don'ts
 
 **Do:**
-- Test PWA layouts at 375px and on a real phone when layout or navigation changes
+- Test PWA layouts at 375px and 320px, then 768px and 1280px, in the languages root `DESIGN.md` § Viewport and Language Checks names for each, and on a real phone when layout or navigation changes. A resized browser does not stand in for the phone
+- Check a phone held sideways (844 × 390) for any screen that can open in a browser tab. The install manifest asks for portrait, but a tab turns with the phone, and not every browser holds an installed app to portrait
 - Preserve the theme-aware green hierarchy in `/home`, `/home/garden`, and `/home/profile`
 - Use container queries for components that can appear in both client modes
 - Keep copy warm, personal, and community-facing

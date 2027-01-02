@@ -90,7 +90,7 @@ Composed of eight sections in this exact order (pinned by the section-order test
 1. **`PublicEditorialHero`**: full-bleed curated garden image plate. The linen content card sits as a **bottom-left overlay inside the hero image** (no negative overlap, no clipping, fully contained). The card carries the H1 (the tagline `From good intentions to green outcomes`), the one-sentence lede, and the hero CTAs.
    - **Desktop CTAs:** `Explore Gardens` (primary, to `/gardens`) and `Support a Garden` (secondary, to `/fund`), side by side. The `Install App` CTA already lives in the header on desktop, so the hero stays focused on the editorial gesture.
    - **Mobile CTAs:** `Install App` (or `Open App`) **first**, then `Explore Gardens` second. A phone visitor lands on the install path; the secondary keeps the editorial route open.
-   - The CTAs land **above the fold** on standard browser viewports (1440 / 1024 / 768 / 375 px) because the card is contained inside the image, not protruding below it.
+   - The CTAs land **above the fold** on standard browser viewports (1440 / 1024 / 768 / 375 px wide, at that device's usual height) because the card is contained inside the image, not protruding below it. A 320px phone and a phone held sideways can be too short for the card; the next rule covers them.
    - **Short screens:** where the viewport is too short for the card (a phone held sideways, a short desktop window), the hero grows past the first screen and the card starts one gutter below the header. It never slides under the header or off the top.
    - **Never** stats, route grids, wallet connect, or waitlist forms in the hero.
 2. **`PublicFeaturedGardens`**: **four featured gardens in an editorial masonry column flow** (not a fake stagger). Image-backed gardens are preferred so the grid feels alive rather than placeholder-heavy. Curation comes from `packages/app/src/content/publicCuration.ts` keyed by garden id/address (canonical), with slugs as display aliases. Falls back to recent active gardens when curation is empty or unmatched. The section uses standard vertical rhythm, with no oversized top padding to absorb a hero overlap, since the hero is now self-contained.
@@ -311,7 +311,9 @@ The Green Goods Website uses the same button and field system as the installed a
 ## Do's and Don'ts
 
 **Do:**
-- Test browser layouts at 1440px, 1024px, 768px, and 375px.
+- Test browser layouts at 1440px, 1024px, 768px, 375px, and 320px wide, and on a phone held sideways (844 × 390), in the languages root `DESIGN.md` § Viewport and Language Checks names for each: English, Spanish, and Portuguese up to 768px and sideways, then English and the longer of the other two from 1024px. That section also owns the header and hero collision checks.
+- Check the header's links at 768px and 844px in every language: the full links start at 768px, so that is where longer labels have the least room.
+- Check the reporting ceremony pages at 568 × 320 too. On a screen 320px tall or less their bars stop sticking, so the page keeps room to read.
 - Let real garden imagery carry the first impression.
 - Use the same `Install App` CTA across header, drawer, sections, and receipt completion: the shared primary Button at 48 px in the hero and 44 px elsewhere.
 - Keep funding copy honest: Donate is direct support; Endow uses "designed to preserve" language with explicit risk.

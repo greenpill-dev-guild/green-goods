@@ -146,7 +146,7 @@ test("the pinned Node version comes from .mise.toml and must be exact", (t) => {
     assert.throws(() => readPinnedNodeVersion(directory), /exact x\.y\.z/);
   }
 
-  // The pin is one version; engines is the range, and it owns the lower bound.
+  // engines declares the range node-cli may launch in; it never decides the pin verdict.
   const manifest = path.join(directory, "package.json");
   writeFileSync(manifest, JSON.stringify({ engines: { node: ">=22.19.0 <23" } }));
   assert.equal(readEnginesNodeFloor(directory), "22.19.0");
@@ -166,7 +166,6 @@ test("the Node check reads the interpreter, and PATH only when Bun is the interp
   const inspect = (overrides) =>
     inspectPinnedNode({
       pinned: "22.22.1",
-      minimum: "22.19.0",
       exists: (candidate) => candidate in versions,
       probe: (candidate) => versions[candidate] ?? "",
       env: { MISE_DATA_DIR: "/mise", PATH: "" },
@@ -176,26 +175,26 @@ test("the Node check reads the interpreter, and PATH only when Bun is the interp
     });
 
   // Outside Bun the interpreter is the Node the machine resolved, so no probe
-  // can be more accurate. A patch above the engines floor still passes.
-  const matched = inspect({ interpreterNode: "22.19.0" });
+  // can be more accurate.
+  const matched = inspect({ interpreterNode: "22.22.1" });
   assert.equal(matched.state, "matched");
   assert.equal(matched.fix, "");
   assert.equal(matched.runtimeNote, "");
-  assert.match(matched.detail, /v22\.19\.0; \.mise\.toml pins 22\.22\.1\./);
+  assert.match(matched.detail, /v22\.22\.1; \.mise\.toml pins 22\.22\.1\./);
 
-  // The pinned major is not enough on its own: engines rejects 22.0.0 through
-  // 22.18.x, so the same major below the floor is still a stop.
-  for (const belowFloor of ["22.0.0", "22.18.9"]) {
-    const stopped = inspect({ interpreterNode: belowFloor });
-    assert.equal(stopped.state, "mismatched", belowFloor);
-    assert.match(stopped.detail, /package\.json engines requires >=22\.19\.0/);
-    assert.ok(stopped.fix, belowFloor);
+  // The pinned major is not enough: ci-local blocks every check on any other
+  // patch, so a version package.json engines would accept is a stop here too.
+  for (const sameMajor of ["22.0.0", "22.19.0", "22.22.0", "22.22.2"]) {
+    const stopped = inspect({ interpreterNode: sameMajor });
+    assert.equal(stopped.state, "mismatched", sameMajor);
+    assert.ok(stopped.detail.includes(`v${sameMajor}; .mise.toml pins 22.22.1`), stopped.detail);
+    assert.match(stopped.fix, /\/mise\/installs\/node\/22\.22\.1\/bin/);
   }
 
   // The Node 24 fresh-clone report: setup and the doctor used to print this as a pass.
   const mismatched = inspect({ interpreterNode: "24.20.0" });
   assert.equal(mismatched.state, "mismatched");
-  assert.match(mismatched.detail, /v24\.20\.0; \.mise\.toml pins 22\.22\.1 and CI runs that major only\./);
+  assert.match(mismatched.detail, /v24\.20\.0; \.mise\.toml pins 22\.22\.1, the exact version CI runs\./);
   assert.equal(
     mismatched.fix,
     'Put the pinned Node first on PATH: export PATH="/mise/installs/node/22.22.1/bin:$PATH"'
@@ -205,7 +204,16 @@ test("the Node check reads the interpreter, and PATH only when Bun is the interp
   // mise does not own is not offered as one.
   const unpinned = inspect({ interpreterNode: "24.20.0", env: { MISE_DATA_DIR: "/absent-mise", PATH: "/pinned/bin" } });
   assert.equal(unpinned.state, "mismatched");
-  assert.match(unpinned.fix, /mise install from the repository root, or install 22\.22\.1 from nodejs\.org/);
+  assert.match(unpinned.fix, /Install Node 22\.22\.1: run mise install from the repository root/);
+
+  // A shim that answers another patch of the pinned major is not the pinned toolchain.
+  const nearShim = inspect({
+    interpreterNode: "24.20.0",
+    env: { MISE_DATA_DIR: "/near-mise", PATH: "" },
+    exists: (candidate) => candidate === "/near-mise/shims/node",
+    probe: () => "22.22.2",
+  });
+  assert.match(nearShim.fix, /^Install Node 22\.22\.1/);
 
   // Under `bun run` the interpreter is Bun and its Node version is an emulation,
   // so the verdict comes from PATH — past Bun's own shim and any shim that

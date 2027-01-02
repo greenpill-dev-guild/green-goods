@@ -131,6 +131,7 @@ export function registerOperationRoutes(app: Hono, deps: MessagingRouteDeps): vo
       session,
       expectedAttemptVersion: body.expectedAttemptVersion,
       payloadDigest: body.payloadDigest,
+      idempotencyKey: body.idempotencyKey,
     });
     if (!result.ok) return failure(c, result.errorCode);
     return c.json({
