@@ -35,6 +35,8 @@ Follow the [catalog](../../../scripts/data/qa-test-catalog.json) and [test runne
 | Financial | ADM-084 and ADM-179 with eligible fixtures. Verify pending Safe over WalletConnect, reload, repeated action and final execution. Add PWA-140 and 141 if the voucher route changes. Use controlled negative cases before approved settlement. |
 | Agent, website and help | AGT-001 to 006 for affected reporting, PUB-001 to 003 and DOCS-014, 015, 017, 018, 021 and 040. DOCS-040 replaced DOCS-016 on 1 January 2027. Its automated checks only support it: a person reconnects with saved Work waiting, sees that it still waits, then sends it. Verify setup, upload, recovery and review instructions with the shipped UI. |
 
+Settle two expected results before the Work walk. PWA-IOS-006 and PWA-AND-004 still expect saved Work to send itself on reconnect, but the App keeps it until the gardener chooses Upload all or Upload now. PWA-078 expects Submit Again after a wallet request expires, but the App can list that send as "Checking whether it was sent" instead. Its guarded test then fails, and PWA-160's test needs the Work that PWA-078 sends.
+
 Assign the final set before testing. Every mandatory case must pass; PWA-147, deferred, is not mandatory for this release. Treat missing devices, signers, inaccessible evidence and inconclusive results as blockers for that scope. Record confirmed defect, test drift, fixture problem or unable to reproduce separately from the QA verdict. Require the original failing walk to be repeated. Reserve changes inherit their own issue criteria and affected regression walks.
 
 ## Quality and release gates
