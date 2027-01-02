@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -11,13 +11,17 @@ import {
   codeNamesFrom,
   addedLineNumbersFromDiff,
   checkDecisionLogCitations,
+  collectGitHubAnchors,
   filterPresentPaths,
   findBrokenRootCodePaths,
+  findDeadFragments,
   findMissingInstructionSections,
   findStaleLockedDecisions,
   findUnknownCodeNames,
   findUntaggedFenceOpenings,
+  loadMarkdownParser,
   parseNameStatus,
+  repositoryAnchors,
   scanDeletedSurfaceReferences,
   scanPersistentRetiredReferences,
 } from "./check-guidance-links.mjs";
@@ -568,4 +572,172 @@ test("an HTML end tag with anything before its bracket still ends the script", a
   const names = codeNamesFrom(Object.keys(files), (file) => files[file], parseSync);
   assert.ok(names.has("liveName") && names.has("afterPageName"));
   assert.ok(!names.has("goneScriptComment") && !names.has("goneHtmlComment"));
+});
+
+// Each expected anchor below is the id GitHub gave the same heading when it rendered the file.
+const anchorsIn = async (...lines) => [...collectGitHubAnchors((await loadMarkdownParser())(lines.join("\n\n")))];
+
+test("a heading's anchor is the one GitHub gives it, through punctuation, markup and Unicode", async () => {
+  assert.deepEqual(await anchorsIn(
+    "# CI & GitHub Actions",
+    "## Issue structure (Accepted Product Work / Accepted Research Task)",
+    "## Never rename --color-primary",
+    "## Schema Management — CRITICAL",
+    "## `errors.payload-health` and *snake_case* [link text](https://example.com) ![alt](x.png)",
+    "## A &amp; B ##",
+    "## Привет non-latin 你好",
+    "## Crème Brûlée",
+    "## ΟΔΥΣΣΕΥΣ",
+    "## 😄 - an emoji",
+    "Setext heading\n---",
+    "## Agent {#agent}",
+  ), [
+    "ci--github-actions",
+    "issue-structure-accepted-product-work--accepted-research-task",
+    "never-rename---color-primary",
+    "schema-management--critical",
+    "errorspayload-health-and-snake_case-link-text-",
+    "a--b",
+    "привет-non-latin-你好",
+    "crème-brûlée",
+    "οδυσσευσ",
+    "---an-emoji",
+    "setext-heading",
+    "agent-agent",
+  ]);
+});
+
+test("repeated headings are numbered past anchors already taken, wherever the heading sits", async () => {
+  assert.deepEqual(await anchorsIn("## Echo", "## Echo", "## Echo 1", "## Echo-1", "## Echo"), [
+    "echo", "echo-1", "echo-1-1", "echo-1-2", "echo-2",
+  ]);
+  assert.deepEqual(await anchorsIn("## Fred", "<h2 align=\"center\">Fred &amp;</h2>", "> ## Fred", "- ## Fred", "##"), [
+    "fred", "fred-", "fred-1", "fred-2",
+  ]);
+});
+
+test("custom anchors are the ids GitHub keeps, never Docusaurus ids, components, comments or examples", async () => {
+  assert.deepEqual((await anchorsIn(
+    "---\ntitle: Not a heading\n---",
+    "## Corge <a id=\"Kept-Case\"></a>",
+    "## Corge",
+    "<a name='named'></a> <details id=folded><summary>More</summary></details>",
+    "<h3 id=\"own\">Raw heading</h3>",
+    "<TermAnchor id=\"component\" /> <a data-id=\"data\" title=\"id='quoted'\"></a>",
+    "<!-- <a id=\"commented\"></a> -->",
+    "`<a id=\"code\"></a>`",
+    "```md\n## Example\n<a id=\"fenced\"></a>\n```",
+  )).sort(), ["Kept-Case", "corge", "corge-", "folded", "named", "own", "raw-heading"]);
+});
+
+test("finds a dead fragment in every kind of link, and leaves live and unreadable ones alone", async () => {
+  const parse = await loadMarkdownParser();
+  const files = { "docs/a guide.md": "# Café\n\n## Live", "AGENTS.md": "# Root" };
+  const anchorsOf = (file) => (file in files ? collectGitHubAnchors(parse(files[file])) : undefined);
+  const check = (...lines) => findDeadFragments(parse(lines.join("\n")), "docs/page.md", (file) =>
+    file === "docs/page.md" ? collectGitHubAnchors(parse(lines.join("\n"))) : anchorsOf(file));
+  assert.deepEqual(check(
+    "# Here",
+    "[same page](#here) [spaces](<./a guide.md#live> \"Title\") [encoded](a%20guide.md#caf%C3%A9)",
+    "[root](/AGENTS.md#root) [up](../AGENTS.md#root) [reference][live] <a href=\"../AGENTS.md#root\">html</a>",
+    "[top](#top) [page](#) [url](https://example.com/x.md#gone) [source](../a.ts#L10) [lines](../AGENTS.md?plain=1#L3)",
+    "`[code](#gone)`",
+    "",
+    "```md",
+    "[example](#gone)",
+    "```",
+    "",
+    "[live]: ../AGENTS.md#root",
+  ), []);
+  assert.deepEqual(check(
+    "# Here",
+    "[same page](#gone)",
+    "[titled](<a guide.md#gone> \"Title\") and [wrong case](#Here)",
+    "[malformed](../AGENTS.md#%E0%A4%A) [missing](<no file.md#here>)",
+    "<a href=\"/AGENTS.md#gone\">html</a> [reference][dead]",
+    "",
+    "[dead]: ../AGENTS.md#here 'Title'",
+  ), [
+    "docs/page.md:2: dead fragment -> #gone",
+    "docs/page.md:3: dead fragment -> a guide.md#gone",
+    "docs/page.md:3: dead fragment -> #Here",
+    "docs/page.md:4: dead fragment -> ../AGENTS.md#%E0%A4%A",
+    "docs/page.md: broken link -> no file.md",
+    "docs/page.md:5: dead fragment -> /AGENTS.md#gone",
+    "docs/page.md:7: dead fragment -> ../AGENTS.md#here",
+  ]);
+});
+
+test("a link's target is read only when it is a regular Markdown file inside the repository", async (t) => {
+  const parse = await loadMarkdownParser();
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "gg-guidance-boundary-")));
+  try {
+    const write = (file, text = "# Live\n") => {
+      mkdirSync(path.dirname(path.join(base, file)), { recursive: true });
+      writeFileSync(path.join(base, file), text);
+    };
+    for (const file of ["repo/AGENTS.md", "repo/docs/page.md", "repo/docs/guide.mdx", "repo/..notes.md",
+      "repo/docs/plain.txt", "repo/docs/folder.md/inner.md", "outside/fake.md", "repo-sibling/fake.md"]) write(file);
+    for (const [link, target] of [
+      ["repo/docs/alias.md", "../AGENTS.md"],
+      ["repo/linked", "docs"],
+      ["repo/docs/escape.md", "../../outside/fake.md"],
+      ["repo/docs/absolute.md", path.join(base, "outside/fake.md")],
+      ["repo/docs/sibling.md", "../../repo-sibling/fake.md"],
+      ["repo/docs/chained.md", "escape.md"],
+      ["repo/escape", "../outside"],
+      ["repo/docs/renamed.md", "plain.txt"],
+      ["repo/docs/dangling.md", "gone.md"],
+      ["repo/docs/loop.md", "loop.md"],
+      ["checkout", "repo"],
+    ]) symlinkSync(target, path.join(base, link));
+
+    const reads = [];
+    for (const method of ["readFileSync", "openSync"]) {
+      const original = fs[method];
+      t.mock.method(fs, method, (file, ...rest) => {
+        reads.push(path.relative(base, String(file)));
+        return original(file, ...rest);
+      });
+    }
+    const check = (root, target) => {
+      reads.length = 0;
+      const failures = findDeadFragments(parse(`[link](${target}#live)`), "docs/page.md", repositoryAnchors(path.join(base, root), parse));
+      return { failures, reads: [...reads] };
+    };
+
+    // A checkout that is itself reached through a symlink is the same repository.
+    for (const root of ["repo", "checkout"]) {
+      for (const [target, read] of [
+        ["", "repo/docs/page.md"],
+        ["guide.mdx", "repo/docs/guide.mdx"],
+        ["../AGENTS.md", "repo/AGENTS.md"],
+        ["/AGENTS.md", "repo/AGENTS.md"],
+        ["../..notes.md", "repo/..notes.md"],
+        ["alias.md", "repo/AGENTS.md"],
+        ["../linked/guide.mdx", "repo/docs/guide.mdx"],
+      ]) assert.deepEqual(check(root, target), { failures: [], reads: [read] }, `${root}: ${target}`);
+    }
+    for (const target of [
+      "../../outside/fake.md",
+      "%2e%2e/%2e%2e/outside/fake.md",
+      "..%2F..%2Foutside%2Ffake.md",
+      "/../outside/fake.md",
+      "../../repo-sibling/fake.md",
+      "../../repo/AGENTS.md", // Back in only by the name this checkout's folder happens to have.
+      "escape.md",
+      "absolute.md",
+      "sibling.md",
+      "chained.md",
+      "../escape/fake.md",
+      "renamed.md",
+      "folder.md",
+      "dangling.md",
+      "loop.md",
+      "nul%00.md",
+      "missing.md",
+    ]) assert.deepEqual(check("repo", target), { failures: [`docs/page.md: broken link -> ${target}`], reads: [] }, target);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });
