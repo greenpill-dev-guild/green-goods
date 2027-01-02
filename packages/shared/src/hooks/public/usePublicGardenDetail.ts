@@ -16,6 +16,11 @@
  * that cannot be read counts as a failed works read: its work stays off the
  * page, and the page cannot claim the notes it shows are all there are.
  *
+ * A first read that lost a source is shown as it is and read once more a second
+ * later, the wait the query client gives a timed-out read. A refresh that lost a
+ * source this garden's record already has fails instead, so the record from the
+ * last good read stays and `isError` says it is not current.
+ *
  * No auth path. The slug parameter accepts either a derived slug ("pacific-
  * northwest-conservatory") or a raw garden address (fallback when the slug
  * collides or hasn't been registered yet).
@@ -35,8 +40,7 @@
  */
 
 import { workToFieldNote } from "./fieldNote";
-import { useQuery } from "@tanstack/react-query";
-
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getEASConfig } from "../../config/blockchain";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { isGardenPubliclyReachable, isGardenUnlisted } from "../../config/garden-visibility";
@@ -108,6 +112,9 @@ export interface PublicGardenDetail {
   unlisted: boolean;
 }
 
+/** How soon a first read that lost a source is read again: the query client's first retry delay. */
+const PARTIAL_REREAD_MS = 1_000;
+
 export interface UsePublicGardenDetailOptions {
   chainId?: number;
 }
@@ -118,9 +125,11 @@ export function usePublicGardenDetail(
 ) {
   const chainId = options.chainId ?? DEFAULT_CHAIN_ID;
   const lookup = slugOrAddress?.trim().toLowerCase() ?? "";
+  const queryClient = useQueryClient();
+  const queryKey = publicKeys.gardenDetail(lookup || "none", chainId);
 
   return useQuery({
-    queryKey: publicKeys.gardenDetail(lookup || "none", chainId),
+    queryKey,
     enabled: lookup.length > 0,
     queryFn: async ({ signal }): Promise<PublicGardenDetail> => {
       // Resolve against the reachable set. A garden hidden everywhere has no
@@ -200,6 +209,19 @@ export function usePublicGardenDetail(
         });
       }
 
+      // A name can move to another garden between reads, and the record held under
+      // it then belongs to the old one.
+      const previous = queryClient.getQueryData<PublicGardenDetail>(queryKey);
+      const held = previous?.garden?.id === matched.id ? previous.unavailableSources : undefined;
+      if (held && unavailableSources.works && !held.works) {
+        throw worksResult.status === "rejected"
+          ? worksResult.reason
+          : new Error("Some of the garden's approval decisions could not be read");
+      }
+      if (held && assessmentsResult.status === "rejected" && !held.assessments) {
+        throw assessmentsResult.reason;
+      }
+
       // Sort newest first. No cap: the query key carries no page size, so a
       // caller that wanted more than a hook-side slice could never get it
       // without a second fetch. The full set is already in memory here.
@@ -218,5 +240,7 @@ export function usePublicGardenDetail(
       };
     },
     staleTime: STALE_TIME_RARE,
+    refetchInterval: ({ state }) =>
+      state.data?.partialData && state.dataUpdateCount === 1 ? PARTIAL_REREAD_MS : false,
   });
 }

@@ -158,6 +158,7 @@ An ordinary editorial page, not a modal. It was briefly wired to a Radix dialog 
 - People (note authors, stewards) render through shared `AddressDisplay`, so an ENS name appears where one resolves.
 - **Every section always renders.** An absent thing says it is absent. The order stays stable between gardens, and a garden with nothing published yet still reads as a record in progress. A garden with no certificates shows § 03 with its empty line, never a jump from § 02 to § 04.
 - **A failed read is not an empty one.** `usePublicGardenDetail` reports `partialData` / `unavailableSources`; a count whose source failed renders an em dash, never `0`, and its section says it could not load rather than claiming the garden is empty.
+- **A failed refresh keeps the record.** When a later read fails, the counts and entries from the last good read stay, and one line under the record strip says they may not be current, with Try Again. Try Again reads the failed sources and never reloads the page.
 - Closes with `Support this Garden` (links to `/fund?garden=<slug>`), `Read the Passport` for a garden that publishes one (DL-201), and `View public evidence`, then `PublicInstallCta`, then `PublicFooter variant="soil"`.
 - No admin-only controls, role tools, or public-side conviction allocation.
 

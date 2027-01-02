@@ -880,15 +880,75 @@ describe("GardenDetail", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it("keeps cached Garden data visible when a background refetch fails", () => {
-    mockUsePublicGardenDetail.mockReturnValue({
-      ...detailResult(),
-      isError: true,
-      refetch: vi.fn(),
-    });
-    renderView();
+  const refreshNotice = () => screen.queryByText(/record could not be refreshed/);
+
+  it("keeps the record a failed refresh left, says it is not current, and reads it again", () => {
+    const refetch = vi.fn();
+    const failed = { ...detailResult(), isError: true, refetch };
+    mockUsePublicGardenDetail.mockReturnValue(failed);
+    const { unmount } = renderView();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Solar Community Garden");
     expect(screen.queryByText("This garden could not be loaded")).not.toBeInTheDocument();
+    const entries = screen.getByText("Approved submissions").closest("div") as HTMLElement;
+    expect(within(entries).getByText("2")).toBeInTheDocument();
+    expect(refreshNotice()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    unmount();
+
+    // The read is running: the record and the notice stay, and a second press starts nothing.
+    mockUsePublicGardenDetail.mockReturnValue({ ...failed, isFetching: true });
+    renderView();
+    expect(refreshNotice()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing about a refresh when the record is current", () => {
+    renderView();
+    expect(refreshNotice()).not.toBeInTheDocument();
+  });
+
+  it("reads approved submissions again in place, without reloading the page", () => {
+    const refetch = vi.fn();
+    mockUsePublicGardenDetail.mockReturnValue({
+      ...detailResult({ fieldNotes: [], works: true }),
+      refetch,
+    });
+    renderView();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("dashes the certificate count after a failed first read, and keeps a held one", () => {
+    const refetch = vi.fn();
+    const certificateCount = () =>
+      within(screen.getByText("Certificates").closest("div") as HTMLElement);
+    mockUseHypercerts.mockReturnValue({
+      hypercerts: [],
+      isLoading: false,
+      hasError: true,
+      refetch,
+    });
+    const { unmount } = renderView();
+    expect(certificateCount().getByText("—")).toBeInTheDocument();
+    expect(certificateCount().queryByText("0")).not.toBeInTheDocument();
+    expect(refreshNotice()).not.toBeInTheDocument();
+    unmount();
+
+    mockUseHypercerts.mockReturnValue({
+      hypercerts: [{ id: "certificate-1", title: "Canopy survey", attestationCount: 2 }],
+      isLoading: false,
+      hasError: true,
+      refetch,
+    });
+    renderView();
+    expect(certificateCount().getByText("1")).toBeInTheDocument();
+    expect(screen.getByText("Canopy survey")).toBeInTheDocument();
+    expect(refreshNotice()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

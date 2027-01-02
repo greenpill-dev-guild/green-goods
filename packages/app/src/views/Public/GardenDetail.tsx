@@ -26,7 +26,7 @@ import { resolveImageUrl } from "@green-goods/shared/modules/data/ipfs/resolve";
 import { PUBLIC_SOCIAL_PREVIEW_ORIGIN } from "@/content/publicSocialPreviews";
 import { getPublicHeroImage } from "@/content/publicCuration";
 import { getPublicGardenDescription } from "@/content/publicGardenNarrative";
-import { StatCell } from "./GardenDetailAtoms";
+import { SectionNotice, StatCell } from "./GardenDetailAtoms";
 import { CommitmentsSection } from "./GardenDetailCommitments";
 import { FieldNotesSection } from "./GardenDetailFieldNotes";
 import { CertificatesSection, StewardsSection } from "./GardenDetailSections";
@@ -69,6 +69,7 @@ export default function GardenDetail() {
   const {
     data: detail,
     isLoading: detailLoading,
+    isFetching: detailFetching,
     isError: detailFailed,
     refetch: refetchDetail,
   } = usePublicGardenDetail(id, { chainId });
@@ -91,6 +92,7 @@ export default function GardenDetail() {
   const {
     hypercerts = [],
     isLoading: hypercertsLoading,
+    isFetching: hypercertsFetching,
     hasError: hypercertsUnavailable,
     refetch: refetchHypercerts,
   } = usePublicGardenHypercerts({
@@ -135,6 +137,13 @@ export default function GardenDetail() {
 
   const worksUnavailable = detail?.unavailableSources.works ?? false;
   const assessmentsUnavailable = detail?.unavailableSources.assessments ?? false;
+  // What is on the page outlives a refresh that failed, so the page says it is not current.
+  const certificatesHeld = hypercerts.length > 0;
+  const refreshFailed = detailFailed || (hypercertsUnavailable && certificatesHeld);
+  const refreshAgain = () => {
+    if (detailFailed) void refetchDetail();
+    if (hypercertsUnavailable) void refetchHypercerts();
+  };
   const fundHref = identity ? `/fund?garden=${encodeURIComponent(identity.slug)}` : "/fund";
 
   const unlisted = detail?.unlisted ?? false;
@@ -210,45 +219,59 @@ export default function GardenDetail() {
               </p>
             </section>
           </div>
-          <dl className="grid grid-cols-2 gap-x-8 gap-y-6 border-y border-stroke-soft-200 py-8 sm:grid-cols-4">
-            <StatCell
-              label={formatMessage({
-                id: "public.gardenDetail.stats.entries",
-                defaultMessage: "Approved submissions",
-              })}
-              value={detail?.totalFieldNotes}
-              loading={detailLoading}
-              unavailable={worksUnavailable}
-            />
-            <StatCell
-              label={formatMessage({
-                id: "public.gardenDetail.stats.handsAtWork",
-                defaultMessage: "Garden members",
-              })}
-              value={detail?.gardenerCount}
-              loading={detailLoading}
-              // Read from the Garden's role lists, so a failed work read cannot hide it.
-              unavailable={false}
-            />
-            <StatCell
-              label={formatMessage({
-                id: "public.gardenDetail.stats.assessments",
-                defaultMessage: "Assessments",
-              })}
-              value={detail?.assessmentCount}
-              loading={detailLoading}
-              unavailable={assessmentsUnavailable}
-            />
-            <StatCell
-              label={formatMessage({
-                id: "public.gardenDetail.stats.certificates",
-                defaultMessage: "Certificates",
-              })}
-              value={garden ? hypercerts.length : undefined}
-              loading={detailLoading || hypercertsLoading}
-              unavailable={false}
-            />
-          </dl>
+          <div>
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-6 border-y border-stroke-soft-200 py-8 sm:grid-cols-4">
+              <StatCell
+                label={formatMessage({
+                  id: "public.gardenDetail.stats.entries",
+                  defaultMessage: "Approved submissions",
+                })}
+                value={detail?.totalFieldNotes}
+                loading={detailLoading}
+                unavailable={worksUnavailable}
+              />
+              <StatCell
+                label={formatMessage({
+                  id: "public.gardenDetail.stats.handsAtWork",
+                  defaultMessage: "Garden members",
+                })}
+                value={detail?.gardenerCount}
+                loading={detailLoading}
+                // Read from the Garden's role lists, so a failed work read cannot hide it.
+                unavailable={false}
+              />
+              <StatCell
+                label={formatMessage({
+                  id: "public.gardenDetail.stats.assessments",
+                  defaultMessage: "Assessments",
+                })}
+                value={detail?.assessmentCount}
+                loading={detailLoading}
+                unavailable={assessmentsUnavailable}
+              />
+              <StatCell
+                label={formatMessage({
+                  id: "public.gardenDetail.stats.certificates",
+                  defaultMessage: "Certificates",
+                })}
+                value={garden ? hypercerts.length : undefined}
+                loading={detailLoading || hypercertsLoading}
+                unavailable={hypercertsUnavailable && !certificatesHeld}
+              />
+            </dl>
+            {refreshFailed ? (
+              <SectionNotice
+                className="mt-4 text-sm text-text-sub-600"
+                message={formatMessage({
+                  id: "public.gardenDetail.refreshFailed",
+                  defaultMessage:
+                    "This garden's record could not be refreshed. This is the last read, so newer entries may be missing.",
+                })}
+                onRetry={refreshAgain}
+                retrying={detailFetching || hypercertsFetching}
+              />
+            ) : null}
+          </div>
 
           <FieldNotesSection
             // Remount per Garden: the section survives a /gardens/a -> /gardens/b
@@ -259,6 +282,8 @@ export default function GardenDetail() {
             total={detail?.totalFieldNotes ?? 0}
             loading={detailLoading}
             unavailable={worksUnavailable}
+            onRetry={() => void refetchDetail()}
+            retrying={detailFetching}
           />
 
           <CommitmentsSection

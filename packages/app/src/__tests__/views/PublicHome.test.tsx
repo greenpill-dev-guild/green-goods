@@ -70,9 +70,10 @@ vi.mock("@/components/Public/PublicFeaturedGardens", () => ({
   PublicFeaturedGardens: () => createElement("div", { "data-testid": "stub-featured" }),
 }));
 vi.mock("@/components/Public/PublicProofBand", () => ({
-  PublicProofBand: (props: { commitmentsKept: bigint | null }) =>
+  PublicProofBand: (props: { gardens: number | null; commitmentsKept: bigint | null }) =>
     createElement("div", {
       "data-testid": "stub-proof",
+      "data-gardens": String(props.gardens),
       "data-commitments-kept": String(props.commitmentsKept),
     }),
 }));
@@ -308,6 +309,18 @@ describe("Public Home — hero CTAs", () => {
     renderHome();
 
     expect(await screen.findByTestId("stub-proof")).toHaveAttribute("data-commitments-kept", kept);
+  });
+
+  it.each([
+    ["a failed refresh over the last good counts", { gardenCount: 5 }, "5"],
+    ["a read that failed with no counts", undefined, "null"],
+  ])("hands the record counts from %s to the record band", async (_, data, gardens) => {
+    mockUseApp.mockReturnValue({ isPwaPresentation: false, isMobile: false });
+    mockUsePublicStats.mockReturnValue({ data, isLoading: false, isError: true });
+
+    renderHome();
+
+    expect(await screen.findByTestId("stub-proof")).toHaveAttribute("data-gardens", gardens);
   });
 
   it("renders the record loop after proof and before the funding bridge", async () => {

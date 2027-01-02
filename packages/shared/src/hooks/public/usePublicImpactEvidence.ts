@@ -16,6 +16,10 @@
  * kind during the slice step) so a single Garden with many records doesn't
  * starve the rest. Each source is fetched in parallel with `allSettled`, and
  * failures degrade to `partialData: true` rather than failing the whole page.
+ *
+ * Two failures are the query's own: no work read at all, which would otherwise
+ * publish an empty ledger, and a refresh that lost a source, which would
+ * otherwise take records off the page. The ledger already held stays.
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,9 +57,10 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.max(1, options.pageSize ?? PUBLIC_IMPACT_DEFAULT_PAGE_SIZE);
   const queryClient = useQueryClient();
+  const queryKey = publicKeys.impactEvidence(chainId, page, pageSize);
 
   return useQuery({
-    queryKey: publicKeys.impactEvidence(chainId, page, pageSize),
+    queryKey,
     queryFn: async ({ signal }): Promise<PublicImpactSlice> => {
       const reporting = createPublicReportingRead(chainId);
       const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
@@ -67,12 +72,21 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
       // aggregates share, to determine recency-ordered Garden caps. Work that
       // cannot be read, or whose decision cannot, is missing evidence, so the
       // ledger says it is partial.
-      const { works, partial: worksPartial } = await fetchListedApprovedWorks(
+      const {
+        works,
+        partial: worksPartial,
+        error: worksError,
+      } = await fetchListedApprovedWorks(
         queryClient,
         visibleGardens.map((garden) => garden.id),
         chainId,
         reporting
       );
+      const held = queryClient.getQueryData<PublicImpactSlice>(queryKey);
+      const holdsRecords = held !== undefined && held.status !== "error" && held.records.length > 0;
+      if (worksPartial && (works.length === 0 || holdsRecords)) {
+        throw new Error("Public garden work could not be fully loaded", { cause: worksError });
+      }
 
       const latestWorkByGarden = new Map<string, number>();
       for (const work of works) {
@@ -143,6 +157,12 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
       }
       if (certFailed) {
         logger.warn("[usePublicImpactEvidence] one or more Hypercert reads failed");
+      }
+      if (holdsRecords) {
+        const lost = [...assessmentResults, ...hypercertResults].find(
+          (result) => result.status === "rejected"
+        );
+        if (lost) throw lost.reason;
       }
 
       const records: PublicImpactEvidenceRecord[] = [];

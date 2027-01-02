@@ -11,12 +11,13 @@
  * shows, and entries count approved work only. Hands at work are the
  * gardeners and stewards of those gardens, each address once.
  *
- * No auth path. Every source is best-effort, so one outage doesn't blank the
- * page: gardens and assessments settle side by side, then the listed gardens'
- * approved work is read. A count that cannot be established is
- * `null`, never zero: a failed read, or a decision that could not be read,
- * leaves the number unknown. Without the garden list no count can be scoped
- * to listed gardens, so every count is `null`.
+ * No auth path. Gardens and assessments settle side by side, then the listed
+ * gardens' approved work is read. Every count depends on which gardens have
+ * approved work, so without the garden list or that work the read fails: the
+ * counts from the last good read stay, and a page with none shows each count
+ * as unknown. Assessments are best-effort: a first read without them leaves
+ * that one count `null`, never zero, and a refresh without them fails rather
+ * than replace a count the page already has.
  *
  * ### Indexer-scope gaps surfaced here
  *
@@ -55,11 +56,11 @@ import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
 import { publicGardenHelpers } from "./usePublicGardens";
 
-/** Each count is `null` when it could not be established; see the file header. */
+/** `attestationCount` is `null` when it could not be established; see the file header. */
 export interface PublicStats {
-  gardenCount: number | null;
-  contributorCount: number | null;
-  fieldNoteCount: number | null;
+  gardenCount: number;
+  contributorCount: number;
+  fieldNoteCount: number;
   attestationCount: number | null;
 
   // These remain `undefined` in v1; see file header for the data-source
@@ -72,8 +73,9 @@ export interface PublicStats {
 
 export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
   const queryClient = useQueryClient();
+  const queryKey = publicKeys.stats(chainId);
   return useQuery({
-    queryKey: publicKeys.stats(chainId),
+    queryKey,
     queryFn: async ({ signal }): Promise<PublicStats> => {
       const reporting = createPublicReportingRead(chainId);
       const [gardensResult, assessmentsResult] = await Promise.allSettled([
@@ -83,41 +85,30 @@ export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
 
       if (gardensResult.status === "rejected") {
         logger.warn("[usePublicStats] gardens fetch failed", { error: gardensResult.reason });
+        throw gardensResult.reason;
       }
       if (assessmentsResult.status === "rejected") {
         logger.warn("[usePublicStats] assessments fetch failed", {
           error: assessmentsResult.reason,
         });
-      }
-
-      if (gardensResult.status === "rejected") {
-        return {
-          gardenCount: null,
-          contributorCount: null,
-          fieldNoteCount: null,
-          attestationCount: null,
-        };
+        const held = queryClient.getQueryData<PublicStats>(queryKey);
+        if (held && held.attestationCount !== null) throw assessmentsResult.reason;
       }
 
       // Same predicate the archive and the evidence ledger use, so no headline
       // count can include a garden a visitor cannot browse, or its people and records.
       const visibleGardens = gardensResult.value.filter(isGardenPubliclyVisible);
       // The listed gardens' approved work, through the read the page's other
-      // aggregates share. A read that fails or comes back partial is unknown.
+      // aggregates share.
       const approved = await fetchListedApprovedWorks(
         queryClient,
         visibleGardens.map((garden) => garden.id),
         chainId,
         reporting
       );
-      // Every count now depends on establishing which gardens have approved work.
+      // Every count depends on establishing which gardens have approved work.
       if (approved.partial) {
-        return {
-          gardenCount: null,
-          contributorCount: null,
-          fieldNoteCount: null,
-          attestationCount: null,
-        };
+        throw new Error("Public garden work could not be fully loaded", { cause: approved.error });
       }
       const listedGardens = filterGardensWithApprovedWork(visibleGardens, approved.works);
       const listed = new Set(listedGardens.map((garden) => garden.id.toLowerCase()));

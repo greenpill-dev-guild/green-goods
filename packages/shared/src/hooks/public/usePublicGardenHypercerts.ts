@@ -38,6 +38,7 @@ export function usePublicGardenHypercerts({
       workScopes: metadata.data?.[record.id]?.workScopes ?? record.workScopes,
     })),
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     hasError: query.isError,
     error: query.error,
     refetch: query.refetch,

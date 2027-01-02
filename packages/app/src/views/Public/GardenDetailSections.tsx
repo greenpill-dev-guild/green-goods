@@ -53,7 +53,7 @@ export function CertificatesSection({
   certificates: ReturnType<typeof useHypercerts>["hypercerts"];
   loading: boolean;
   unavailable?: boolean;
-  onRetry?: () => void;
+  onRetry: () => void;
 }) {
   const { formatMessage } = useIntl();
 

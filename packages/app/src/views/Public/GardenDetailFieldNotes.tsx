@@ -23,12 +23,16 @@ export function FieldNotesSection({
   total,
   loading,
   unavailable,
+  onRetry,
+  retrying,
   chainId,
 }: {
   notes: readonly PublicFieldNote[];
   total: number;
   loading: boolean;
   unavailable: boolean;
+  onRetry: () => void;
+  retrying: boolean;
   /** Same chain the notes were read from, so the explorer link cannot drift. */
   chainId: number;
 }) {
@@ -59,6 +63,8 @@ export function FieldNotesSection({
             id: "public.gardenDetail.notes.unavailable",
             defaultMessage: "Approved submissions could not be loaded right now.",
           })}
+          onRetry={onRetry}
+          retrying={retrying}
         />
       ) : notes.length === 0 ? (
         <SectionEmpty

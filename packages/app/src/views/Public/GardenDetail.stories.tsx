@@ -2,7 +2,9 @@ import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import type { Address } from "@green-goods/shared/types/domain";
 import { PUBLIC_HISTORY_PAGE_SIZE } from "@green-goods/shared/commitment-pooling/public";
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Decorator, Meta, StoryObj } from "@storybook/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect, waitFor, within } from "storybook/test";
 import { withSeededQueryClient } from "../../../../shared/.storybook/decorators";
@@ -41,7 +43,7 @@ function seeded(description: string, location = "Austin", name = "Community Gard
         unavailableSources: { works: false, assessments: false },
       },
     ],
-    [queryKeys.hypercerts.list(gardenId, DEFAULT_CHAIN_ID), []],
+    [queryKeys.public.gardenDetail(`certificates:${gardenId}`, DEFAULT_CHAIN_ID), []],
     [
       queryKeys.public.gardenDetail(
         `commitment-pool:${gardenId}:${PUBLIC_HISTORY_PAGE_SIZE}`,
@@ -60,6 +62,18 @@ function seeded(description: string, location = "Austin", name = "Community Gard
     ],
   ]);
 }
+
+/** The garden's record is held, and the last read after it failed. */
+const withFailedRefresh: Decorator = (Story) => {
+  const queryClient = useQueryClient();
+  useState(() =>
+    queryClient
+      .getQueryCache()
+      .find({ queryKey: queryKeys.public.gardenDetail(gardenId, DEFAULT_CHAIN_ID) })
+      ?.setState({ status: "error", error: new Error("The read timed out") })
+  );
+  return <Story />;
+};
 
 // The hero's card rises in on arrival (editorial.css), so its content is not visible on the
 // first frame. A check on hero content waits for the entrance instead of racing it.
@@ -146,6 +160,18 @@ export const ShortDescription: Story = {
     const about = await canvas.findByRole("region", { name: "About this garden" });
     await expect(within(about).getByText("A neighborhood garden.")).toBeVisible();
     await expect(canvas.getAllByText("A neighborhood garden.")).toHaveLength(1);
+  },
+};
+
+export const RefreshFailed: Story = {
+  decorators: [withFailedRefresh, seeded("A neighborhood garden.")],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText(/This garden's record could not be refreshed/)
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Try Again" })).toBeVisible();
+    await expect(canvas.getByText("A neighborhood garden.")).toBeVisible();
   },
 };
 

@@ -109,12 +109,13 @@ export function usePublicGardens(
       const gardenAddresses = initializedGardens.map((g) => g.id);
 
       // Shared with the other public aggregates on the page.
-      const { works: approvedWorks, partial } = await fetchListedApprovedWorks(
-        queryClient,
-        gardenAddresses,
-        chainId
-      );
-      if (partial) throw new Error("Public garden work could not be fully loaded");
+      const {
+        works: approvedWorks,
+        partial,
+        error: cause,
+      } = await fetchListedApprovedWorks(queryClient, gardenAddresses, chainId);
+      // The cause tells the retry rule a timeout from any other failure.
+      if (partial) throw new Error("Public garden work could not be fully loaded", { cause });
       const listedGardens = filterGardensWithApprovedWork(
         initializedGardens,
         approvedWorks,
