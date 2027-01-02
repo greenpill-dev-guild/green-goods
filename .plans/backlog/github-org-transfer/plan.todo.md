@@ -4,7 +4,7 @@
 **Stage**: `backlog`
 **Status**: `BACKLOG: scoped for 2.2.0 as PRD-1748; the cutover window is not chosen yet`
 **Created**: `2026-11-15`
-**Last Updated**: `2026-12-11`
+**Last Updated**: `2027-01-02`
 
 ## Decision Log
 
@@ -35,8 +35,23 @@
 - [x] Define what is out of scope (`brief.md`)
 - [x] Choose the lightest honest validation (`eval.md`)
 - [x] Record the maintainer's decisions (decisions 8 to 15, 2026-11-14)
+- [x] Recheck the public facts and count the references (`spec.md`, 2027-01-02)
 - [ ] Re-derive the integration and access inventory on the day of execution; this hub does not
       store one
+
+## Owner Decisions Still Open
+
+No one has authorized the move. These need an answer before a window is booked.
+
+| # | Decision | Recommendation |
+|---|---|---|
+| O1 | Agents Doctor calls the guild's reusable workflow. Keep that pin, or copy the workflow to `green-goods/.github`? Decision 11 covers only the guardrail script | Keep it for the move and allow it in the Actions policy. Copying it means editing the workflow itself, which checks out the guild repository by name |
+| O2 | How are merges frozen, now that agents merge into `develop` on their own? | Turn off auto-merge on open pull requests, pause unattended jobs, and tell running sessions before the window |
+| O3 | Design and docs deploy only from `main`. Prove them by starting a `main` deployment from Vercel, or wait for the next release promotion? | Start one from Vercel in the window; waiting leaves a broken link unseen until release day |
+| O4 | What does Envio answer? | Needed before the move (decision 7) |
+| O5 | Which weekend? Decision 15's condition is met: 2.1.0 shipped on 2026-12-09 and 2.1.3 on 2026-12-14 | One clear of the 2.2.0 promotion |
+| O6 | Builder docs link to the guild's Code of Conduct and Security Policy, and call the jars "Greenpill Dev Guild's Cookie Jar fork". Keep them? | Link this repository's own two files and the moved `cookie-jar`; keep the fork credit |
+| O7 | Was `cookie-jar` meant to lose CodeRabbit and Vercel? | If not, reconnect it first. It is a rehearsal with little at stake |
 
 ## Sequence
 
@@ -60,8 +75,9 @@
    files, and the supply-chain guardrail script (decision 11). Verify: the script runs against a
    checkout of this repository, and the commit to pin is recorded.
 4. **Install integrations on `green-goods`.** Install every app from the re-derived list, with
-   access to all repositories where the vendor allows it. Before anything is reconnected, record
-   what a reconnect could drop: Vercel deploy hooks, Sentry code mappings, and where the Linear
+   access to all repositories where the vendor allows it. If O7 agrees, reconnect `cookie-jar` first
+   and confirm CodeRabbit and Vercel report on its next pull request. Before anything is
+   reconnected, record what a reconnect could drop: Vercel deploy hooks, Sentry code mappings, and where the Linear
    commit webhook lives. Export the CodeRabbit learnings and organization settings. Verify:
    `gh api orgs/green-goods/installations` lists each app.
 5. **Draft the reference sweep pull request** (contents below), so it moves with the repository.
@@ -84,7 +100,9 @@
 8. **Transfer** the repository to `green-goods`, entering `platform` as the new name.
 9. **Restore access and remotes.** Grant the three new teams access, add the repository to any app
    installed for selected repositories, and run `git remote set-url` once in the primary checkout,
-   which covers all of its worktrees.
+   which covers all of its worktrees. Repeat it in the primary checkout on every other machine,
+   including those that run unattended jobs. Nothing sensitive or critical can merge until the teams
+   have access, because `Merge Gate` checks who wrote each proof.
 10. **Compare settings** against the Phase A snapshot (`eval.md`, AC-3).
 11. **Reconnect integrations**: Vercel projects, the Fly app, the TinaCloud repository, the Linear
     organization, CodeRabbit (import the learnings, reapply settings), Codex review, Sentry,
@@ -92,9 +110,11 @@
 12. **Exercise the new installations, then merge the sweep pull request.** Push a commit to the
     sweep branch after the transfer, such as the final link updates. CI Gate runs only on pull
     request events, and checks that passed before the transfer can still satisfy branch
-    protection, so merge only on fresh results from that push: CI Gate, Vercel previews and both
-    review bots. Then promote the website and docs production builds, which do not promote
-    themselves.
+    protection, so merge only on fresh results from that push: CI Gate, Merge Gate and both review
+    bots. The push also voids earlier `merge-gate:` comments, which name a commit. Merging into
+    `develop` deploys the production Agent, and is the first real test of Fly and of the App, Hub
+    and QA sites (`eval.md`, AC-6 and AC-7). Then promote the website and docs production builds,
+    which do not promote themselves.
 13. **Update the routines.** With the spec edits merged, send each stored prompt and source update
     with the full job configuration (a partial update resets the routine's session settings), then
     re-read each routine.
@@ -107,31 +127,51 @@
     files that mention this repository, Linear team pages, external project profiles and agent
     memory notes. Watch the first scheduled routine runs.
 
+## Day-of Recheck
+
+Run these before step 8. Any surprise stops the move. Steps 2 and 6 cover access and settings.
+
+- [ ] The owner has authorized this window, and O1 to O7 have answers.
+- [ ] `gh api repos/green-goods/platform` returns 404, and an owner has checked the organization's
+      private repositories for a fork in this network.
+- [ ] `git grep -n greenpill-dev-guild -- .github` shows no cross-organization dependency that
+      `spec.md` does not list.
+- [ ] The reference counts match `spec.md`, or the sweep covers the difference.
+- [ ] Every app on the guild's installation list is installed on `green-goods`.
+- [ ] No release promotion, deploy or contract broadcast is in progress, and the freeze (O2) holds.
+- [ ] Each person the recovery table needs is reachable: owners of both organizations, and whoever
+      linked Vercel, Fly, Envio and TinaCloud.
+
+An owner has to supply what this repository cannot show: app installations and their repository
+access, team membership, organization policies, Vercel, Fly, Envio and TinaCloud project links,
+Linear's GitHub connection, CodeRabbit learnings, Sentry and PostHog connections, routine sources,
+and the Drive documents that link here.
+
 ## Reference Sweep Contents
 
-Find candidates with `git grep -n greenpill-dev-guild -- ':!.plans'`. Routine specs also name the
-repository without its organization, so add `git grep -n -A2 '^repos:' -- docs/routines`.
+Find candidates with `git grep -n greenpill-dev-guild -- ':!.plans'` and compare them with the groups
+in `spec.md`. Routine specs left this repository on 2026-11-29, so step 13 updates them where they
+live now.
 
 Update:
 - `.github/CODEOWNERS`: the new maintain team (decision 12).
 - `.github/workflows/supply-chain-guardrails.yml`: check out the guardrail script from
   `green-goods/.github` at the pinned commit (decision 11).
+- `.github/workflows/agents-doctor.yml` with `scripts/quality/workflow-performance-parity.test.mjs`,
+  only if O1 moves the workflow. The two change together.
 - `docs/docusaurus.config.ts`: the edit URL, the navbar link and the redirect targets.
 - `scripts/docs/renderers.mjs` and `scripts/quality/ontology-render.mjs`, then regenerate the
   generated docs and the ontology page.
 - `packages/app/src/components/Public/PublicFooter.tsx` and its test.
 - `README.md` and `docs/docs/builders/getting-started.mdx`: the clone URL and `cd platform`.
 - Builder docs pages that link to the repository.
-- Routine specs in `docs/routines/` that build repository URLs or clone the repository, plus the
-  `repos:` frontmatter entries and rebuild notes that name the repository `green-goods`, which
-  become `platform`. The `environment: green-goods` lines name the cloud environment and stay.
 - `.claude/skills/qa-triage/references/intake.md`: the compare URL.
 - The old Linear workspace URL in living files: guidance such as
-  `.claude/context/linear-routing-rules.md`, `.github/ISSUE_TEMPLATE/config.yml`, docs pages, and
-  routine specs such as `docs/routines/research-agenda.md` (decision 14).
+  `.claude/context/linear-routing-rules.md` and `.github/ISSUE_TEMPLATE/config.yml` (decision 14).
 - Fallbacks and fixtures: `scripts/ops/prune-codeql-caches.mjs`,
   `packages/shared/.storybook/prepare-design-assets.mjs`, `scripts/quality/ci-gate.test.mjs` and
   `docs/scripts/docs-audit.test.mjs`.
+- Commands and live reads: `tests/README.md` and `tests/production-qa/docs-builder.spec.ts`.
 - Remove `packages/app/.npmrc`; nothing uses its registry scope.
 - `.dev-surfaces/surfaces.json`: the root path.
 - The indexer runbooks' Envio project link, after step 14.
@@ -140,7 +180,12 @@ Leave unchanged:
 - `.plans` history, dated reports and `docs/releases` notes, including their old Linear workspace
   links (decision 14).
 - The commit-pinned issuer-terms permalink in the commitment-pooling live config.
-- Contract comment links.
+- Contract comment links, the issue link in `normalizers.test.ts`, and the pinned link in
+  `scripts/README.md`.
+- The design decision log.
+- Commit-pinned and pull request links in the six published specs under
+  `docs/docs/builders/reference/`.
+- `scripts/agents/agent-benchmark.ts` and its test, which match recorded pilot runs.
 - Copyright and license holder lines, which wait on the operating-entity decision.
 - Links to repositories that stay with the guild.
 
@@ -164,8 +209,22 @@ Integration health is proven by the acceptance checks in `eval.md`.
 
 ## Rollback
 
-Treat the move as one-way. Transferring back is possible in principle but untested, and whether a
-retired name can be reused, even by this repository, is unresolved.
+Before step 8, stopping costs nothing: the new teams, apps and `.github` repository can stay unused.
+
+After step 8, treat the move as one-way and fix forward. Transferring back is possible in principle
+but untested, and whether a retired name can be reused, even by this repository, is unresolved.
+
+| If this fails | What keeps working | Recovery | Proof |
+|---|---|---|---|
+| Access or CODEOWNERS | Owners can still act | Re-grant the three teams from the private snapshot | AC-4 |
+| Rulesets or settings | Nothing merges during the freeze | Restore them from the snapshot before lifting the freeze | AC-3, AC-5 |
+| Vercel | The last deployment keeps serving | Grant the app access, then disconnect and reconnect the project; recreate any deploy hook the snapshot lists | AC-6 |
+| Fly | The running Agent keeps serving | Have the person who linked the repository sign in and relink; `flyctl deploy` from `packages/agent/README.md` is the manual path | AC-7 |
+| CodeRabbit or Codex | CI Gate, and Merge Gate with an agent's review | Reinstall and import the learnings | AC-8 |
+| Linear | Issues can be moved by hand | Reconnect the organization | AC-9 |
+| TinaCloud | The published docs | Change Repository, then Refresh Webhooks | AC-10 |
+| Envio | The current deployment keeps serving | Hold indexer deploys; never delete the indexer | AC-15 |
+| Routines | Public clones through the redirect | Update each source, then re-read it | AC-14 |
 
 ## Validation
 
