@@ -1,0 +1,499 @@
+{
+  "version": "3",
+  "name": "Grove",
+  "guideUrl": "/brand/v3/grove/README.md",
+  "manifestUrl": "/brand/v3/grove/export-manifest.json",
+  "canonicalColor": "dark-green",
+  "colors": {
+    "dark-green": "#367D44",
+    "black": "#000000",
+    "reverse": "#FFFFFF"
+  },
+  "files": [
+    {
+      "file": "primary/grove-logo-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-logo-dark-green.svg",
+      "width": 160,
+      "height": 180
+    },
+    {
+      "file": "primary/grove-symbol-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-symbol-dark-green.svg",
+      "width": 120,
+      "height": 120
+    },
+    {
+      "file": "primary/grove-wordmark-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-wordmark-dark-green.svg",
+      "width": 360,
+      "height": 100
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-16-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-16-dark-green.svg",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-24-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-24-dark-green.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-32-48-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-32-48-dark-green.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-16-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-16-dark-green.png",
+      "width": 16,
+      "height": 16,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-24-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-24-dark-green.png",
+      "width": 24,
+      "height": 24,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-32-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-32-dark-green.png",
+      "width": 32,
+      "height": 32,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-48-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-48-dark-green.png",
+      "width": 48,
+      "height": 48,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/dark-green/grove-icon-128-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/dark-green/grove-icon-128-dark-green.png",
+      "width": 128,
+      "height": 128,
+      "opaque": false
+    },
+    {
+      "file": "primary/grove-logo-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-logo-black.svg",
+      "width": 160,
+      "height": 180
+    },
+    {
+      "file": "primary/grove-symbol-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-symbol-black.svg",
+      "width": 120,
+      "height": 120
+    },
+    {
+      "file": "primary/grove-wordmark-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-wordmark-black.svg",
+      "width": 360,
+      "height": 100
+    },
+    {
+      "file": "primary/icons/black/grove-icon-16-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-16-black.svg",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "file": "primary/icons/black/grove-icon-24-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-24-black.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "primary/icons/black/grove-icon-32-48-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-32-48-black.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "primary/icons/black/grove-icon-16-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-16-black.png",
+      "width": 16,
+      "height": 16,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/black/grove-icon-24-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-24-black.png",
+      "width": 24,
+      "height": 24,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/black/grove-icon-32-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-32-black.png",
+      "width": 32,
+      "height": 32,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/black/grove-icon-48-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-48-black.png",
+      "width": 48,
+      "height": 48,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/black/grove-icon-128-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/black/grove-icon-128-black.png",
+      "width": 128,
+      "height": 128,
+      "opaque": false
+    },
+    {
+      "file": "primary/grove-logo-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-logo-reverse.svg",
+      "width": 160,
+      "height": 180
+    },
+    {
+      "file": "primary/grove-symbol-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-symbol-reverse.svg",
+      "width": 120,
+      "height": 120
+    },
+    {
+      "file": "primary/grove-wordmark-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/grove-wordmark-reverse.svg",
+      "width": 360,
+      "height": 100
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-16-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-16-reverse.svg",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-24-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-24-reverse.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-32-48-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-32-48-reverse.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-16-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-16-reverse.png",
+      "width": 16,
+      "height": 16,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-24-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-24-reverse.png",
+      "width": 24,
+      "height": 24,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-32-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-32-reverse.png",
+      "width": 32,
+      "height": 32,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-48-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-48-reverse.png",
+      "width": 48,
+      "height": 48,
+      "opaque": false
+    },
+    {
+      "file": "primary/icons/reverse/grove-icon-128-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/primary/icons/reverse/grove-icon-128-reverse.png",
+      "width": 128,
+      "height": 128,
+      "opaque": false
+    },
+    {
+      "file": "solid/grove-solid-logo-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/solid/grove-solid-logo-dark-green.svg",
+      "width": 160,
+      "height": 180
+    },
+    {
+      "file": "solid/grove-solid-symbol-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/solid/grove-solid-symbol-dark-green.svg",
+      "width": 120,
+      "height": 120
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-16-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-16-dark-green.svg",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-24-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-24-dark-green.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-32-48-dark-green.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-32-48-dark-green.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-16-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-16-dark-green.png",
+      "width": 16,
+      "height": 16,
+      "opaque": false
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-24-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-24-dark-green.png",
+      "width": 24,
+      "height": 24,
+      "opaque": false
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-32-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-32-dark-green.png",
+      "width": 32,
+      "height": 32,
+      "opaque": false
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-48-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-48-dark-green.png",
+      "width": 48,
+      "height": 48,
+      "opaque": false
+    },
+    {
+      "file": "extension/dark-green/grove-solid-icon-128-dark-green.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/dark-green/grove-solid-icon-128-dark-green.png",
+      "width": 128,
+      "height": 128,
+      "opaque": false
+    },
+    {
+      "file": "solid/grove-solid-logo-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/solid/grove-solid-logo-black.svg",
+      "width": 160,
+      "height": 180
+    },
+    {
+      "file": "solid/grove-solid-symbol-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/solid/grove-solid-symbol-black.svg",
+      "width": 120,
+      "height": 120
+    },
+    {
+      "file": "extension/black/grove-solid-icon-16-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-16-black.svg",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "file": "extension/black/grove-solid-icon-24-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-24-black.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "extension/black/grove-solid-icon-32-48-black.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-32-48-black.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "extension/black/grove-solid-icon-16-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-16-black.png",
+      "width": 16,
+      "height": 16,
+      "opaque": false
+    },
+    {
+      "file": "extension/black/grove-solid-icon-24-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-24-black.png",
+      "width": 24,
+      "height": 24,
+      "opaque": false
+    },
+    {
+      "file": "extension/black/grove-solid-icon-32-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-32-black.png",
+      "width": 32,
+      "height": 32,
+      "opaque": false
+    },
+    {
+      "file": "extension/black/grove-solid-icon-48-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-48-black.png",
+      "width": 48,
+      "height": 48,
+      "opaque": false
+    },
+    {
+      "file": "extension/black/grove-solid-icon-128-black.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/black/grove-solid-icon-128-black.png",
+      "width": 128,
+      "height": 128,
+      "opaque": false
+    },
+    {
+      "file": "solid/grove-solid-logo-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/solid/grove-solid-logo-reverse.svg",
+      "width": 160,
+      "height": 180
+    },
+    {
+      "file": "solid/grove-solid-symbol-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/solid/grove-solid-symbol-reverse.svg",
+      "width": 120,
+      "height": 120
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-16-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-16-reverse.svg",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-24-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-24-reverse.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-32-48-reverse.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-32-48-reverse.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-16-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-16-reverse.png",
+      "width": 16,
+      "height": 16,
+      "opaque": false
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-24-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-24-reverse.png",
+      "width": 24,
+      "height": 24,
+      "opaque": false
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-32-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-32-reverse.png",
+      "width": 32,
+      "height": 32,
+      "opaque": false
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-48-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-48-reverse.png",
+      "width": 48,
+      "height": 48,
+      "opaque": false
+    },
+    {
+      "file": "extension/reverse/grove-solid-icon-128-reverse.png",
+      "format": "png",
+      "url": "/brand/v3/grove/extension/reverse/grove-solid-icon-128-reverse.png",
+      "width": 128,
+      "height": 128,
+      "opaque": false
+    },
+    {
+      "file": "hub/grove-hub-inactive-18.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/hub/grove-hub-inactive-18.svg",
+      "width": 18,
+      "height": 18
+    },
+    {
+      "file": "hub/grove-hub-selected-18.svg",
+      "format": "svg",
+      "url": "/brand/v3/grove/hub/grove-hub-selected-18.svg",
+      "width": 18,
+      "height": 18
+    }
+  ]
+}
