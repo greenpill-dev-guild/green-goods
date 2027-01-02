@@ -58,6 +58,8 @@ export interface ManageMembersDialogProps {
   /** An owner removes any role; a steward never changes an owner or another steward's Steward role. */
   viewerIsOwner: boolean;
   viewerCanManageStewards?: boolean;
+  /** The chain has answered that the viewer has no rank here, so only the team seat acts. */
+  viewerOutsideGarden?: boolean;
   allowedRoles?: readonly GardenRole[];
   /** The account the Hub signs with, so its own Owner and Steward roles stay out of reach. */
   viewerAddress?: Address | null;
@@ -96,6 +98,7 @@ export function ManageMembersDialog({
   canManage,
   viewerIsOwner,
   viewerCanManageStewards = false,
+  viewerOutsideGarden = false,
   allowedRoles,
   viewerAddress,
   gardenName,
@@ -179,9 +182,18 @@ export function ManageMembersDialog({
         isOwner: viewerIsOwner,
         canManage,
         canManageStewards: viewerCanManageStewards,
+        outsideGarden: viewerOutsideGarden,
         allowedRoles,
       }),
-    [canManage, roleMembers, viewerAddress, viewerIsOwner, viewerCanManageStewards, allowedRoles]
+    [
+      canManage,
+      roleMembers,
+      viewerAddress,
+      viewerIsOwner,
+      viewerCanManageStewards,
+      viewerOutsideGarden,
+      allowedRoles,
+    ]
   );
   const view = chooseView({
     people,

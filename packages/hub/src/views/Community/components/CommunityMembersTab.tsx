@@ -52,7 +52,10 @@ export type CommunityMembersTabProps = Pick<
   | "visibleDirectory"
 > &
   Partial<
-    Pick<CommunityWorkspace, "canManageStewards" | "isOwner" | "scheduleBackgroundRefetch">
+    Pick<
+      CommunityWorkspace,
+      "canManageStewards" | "isOwner" | "scheduleBackgroundRefetch" | "viewerOutsideGarden"
+    >
   > & {
     garden: NonNullable<CommunityWorkspace["garden"]>;
   };
@@ -69,6 +72,7 @@ export function CommunityMembersTab({
   roleSummary,
   scheduleBackgroundRefetch,
   setMemberSearch,
+  viewerOutsideGarden = false,
   visibleDirectory,
 }: CommunityMembersTabProps) {
   const intl = useIntl();
@@ -86,9 +90,10 @@ export function CommunityMembersTab({
       isOwner,
       canManage,
       canManageStewards,
+      outsideGarden: viewerOutsideGarden,
       allowedRoles: grantableRoles({ isOwner, canManage, canManageStewards }),
     }),
-    [canManage, canManageStewards, isOwner, removal.account]
+    [canManage, canManageStewards, isOwner, removal.account, viewerOutsideGarden]
   );
 
   useEffect(() => {

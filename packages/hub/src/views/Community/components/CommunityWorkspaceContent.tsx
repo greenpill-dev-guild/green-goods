@@ -77,6 +77,7 @@ export function CommunityWorkspaceContent({ workspace }: CommunityWorkspaceConte
       roleSummary={workspace.roleSummary}
       scheduleBackgroundRefetch={workspace.scheduleBackgroundRefetch}
       setMemberSearch={workspace.setMemberSearch}
+      viewerOutsideGarden={workspace.viewerOutsideGarden}
       visibleDirectory={workspace.visibleDirectory}
     />
   ) : workspace.mode === "coordination" ? (
@@ -145,6 +146,7 @@ export function CommunityWorkspaceContent({ workspace }: CommunityWorkspaceConte
           roleMembers={workspace.roleMembers}
           scheduleBackgroundRefetch={workspace.scheduleBackgroundRefetch}
           selectedItem={workspace.selectedItem}
+          viewerOutsideGarden={workspace.viewerOutsideGarden}
         />
         {tab}
       </ErrorBoundary>

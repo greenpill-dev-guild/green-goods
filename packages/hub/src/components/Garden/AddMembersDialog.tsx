@@ -49,6 +49,8 @@ export interface AddMembersDialogProps {
   /** Indexed roles for display and duplicate checks; live chain reads take precedence. */
   roleMembers: Record<GardenRole, Address[]>;
   allowedRoles?: readonly GardenRole[];
+  /** This viewer may not change an owner's roles, so an owner typed here is not added. */
+  ownersLocked?: boolean;
   initialAddress?: Address;
   /** Adds one role to this fixed member, without a bulk staging step. */
   memberAddress?: Address;
@@ -69,6 +71,7 @@ export function AddMembersDialog({
   gardenAddress,
   roleMembers,
   allowedRoles = GARDEN_ROLE_ORDER,
+  ownersLocked = false,
   initialAddress,
   memberAddress,
   isLoading = false,
@@ -173,7 +176,14 @@ export function AddMembersDialog({
     { enabled: typedRosterCheck !== null && typedRosterCheck.kind !== "staged" }
   );
   const typedCheck = typedResolvedAddress
-    ? checkEntry(typedResolvedAddress, selectedRole, pending, rolesByAddress, typedHeldOnChain)
+    ? checkEntry(
+        typedResolvedAddress,
+        selectedRole,
+        pending,
+        rolesByAddress,
+        typedHeldOnChain,
+        ownersLocked
+      )
     : null;
   const typedEntryCommitReady =
     allowedRoles.includes(selectedRole) &&
@@ -202,7 +212,8 @@ export function AddMembersDialog({
         selectedRole,
         pending,
         rolesByAddress,
-        isTyped ? typedHeldOnChain : undefined
+        isTyped ? typedHeldOnChain : undefined,
+        ownersLocked
       )
     );
   };
@@ -435,7 +446,11 @@ export function AddMembersDialog({
               value={roleChosen ? selectedRole : null}
               disabled={busy || isSettlingHold || pending.length > 0}
               error={error || ceilingNote || undefined}
-              status={roleChosen && typedCheck?.kind === "held" ? entryStatus : undefined}
+              status={
+                roleChosen && (typedCheck?.kind === "held" || typedCheck?.kind === "ownerLocked")
+                  ? entryStatus
+                  : undefined
+              }
               onChange={(role) => {
                 setSelectedRole(role);
                 setRoleChosen(true);

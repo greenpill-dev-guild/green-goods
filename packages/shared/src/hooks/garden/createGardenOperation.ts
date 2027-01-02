@@ -17,6 +17,7 @@ import {
   trackAdminMemberRemoveSuccess,
 } from "../../modules/app/analytics-events";
 import { logger } from "../../modules/app/logger";
+import { grantsToOwners, OWNER_ONLY } from "../../modules/garden/owner-rank";
 import {
   gardenRoleGasHeadroom,
   roleNotifiesStewardObserver,
@@ -79,7 +80,7 @@ function trackOperationFailed(
  * for it. "Holds" means wears that exact hat, the test `grantRole` itself uses:
  * a steward without the gardener hat still gets one. Fails open: when the read
  * itself fails, the add continues exactly as it would without this check
- * (simulation, then the wallet prompt).
+ * (the owner-rank check, simulation, then the wallet prompt).
  */
 async function targetAlreadyHoldsRole(
   hatsModuleAddress: Address,
@@ -126,6 +127,8 @@ export interface GardenOperationMessages {
    * the role, so nothing is sent.
    */
   alreadyHeld?: (targetAddress: Address) => string;
+  /** Add only: why a Steward cannot add a role to someone who owns the garden. */
+  ownerOnly?: string;
 }
 
 export interface GardenOperationConfigBase {
@@ -343,6 +346,35 @@ export function createGardenOperation(
       // Track operation started
       if (shouldTrackMemberAnalytics) {
         trackOperationStarted(gardenId, config.memberType, config.operationType, targetAddress);
+      }
+
+      // A read that fails here throws, so nothing is signed without knowing who owns the garden.
+      if (
+        config.operationType === "add" &&
+        (
+          await grantsToOwners(
+            [{ address: targetAddress, role: config.memberType }],
+            address,
+            (row) => readGardenRoleHat(gardenId, row.address, row.role, chainId, hatsModuleAddress)
+          )
+        ).length > 0
+      ) {
+        const message = config.messages.ownerOnly ?? config.messages.error;
+        if (shouldTrackMemberAnalytics) {
+          trackOperationFailed(
+            gardenId,
+            config.memberType,
+            config.operationType,
+            targetAddress,
+            OWNER_ONLY
+          );
+        }
+        toastService.error({
+          title: config.messages.error,
+          message,
+          context: "garden operation",
+        });
+        return { success: false, error: { name: "OwnerOnly", message, cannotLand: true } };
       }
 
       const roleId = GARDEN_ROLE_IDS[config.memberType];

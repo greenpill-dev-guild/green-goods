@@ -16,6 +16,8 @@ export interface UseGardenRoleHatResult {
   wearsHat: boolean | undefined;
   isLoading: boolean;
   isError: boolean;
+  /** A read is in flight, the first or a repeat, so an answer on hand may be about to change. */
+  isFetching: boolean;
 }
 
 /**
@@ -48,5 +50,6 @@ export function useGardenRoleHat(
     wearsHat: query.data,
     isLoading: canRead && query.isLoading,
     isError: query.isError,
+    isFetching: query.isFetching,
   };
 }

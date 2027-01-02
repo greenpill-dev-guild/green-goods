@@ -375,6 +375,93 @@ describe("addGardenMembersBatch", () => {
     expect(outcome.failure).toEqual(new Error("Not a garden admin"));
     expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
+
+  // PRD-1619: the contract would take every one of these grants, so `refusal` answers null.
+  describe("to an owner of the garden", () => {
+    const withRows = () => {
+      const fixture = setup(CONFIRMED);
+      const signer = fixture.input.scope.account;
+      const [person, other] = [row("steward"), row()];
+      fixture.wear({ ...person, role: "owner" });
+      const lands = () =>
+        fixture.chain.refusal.mockImplementation(async () => {
+          fixture.wear(person, other);
+          return null;
+        });
+      return { ...fixture, signer, person, other, lands };
+    };
+
+    it("names the owner's row to a steward, on the team or not, and signs nothing", async () => {
+      const { input, sender, chain, wear, signer, person, other } = withRows();
+      wear({ address: signer, role: "steward" });
+
+      const outcome = await add(input, [other, person]);
+
+      expect(outcome.refused).toEqual([{ ...person, reason: "owner-only" }]);
+      expect(outcome.notSent).toEqual([other]);
+      expect(chain.refusal).not.toHaveBeenCalled();
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+      // Without the owner's row the rest still goes.
+      chain.refusal.mockImplementation(async () => {
+        wear(other);
+        return null;
+      });
+      expect((await add(input, [other])).added).toHaveLength(1);
+    });
+
+    it("sends for an owner, and for the team once the chain says they are no steward here", async () => {
+      const asOwner = withRows();
+      asOwner.wear({ address: asOwner.signer, role: "owner" });
+      asOwner.lands();
+      expect((await add(asOwner.input, [asOwner.other, asOwner.person])).added).toHaveLength(2);
+
+      const asTeam = withRows();
+      asTeam.lands();
+      expect((await add(asTeam.input, [asTeam.person])).added).toHaveLength(1);
+      expect(asTeam.chain.wearsRole).toHaveBeenCalledWith({
+        address: asTeam.signer,
+        role: "steward",
+      });
+    });
+
+    it.each([
+      ["who owns the garden", "owner"],
+      ["whether the signer is a steward here", "steward"],
+    ] as const)("signs nothing when it can't read %s", async (_case, role) => {
+      const { input, sender, chain, person, other, signer } = withRows();
+      const failure = new Error("RPC unavailable");
+      const answer = chain.wearsRole.getMockImplementation()!;
+      chain.wearsRole.mockImplementation(async (member) => {
+        const unread =
+          role === "owner" ? member.address === person.address : member.address === signer;
+        if (unread && member.role === role) throw failure;
+        return answer(member);
+      });
+
+      const outcome = await add(input, [other, person]);
+
+      expect(outcome.refused).toEqual([]);
+      expect(outcome.notSent).toEqual([other, person]);
+      expect(outcome.failure).toBe(failure);
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+    });
+
+    it("reads again just before signing, so someone made an owner since is left alone", async () => {
+      const { input, sender, chain, wear } = setup(CONFIRMED);
+      wear({ address: input.scope.account, role: "steward" });
+      const person = row();
+      chain.refusal.mockImplementationOnce(async () => {
+        wear({ ...person, role: "owner" });
+        return null;
+      });
+
+      const outcome = await add(input, [person]);
+
+      expect(outcome.notSent).toEqual([person]);
+      expect(outcome.failure).toEqual(new Error("owner-only"));
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("createGardenMembersChain", () => {

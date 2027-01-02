@@ -202,7 +202,8 @@ export const GARDEN_ROLE_I18N_KEYS: Record<GardenRole, { singular: string; plura
  * - `last-owner`: the garden's only Owner role. A garden keeps at least one owner.
  *
  * The protocol team removes Steward from anyone, but a viewer who is also this garden's steward
- * answers to the garden's own rank on an owner: `owner-only` (PRD-1619).
+ * answers to the garden's own rank on an owner: `owner-only` (PRD-1619). So does one whose rank
+ * here is unread, because the roster that leaves them out may be late.
  *
  * `owner-only` and `owner-steward` follow the garden's role ranks; `own-access` and
  * `last-owner` are the Hub's own guards against locking a garden out of its management.
@@ -222,6 +223,8 @@ export interface GardenRoleRemovalInput {
   viewerCanManage: boolean;
   /** The garden's owners and the protocol team. */
   viewerCanManageStewards?: boolean;
+  /** The chain has answered that the viewer is neither owner nor steward here. */
+  viewerOutsideGarden?: boolean;
   person: string;
   /** Every role the person holds in the garden. */
   personRoles: readonly GardenRole[];
@@ -235,6 +238,7 @@ export function gardenRoleRemovalBlock({
   viewerIsOwner,
   viewerCanManage,
   viewerCanManageStewards = false,
+  viewerOutsideGarden = false,
   person,
   personRoles,
   role,
@@ -244,7 +248,8 @@ export function gardenRoleRemovalBlock({
     return "no-access";
   const isSelf = Boolean(viewer) && viewer?.toLowerCase() === person.toLowerCase();
   if (isSelf && (role === "owner" || role === "steward")) return "own-access";
-  if (viewerCanManage && !viewerIsOwner && personRoles.includes("owner")) return "owner-only";
+  const actsByTeamSeatAlone = !viewerCanManage && viewerOutsideGarden;
+  if (!viewerIsOwner && !actsByTeamSeatAlone && personRoles.includes("owner")) return "owner-only";
   if (role === "steward" && viewerCanManageStewards) return null;
   if (!viewerIsOwner && role === "steward") return "owner-steward";
   if (role === "owner" && ownerCount <= 1) return "last-owner";

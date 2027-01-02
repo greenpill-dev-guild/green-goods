@@ -98,10 +98,12 @@ function CommunityRoute({
   canManage,
   canManageStewards,
   isOwner,
+  viewerOutsideGarden,
 }: {
   canManage: boolean;
   canManageStewards: boolean;
   isOwner: boolean;
+  viewerOutsideGarden: boolean;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -121,6 +123,7 @@ function CommunityRoute({
         canManage={canManage}
         canManageStewards={canManageStewards}
         isOwner={isOwner}
+        viewerOutsideGarden={viewerOutsideGarden}
         closeMembersModal={() => navigate(`/community/members?gardenId=${storyGarden.id}`)}
         roleMembers={storyRoleMembers}
         scheduleBackgroundRefetch={scheduleBackgroundRefetch}
@@ -134,7 +137,13 @@ function CommunityRoute({
 
 function renderAt(
   path: string,
-  { before, canManage = true, canManageStewards = false, isOwner = false }: RenderOptions = {}
+  {
+    before,
+    canManage = true,
+    canManageStewards = false,
+    isOwner = false,
+    viewerOutsideGarden = false,
+  }: RenderOptions = {}
 ) {
   // The dialog's close guard uses useBlocker, which needs a data router.
   const router = createMemoryRouter(
@@ -146,6 +155,7 @@ function renderAt(
             canManage={canManage}
             canManageStewards={canManageStewards}
             isOwner={isOwner}
+            viewerOutsideGarden={viewerOutsideGarden}
           />
         ),
       },
@@ -163,6 +173,7 @@ interface RenderOptions {
   canManage?: boolean;
   canManageStewards?: boolean;
   isOwner?: boolean;
+  viewerOutsideGarden?: boolean;
 }
 
 const addButton = () => screen.getByRole("button", { name: "Add Member" });
@@ -228,11 +239,47 @@ describe("CommunityMembersDialogs: Add Member (DL-140)", () => {
     ).toBeInTheDocument();
   });
 
+  // PRD-1619: typing an Owner's address reaches them no further than their row in Manage Roles.
+  it("adds no role to an Owner typed by a Steward, or by the team while their rank is unread", async () => {
+    const typeOwner = async () => {
+      const dialog = await screen.findByRole("dialog", { name: "Add Members" });
+      fireEvent.change(addressField(), { target: { value: storyRoleMembers.owner[0] } });
+      return dialog;
+    };
+    const url = `${TAB_URL}&item=add-member`;
+    const asSteward = { canManage: true };
+    const asStewardOnTeam = { canManage: true, canManageStewards: true };
+    const asTeamRankUnread = { canManage: false, canManageStewards: true };
+    for (const viewer of [asSteward, asStewardOnTeam, asTeamRankUnread]) {
+      const view = renderAt(url, viewer);
+      const dialog = await typeOwner();
+      await within(dialog).findByText("Only an owner can change an owner's roles.");
+      expect(within(dialog).getByRole("button", { name: "Add to List" })).toBeDisabled();
+      fireEvent.submit(document.getElementById("admin-add-members-dialog")!);
+      view.unmount();
+    }
+    expect(addGardener).not.toHaveBeenCalled();
+    expect(addSteward).not.toHaveBeenCalled();
+
+    for (const viewer of [
+      { canManage: true, isOwner: true },
+      { ...asTeamRankUnread, viewerOutsideGarden: true },
+    ]) {
+      const view = renderAt(url, viewer);
+      const dialog = await typeOwner();
+      await waitFor(() =>
+        expect(within(dialog).getByRole("button", { name: "Add to List" })).toBeEnabled()
+      );
+      view.unmount();
+    }
+  });
+
   it("lets Team add only Steward to an existing member through the new role picker", async () => {
     const user = userEvent.setup();
     renderAt(`/community/members?gardenId=${storyGarden.id}&item=manage-members`, {
       canManage: false,
       canManageStewards: true,
+      viewerOutsideGarden: true,
     });
     const manage = await screen.findByRole("dialog", { name: "Manage Roles" });
     const person = storyRoleMembers.owner[0];
@@ -695,7 +742,13 @@ const RANK_ROSTER: Record<GardenRole, Address[]> = {
 
 const asOwner = { address: RANK_OWNER, isOwner: true, canManage: true };
 const asSteward = { address: RANK_STEWARD, isOwner: false, canManage: true };
-const asTeam = { address: null, isOwner: false, canManage: false, canManageStewards: true };
+const asTeam = {
+  address: null,
+  isOwner: false,
+  canManage: false,
+  canManageStewards: true,
+  outsideGarden: true,
+};
 const asStewardOnTeam = { ...asSteward, canManageStewards: true };
 
 describe("the Hub's rank rule for role changes", () => {
@@ -728,7 +781,8 @@ describe("the Hub's rank rule for role changes", () => {
   });
 
   // A team read that failed or has not answered arrives as no team seat, and a roster that no
-  // longer lists the viewer as a Steward arrives as no garden rank: neither widens the other.
+  // longer lists the viewer as a Steward arrives as no garden rank: neither widens the other, and
+  // only the chain's word that they have no rank here lets the team seat act on an Owner.
   it("narrows to the authority still proven when the team or the garden rank is unread", () => {
     const owner = RANK_OWNER.toLowerCase();
     const teamUnread = { ...asStewardOnTeam, canManageStewards: false };
@@ -738,9 +792,11 @@ describe("the Hub's rank rule for role changes", () => {
 
     const rankUnread = { ...asStewardOnTeam, canManage: false };
     expect(grantableRoles(rankUnread)).toEqual(["steward"]);
-    expect(rosterForViewer(RANK_ROSTER, rankUnread).blocked.get(owner)?.get("owner")).toBe(
-      "no-access"
-    );
+    const unread = rosterForViewer(RANK_ROSTER, rankUnread);
+    expect(unread.blocked.get(owner)?.get("owner")).toBe("no-access");
+    expect(unread.blocked.get(owner)?.get("steward")).toBe("owner-only");
+    expect(unread.addable.has(owner)).toBe(false);
+    expect(unread.addable.has(RANK_GARDENER.toLowerCase())).toBe(true);
 
     const nothingRead = { ...asSteward, canManage: false };
     expect(grantableRoles(nothingRead)).toEqual([]);

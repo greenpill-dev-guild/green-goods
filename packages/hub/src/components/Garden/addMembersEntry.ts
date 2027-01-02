@@ -43,6 +43,8 @@ export function buildRolesByAddress(
  * - `staged`: they are already in the list;
  * - `held`: they already hold the role, so adding it would ask the wallet to
  *   sign for nothing;
+ * - `ownerLocked`: they own the garden, and this viewer may not change an
+ *   owner's roles (`canAddRolesToOwners`);
  * - `member`: they belong to the garden with other roles (a promotion, or an
  *   extra role);
  * - `new`: they are not in this garden yet.
@@ -50,6 +52,7 @@ export function buildRolesByAddress(
 export type EntryCheck =
   | { kind: "staged"; stagedRole: GardenRole }
   | { kind: "held" }
+  | { kind: "ownerLocked" }
   | { kind: "member"; currentRoles: GardenRole[] }
   | { kind: "new" };
 
@@ -64,7 +67,8 @@ export function checkEntry(
   selectedRole: GardenRole,
   staged: StagedMember[],
   rolesByAddress: Map<string, GardenRole[]>,
-  heldOnChain?: boolean
+  heldOnChain?: boolean,
+  ownersLocked = false
 ): EntryCheck {
   const key = address.toLowerCase();
   const queued = staged.find((entry) => entry.address.toLowerCase() === key);
@@ -72,11 +76,12 @@ export function checkEntry(
 
   const rosterRoles = rolesByAddress.get(key) ?? [];
   if (heldOnChain ?? rosterRoles.includes(selectedRole)) return { kind: "held" };
+  if (ownersLocked && rosterRoles.includes("owner")) return { kind: "ownerLocked" };
   const currentRoles = rosterRoles.filter((role) => role !== selectedRole);
   return currentRoles.length > 0 ? { kind: "member", currentRoles } : { kind: "new" };
 }
 
-/** Only someone not yet queued, who does not already hold the role, can join the list. */
+/** Only someone not yet queued, not yet holding the role and open to this viewer joins the list. */
 export function canStage(check: EntryCheck): boolean {
   return check.kind === "member" || check.kind === "new";
 }

@@ -208,6 +208,17 @@ export const DuplicateBlocked: Story = {
   },
 };
 
+/** A steward typed an owner's address: the field says why no role is added (PRD-1619). */
+export const OwnerLocked: Story = {
+  args: { ownersLocked: true, roleMembers: { ...roleMembers, owner: [ROSA] } },
+  play: async () => {
+    await pickRole("steward");
+    await enter(ROSA);
+    await expectHintShown(/Only an owner can change an owner's roles/);
+    await expect(body().getByRole("button", { name: "Add to List" })).toBeDisabled();
+  },
+};
+
 /** Picking Steward for Rosa is a promotion: the field says what she holds today. */
 export const PromotionHint: Story = {
   play: async () => {

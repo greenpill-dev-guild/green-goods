@@ -102,6 +102,7 @@ export function useGardenOperations(gardenId: string) {
                 { address: formatAddress(targetAddress), role, roleKey: memberType }
               )
           : undefined,
+        ownerOnly: isAdd ? formatMessage({ id: "admin.manageRoles.lock.ownerOnly" }) : undefined,
       };
     },
     [formatMessage, roleLabels]

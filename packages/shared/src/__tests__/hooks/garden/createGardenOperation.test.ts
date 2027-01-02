@@ -382,8 +382,8 @@ describe("createGardenOperation", () => {
       expect(mockSetIsLoading).toHaveBeenLastCalledWith(false);
     });
 
-    it("fails open to the normal add when the role read errors", async () => {
-      mockReadGardenRoleHat.mockRejectedValue(new Error("RPC unavailable"));
+    it("fails open to the normal add when only the held-role read errors", async () => {
+      mockReadGardenRoleHat.mockRejectedValueOnce(new Error("RPC unavailable"));
       const sender = createMockSender();
 
       const operation = createGardenOperation(
@@ -402,6 +402,83 @@ describe("createGardenOperation", () => {
       expect(result.hash).toBe(TX_HASH);
       expect(mockSimulateTransaction).toHaveBeenCalled();
       expect(sender.sendContractCall).toHaveBeenCalled();
+    });
+  });
+
+  // PRD-1619: the contract lets a Steward add a lower role to an Owner, so the simulation passes.
+  describe("adding a role to an owner", () => {
+    /** Who wears which exact hat here; an Error is a read that failed. */
+    const chainSays = (hats: Record<string, Partial<Record<string, boolean | Error>>>) =>
+      mockReadGardenRoleHat.mockImplementation(async (_garden, account, role) => {
+        const answer = hats[account as string]?.[role as string] ?? false;
+        if (answer instanceof Error) throw answer;
+        return answer;
+      });
+    const addTo = async (config = createConfig({ memberType: "steward" })) => {
+      const sender = createMockSender();
+      const optimistic = vi.fn();
+      config.messages.ownerOnly = "Only an owner can change an owner's roles.";
+      const operation = createGardenOperation(
+        GARDEN_ID,
+        config,
+        sender,
+        USER_ADDRESS,
+        CHAIN_ID,
+        createMockExecuteWithToast(),
+        mockSetIsLoading,
+        optimistic
+      );
+      return { result: await operation(TARGET_ADDRESS), sender, optimistic };
+    };
+
+    it("refuses a steward, on the team or not, before the wallet, and says why", async () => {
+      chainSays({ [TARGET_ADDRESS]: { owner: true }, [USER_ADDRESS]: { steward: true } });
+      const { result, sender, optimistic } = await addTo();
+
+      expect(result).toEqual({
+        success: false,
+        error: {
+          name: "OwnerOnly",
+          message: "Only an owner can change an owner's roles.",
+          cannotLand: true,
+        },
+      });
+      expect(toastService.error).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Only an owner can change an owner's roles." })
+      );
+      expect(mockSimulateTransaction).not.toHaveBeenCalled();
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+      expect(optimistic).not.toHaveBeenCalled();
+      expect(mockSetIsLoading).toHaveBeenLastCalledWith(false);
+    });
+
+    it.each([
+      ["an owner", { owner: true }],
+      ["the team, once the chain says they are no steward here", {}],
+    ])("sends for %s", async (_case, signer) => {
+      chainSays({ [TARGET_ADDRESS]: { owner: true }, [USER_ADDRESS]: signer });
+      const { result, sender } = await addTo();
+      expect(result.success).toBe(true);
+      expect(sender.sendContractCall).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["who owns the garden", { [TARGET_ADDRESS]: { owner: new Error("rpc down") } }],
+      [
+        "whether the signer is a steward here",
+        {
+          [TARGET_ADDRESS]: { owner: true },
+          [USER_ADDRESS]: { steward: new Error("rpc down") },
+        },
+      ],
+      ["the signer's own Owner role", { [USER_ADDRESS]: { owner: new Error("rpc down") } }],
+    ])("signs nothing when it can't read %s", async (_case, hats) => {
+      chainSays(hats);
+      const { result, sender, optimistic } = await addTo();
+      expect(result).toMatchObject({ success: false, error: { cannotLand: true } });
+      expect(mockSimulateTransaction).not.toHaveBeenCalled();
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+      expect(optimistic).not.toHaveBeenCalled();
     });
   });
 
