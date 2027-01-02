@@ -376,8 +376,11 @@ if (!encoderPhases) writeFileSync(sheet, JSON.stringify(observations, null, 2));
 else {
   const previous = existsSync(sheet) ? JSON.parse(readFileSync(sheet, "utf8")) : null;
   const merge = mergeEncoderRerun(previous, observations, { phases: encoderPhases, sheetFile: stamped });
-  if (merge.sheet) writeFileSync(sheet, JSON.stringify(merge.sheet, null, 2));
-  else {
+  if (merge.sheet) {
+    writeFileSync(sheet, JSON.stringify(merge.sheet, null, 2));
+    // The exit status is this rerun's own; what the merged sheet still lacks is said here.
+    for (const { step, error } of merge.sheet.failures) log(`merged sheet still lists ${step}: ${error}`);
+  } else {
     log(`NOT MERGED: ${merge.refusal}; ${sheet} is unchanged and the partial rerun is only in ${stamped}`);
     process.exitCode = 1;
   }

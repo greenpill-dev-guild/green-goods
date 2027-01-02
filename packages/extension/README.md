@@ -62,5 +62,12 @@ results of each dated run are summarized in the hub's `reports/`.
   made before this check need a new full run. Every result the merged sheet presents must also have
   verified weights. Otherwise the rig exits with status 1 and the result stays in its own dated sheet. A replaced phase moves to `<phase>Superseded` with the failures it
   caused, and `reruns` keeps each rerun's environment. A different Git commit is recorded, not refused.
+- **Node comparisons.** `node.comparisons` holds one result per backend, each tied to the warm vectors it
+  was computed from. Rerunning `wasm` or `webgpu` without `node` moves that backend's comparison to
+  `node.comparisonsSuperseded` and leaves `comparable: false` with the reason; name `node` too to measure
+  it again. The other backend's comparison stays, and after a Node rerun `node.kept` names the earlier
+  check it came from. A comparison that could not be made is listed as a failure, such as `node webgpu`,
+  and a Node vector that is not finite, is all zeros or is not 768 wide fails the whole Node check.
 - **Exit status.** The rig exits with status 1 when any item failed, full run or partial, after it
-  has written the sheet that lists the failures.
+  has written the sheet that lists the failures. After a merge the status is the rerun's own: failures
+  the merged sheet still lists, an unavailable Node comparison included, are printed.

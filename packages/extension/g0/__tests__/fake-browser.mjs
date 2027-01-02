@@ -14,11 +14,12 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 const pageEnvironment = { userAgent: "Synthetic/1", hardwareConcurrency: 8, deviceMemory: 16, crossOriginIsolated: true, webgpu: { vendor: "synthetic" } };
 
-export const syntheticVector = (dimensions = 768) => Array.from({ length: dimensions }, (_, index) => [0.6, 0.8][index] ?? 0);
+// A unit vector. Two with a different `offset` of 2 or more are orthogonal.
+export const syntheticVector = (dimensions = 768, offset = 0) => Array.from({ length: dimensions }, (_, index) => [0.6, 0.8][index - offset] ?? 0);
 
-export function syntheticRun({ device, passes }, { dimensions = 768 } = {}) {
+export function syntheticRun({ device, passes }, { dimensions = 768, offset = 0 } = {}) {
   const ranking = { top1: 1, top3: 1, positions: [1] };
-  const vectors = (ids) => ids.map((id) => ({ id, vector: syntheticVector(dimensions) }));
+  const vectors = (ids) => ids.map((id) => ({ id, vector: syntheticVector(dimensions, offset) }));
   return {
     device,
     load: { loadMs: 1 },
@@ -38,8 +39,9 @@ export function syntheticRun({ device, passes }, { dimensions = 768 } = {}) {
 // `page` overrides any `__encoder` member. Its functions receive `request`, which reports a network
 // request to the page meter and the browser-wide one as a real browser would, and `background`,
 // which only the browser-wide one can see. `weights` gives a profile other cached bytes under the
-// pinned URL, and `interception: false` refuses the browser-wide meter.
-export function fakeLaunch({ page = {}, cachedRevision = REVISION, weights = {}, interception = true } = {}) {
+// pinned URL, `offsets` gives its runs other vectors, and `interception: false` refuses the
+// browser-wide meter.
+export function fakeLaunch({ page = {}, cachedRevision = REVISION, weights = {}, offsets = {}, interception = true } = {}) {
   const calls = [];
   const launch = async (profile) => {
     let listeners = [];
@@ -70,7 +72,7 @@ export function fakeLaunch({ page = {}, cachedRevision = REVISION, weights = {},
       busy: () => ({ iterations: 100 }),
       run: (options) => {
         request("chrome-extension://synthetic/ort/ort-wasm-simd-threaded.wasm");
-        return syntheticRun(options);
+        return syntheticRun(options, { offset: offsets[profile] });
       },
       probeWorkerFetch: probe,
       probePageFetch: probe,

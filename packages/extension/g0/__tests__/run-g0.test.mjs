@@ -18,6 +18,15 @@ describe("the g0 command", () => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
+  // The model library the Node check imports; `data` is the source of every vector it returns.
+  const writeNodeEncoder = (data) =>
+    write(
+      "node_modules/@huggingface/transformers/index.js",
+      `import { syntheticVector } from ${JSON.stringify(fakeBrowser)};
+       export const env = {};
+       export const pipeline = async () => async () => ({ dims: [1, 768] });
+       export const layer_norm = () => ({ normalize: () => ({ data: ${data} }) });`,
+    );
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "run-g0-"));
     for (const file of readdirSync(rigDir).filter((name) => name.endsWith(".mjs") && name !== "cdp.mjs")) cpSync(join(rigDir, file), join(root, "g0", file));
@@ -28,13 +37,7 @@ describe("the g0 command", () => {
       write(`node_modules/${name}/package.json`, JSON.stringify({ name, version: "1.0.0", type: "module", main: "index.js" }));
       write(`node_modules/${name}/index.js`, "");
     }
-    write(
-      "node_modules/@huggingface/transformers/index.js",
-      `import { syntheticVector } from ${JSON.stringify(fakeBrowser)};
-       export const env = {};
-       export const pipeline = async () => async () => ({ dims: [1, 768] });
-       export const layer_norm = () => ({ normalize: () => ({ data: syntheticVector() }) });`,
-    );
+    writeNodeEncoder("syntheticVector()");
     for (const tool of ["brave", "git", "sw_vers"]) {
       write(`bin/${tool}`, "#!/bin/sh\necho synthetic\n");
       chmodSync(join(root, "bin", tool), 0o755);
@@ -84,11 +87,45 @@ describe("the g0 command", () => {
   it("exits 1 after a full run with a failed phase, and still writes the sheet that records it", () => {
     const { status, output } = g0({ weights: { "encoder-webgpu": "other bytes" } }, "--only", "encoder");
     expect(status).toBe(1);
-    expect(output).toContain("failures: 3");
+    expect(output).toContain("failures: 4");
     const sheet = readSheet();
-    expect(sheet.failures.map(({ step }) => step)).toEqual(["encoder webgpu cold", "encoder webgpu warm", "encoder webgpu offline"]);
+    expect(sheet.failures.map(({ step }) => step)).toEqual(["encoder webgpu cold", "encoder webgpu warm", "encoder webgpu offline", "encoder node webgpu"]);
     expect(sheet.results.encoder.backends.wasm.warm.error).toBeNull();
     expect(sheet.results.encoder.node.comparisons.webgpu).toMatchObject({ comparable: false });
+  });
+
+  it.each([
+    ["NaN", "is not finite"],
+    ["Infinity", "is not finite"],
+    ["0", "is all zeros"],
+  ])("exits 1 when the Node check returns 768 values of %s, and compares nothing with them", (value, reason) => {
+    writeNodeEncoder(`new Float32Array(768).fill(${value})`);
+    const { status, output } = g0({}, "--only", "encoder");
+    expect(status).toBe(1);
+    expect(output).toContain("failures: 1");
+    const { failures, results } = readSheet();
+    expect(failures).toEqual([{ step: "encoder node", error: expect.stringContaining(reason) }]);
+    expect(results.encoder.node).toEqual({ error: failures[0].error });
+    expect(results.encoder.agreement.wasmWarmVsWebgpuWarm[0].cosine).toBeCloseTo(1);
+  });
+
+  it("drops a Node comparison whose warm vectors a rerun replaced, until a Node check sees the new ones", () => {
+    g0({}, "--only", "encoder");
+    const before = readSheet().results.encoder;
+    const moved = { offsets: { "encoder-webgpu": 2 } };
+    const partial = g0(moved, "--only", "encoder", "--encoder-phases", "webgpu");
+    expect(partial.status).toBe(0);
+    expect(partial.output).toContain("merged sheet still lists encoder node webgpu");
+    const between = readSheet();
+    expect(between.failures.map(({ step }) => step)).toEqual(["encoder node webgpu"]);
+    expect(between.results.encoder.node.comparisons).toEqual({ wasm: before.node.comparisons.wasm, webgpu: { comparable: false, reason: expect.stringContaining("replaced the webgpu warm vectors") } });
+    expect(between.results.encoder.agreement.wasmWarmVsWebgpuWarm[0].cosine).toBe(0);
+
+    expect(g0(moved, "--only", "encoder", "--encoder-phases", "webgpu,node").status).toBe(0);
+    const after = readSheet();
+    expect(after.failures).toEqual([]);
+    expect(after.results.encoder.node.comparisons.wasm).toEqual(before.node.comparisons.wasm);
+    expect(after.results.encoder.node.comparisons.webgpu[0].cosine).toBe(0);
   });
 
   it("exits 1 and leaves the sheet alone when a partial rerun used other weights", () => {

@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { createRequire } from "node:module";
 import { loadavg } from "node:os";
 import { dirname, join } from "node:path";
-import { cacheGap, classifyRequest, comparisonGap, EMBEDDING_DIMENSIONS, evidenceError, offlineRequests, recordWeights, runEvidence, unpinnedModelRequests } from "./encoder-evidence.mjs";
+import { cacheGap, classifyRequest, comparisonGap, EMBEDDING_DIMENSIONS, evidenceError, offlineRequests, recordWeights, runEvidence, unpinnedModelRequests, vectorGap } from "./encoder-evidence.mjs";
 import { browserAgreement, compareWithPhase, phaseFailures } from "./encoder-sheet.mjs";
 import { startMemorySampler } from "./memory-sampler.mjs";
 
@@ -354,8 +354,11 @@ async function nodeSanity(modelDir, fixture, warm, pinned) {
   for (const item of texts) {
     const pooled = await extractor(`${prefix[item.kind]}${item.text}`, { pooling: "mean" });
     if (pooled.dims[1] !== EMBEDDING_DIMENSIONS) throw new Error(`the Node encoder returned ${pooled.dims[1]} dimensions, not ${EMBEDDING_DIMENSIONS}`);
-    const vector = layer_norm(pooled, [EMBEDDING_DIMENSIONS]).normalize(2, -1);
-    vectors.push({ ...item, vector: Array.from(vector.data) });
+    const vector = Array.from(layer_norm(pooled, [EMBEDDING_DIMENSIONS]).normalize(2, -1).data);
+    // A bad vector of Node's own spoils every comparison, so the check fails instead of reporting them.
+    const gap = vectorGap(vector);
+    if (gap) throw new Error(`the Node encoder's vector ${item.id} ${gap}`);
+    vectors.push({ ...item, vector });
   }
   const comparisons = Object.fromEntries(Object.entries(warm).map(([device, entry]) => [device, compareWithPhase(vectors, entry, pinned)]));
   return {

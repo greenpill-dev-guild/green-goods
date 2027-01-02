@@ -132,6 +132,85 @@ describe("merging a partial encoder rerun", () => {
   });
 });
 
+describe("the Node check's comparisons after a partial rerun", () => {
+  const phase = (offset) => ({ run: { sanity: { queries: [{ id: "q", vector: syntheticVector(768, offset) }], documents: [] } }, weights: verified });
+  const backend = (offset) => ({ environment: page, cold: phase(offset), warm: phase(offset), offline: phase(offset) });
+  const cosines = (cosine) => [{ id: "q", kind: "query", cosine }];
+  const node = (comparisons) => ({ runtime: "onnxruntime-node 1", nodeVersion: "v1", weights: verified, comparisons });
+  const full = (extra) => sheetOf({ backends: { wasm: backend(0), webgpu: backend(0) }, node: node({ wasm: cosines(0.99), webgpu: cosines(0.98) }), ...extra });
+  const rerun = (encoder) => sheetOf(encoder, { startedAt: "2027-01-02T00:00:00Z" });
+  const unavailable = (reason) => ({ comparable: false, reason: expect.stringContaining(reason) });
+  const mergedEncoder = (...args) => {
+    const { sheet, refusal } = merge(...args);
+    expect(refusal).toBeUndefined();
+    expect(sheet.failures).toEqual(sheet.results.encoder.failures.map(({ phase: name, error }) => ({ step: `encoder ${name}`, error })));
+    return sheet.results.encoder;
+  };
+  const one = expect.closeTo(1);
+
+  it.each([
+    ["wasm", "webgpu"],
+    ["webgpu", "wasm"],
+  ])("supersedes the %s comparison with its old warm vectors and keeps the %s one", (device, other) => {
+    const previous = full();
+    const encoder = mergedEncoder(previous, rerun({ backends: { [device]: backend(2) } }), [device]);
+    const old = previous.results.encoder.node.comparisons;
+    expect(encoder.node.comparisons).toEqual({ [other]: old[other], [device]: unavailable(`rerun with --encoder-phases ${device},node`) });
+    expect(encoder.node.comparisonsSuperseded).toEqual({ [device]: [{ value: old[device], failures: [], supersededBy: "rerun.json", supersededAt: "2027-01-02T00:00:00Z" }] });
+    expect(encoder.failures).toEqual([{ phase: `node ${device}`, error: expect.stringContaining(`rerun.json replaced the ${device} warm vectors`) }]);
+    // The browser's own vectors are all in the sheet, so its agreement is computed again from them.
+    expect(encoder.agreement).toEqual({ wasmWarmVsWebgpuWarm: [{ id: "q", cosine: 0 }], wasmColdVsWarm: [{ id: "q", cosine: one }], webgpuColdVsWarm: [{ id: "q", cosine: one }] });
+    expect(previous).toEqual(full());
+  });
+
+  it("keeps both comparisons when a rerun replaced no warm vectors", () => {
+    const encoder = mergedEncoder(full(), constrainedRerun());
+    expect(encoder.node).toEqual(full().results.encoder.node);
+    expect(encoder.failures).toEqual([]);
+  });
+
+  it("takes the rerun's Node comparison and names the earlier Node check the other one came from", () => {
+    const wasmAndNode = (cosine) => rerun({ backends: { wasm: backend(2) }, node: node({ wasm: cosines(cosine) }) });
+    const once = merge(full(), wasmAndNode(0.5), ["wasm", "node"]).sheet;
+    const encoder = mergedEncoder(once, wasmAndNode(0.4), ["wasm", "node"]);
+    expect(encoder.node.comparisons).toEqual({ wasm: cosines(0.4), webgpu: cosines(0.98) });
+    expect(encoder.node.kept).toEqual({ webgpu: { measuredAt: "2027-01-01T00:00:00Z", runtime: "onnxruntime-node 1", nodeVersion: "v1" } });
+    expect(encoder.nodeSuperseded.map(({ value }) => value.comparisons.wasm)).toEqual([cosines(0.99), cosines(0.5)]);
+    expect(encoder.failures).toEqual([]);
+
+    // The kept one goes too once its own warm vectors are replaced, and its origin goes with it.
+    const last = mergedEncoder(once, rerun({ backends: { webgpu: backend(2) } }), ["webgpu"]);
+    expect(last.node.comparisons).toEqual({ wasm: cosines(0.5), webgpu: unavailable("replaced the webgpu warm vectors") });
+    expect(last.node.kept).toEqual({});
+    expect(last.node.comparisonsSuperseded.webgpu[0]).toMatchObject({ value: cosines(0.98), kept: { measuredAt: "2027-01-01T00:00:00Z" } });
+  });
+
+  it("clears an unavailable comparison, and its failure, once a Node check saw the new vectors", () => {
+    const once = merge(full(), rerun({ backends: { webgpu: backend(2) } }), ["webgpu"]).sheet;
+    const encoder = mergedEncoder(once, rerun({ backends: { webgpu: backend(2) }, node: node({ webgpu: cosines(0.97) }) }), ["webgpu", "node"]);
+    expect(encoder.node.comparisons).toEqual({ wasm: cosines(0.99), webgpu: cosines(0.97) });
+    expect(encoder.failures).toEqual([]);
+    expect(encoder.nodeSuperseded[0].failures.map(({ phase: name }) => name)).toEqual(["node webgpu"]);
+  });
+
+  it("does not let a Node check of one backend clear the other's after a failed one", () => {
+    const previous = full({ node: { error: "the Node encoder's vector q is not finite" } });
+    const encoder = mergedEncoder(previous, rerun({ backends: { wasm: backend(0) }, node: node({ wasm: cosines(1) }) }), ["wasm", "node"]);
+    expect(encoder.node.comparisons).toEqual({ wasm: cosines(1), webgpu: unavailable("no Node check compared with the current webgpu warm vectors") });
+    expect(encoder.failures.map(({ phase: name }) => name)).toEqual(["node webgpu"]);
+  });
+
+  it("counts a comparison that could not be made as a failure, also in a sheet that had not", () => {
+    const invalid = { comparable: false, reason: "vector q is not finite" };
+    const encoder = full({ node: node({ wasm: cosines(1), webgpu: invalid }) }).results.encoder;
+    const failure = { phase: "node webgpu", error: "no comparison with webgpu warm: vector q is not finite" };
+    expect(phaseFailures(encoder)).toEqual([failure]);
+    const unlisted = full();
+    unlisted.results.encoder.node.comparisons.webgpu = invalid;
+    expect(mergedEncoder(unlisted, constrainedRerun()).failures).toEqual([failure]);
+  });
+});
+
 describe("agreement between phases", () => {
   const warm = (vector, weights = verified) => ({ warm: { run: { sanity: { queries: [{ id: "q", vector }], documents: [] } }, weights } });
   const agreement = (wasm, webgpu) => browserAgreement({ wasm, webgpu }, pinned).wasmWarmVsWebgpuWarm;
@@ -145,6 +224,7 @@ describe("agreement between phases", () => {
     ["a longer second vector", warm(syntheticVector()), warm(syntheticVector(1024)), "has 1024 dimensions"],
     ["two equal vectors of another size", warm(syntheticVector(384)), warm(syntheticVector(384)), "has 384 dimensions"],
     ["a zero vector", warm(syntheticVector()), warm(Array(768).fill(0)), "is all zeros"],
+    ["a NaN that a saved sheet holds as null", warm(syntheticVector()), warm(JSON.parse(JSON.stringify(Array(768).fill(Number.NaN)))), "is not finite"],
     ["unverified weights", warm(syntheticVector()), warm(syntheticVector(), { status: "unverified", reason: "no reading" }), "weights unverified: no reading"],
   ])("gives a reason and no cosine for %s", (_name, wasm, webgpu, reason) => {
     expect(agreement(wasm, webgpu)).toEqual({ comparable: false, reason: expect.stringContaining(reason) });

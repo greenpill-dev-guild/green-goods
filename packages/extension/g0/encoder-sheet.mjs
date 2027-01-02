@@ -64,8 +64,16 @@ export function phaseFailures(result) {
     if (runs.error) failures.push({ phase: device, error: runs.error });
     for (const [key, entry] of Object.entries(runs)) if (entry?.error) failures.push({ phase: failureLabel(device, key), error: entry.error });
   }
-  if (result.node?.error) failures.push({ phase: "node", error: result.node.error });
-  return failures;
+  return [...failures, ...nodeFailures(result.node)];
+}
+
+// The Node check fails as a whole, or for each browser backend it has no cosines for. A comparison
+// that could not be made is never a passed one.
+function nodeFailures(node) {
+  if (node?.error) return [{ phase: "node", error: node.error }];
+  return Object.entries(node?.comparisons ?? {})
+    .filter(([, found]) => !Array.isArray(found))
+    .map(([device, found]) => ({ phase: failureLabel("node", device), error: `no comparison with ${device} warm: ${found?.reason ?? "no reason was recorded"}` }));
 }
 
 const HOST_FIELDS = ["brave", "braveExecutable", "headless", "flags", "macOS", "darwin", "cpu", "cores", "totalMemoryBytes", "node"];
@@ -114,9 +122,25 @@ function unverifiedResults({ backends, node, pinned }) {
   });
 }
 
+// When the sheet's current Node check ran: with the last rerun that included it, or with the full run.
+const lastNodeRun = ({ startedAt, results }) => results.encoder.reruns?.findLast(({ phases }) => phases.includes("node"))?.startedAt ?? startedAt;
+
+// A Node check covers only the backends of its own command. A comparison with a backend the rerun
+// left alone still describes that backend's current warm vectors, so it stays, and `node.kept` names
+// the earlier Node check it came from.
+function keepNodeComparisons({ node, pinned }, previousNode, { staleWarm, measuredAt }) {
+  if (!previousNode?.comparisons || comparisonGap(previousNode, pinned)) return;
+  for (const [device, found] of Object.entries(previousNode.comparisons)) {
+    if (staleWarm.has(device) || node.comparisons[device]) continue;
+    node.comparisons[device] = found;
+    node.kept = { ...node.kept, [device]: previousNode.kept?.[device] ?? { measuredAt, runtime: previousNode.runtime, nodeVersion: previousNode.nodeVersion } };
+  }
+}
+
 // Merges a partial rerun (--encoder-phases) into the sheet of the last full run. The rerun replaces
 // only its own phases. Each replaced value moves into a `<phase>Superseded` list together with the
-// failures it caused, so the sheet's failures describe only the values it still presents. Returns
+// failures it caused, so the sheet's failures describe only the values it still presents. A Node
+// comparison with replaced warm vectors goes the same way, whether or not the Node check ran. Returns
 // `{ sheet }`, or `{ refusal }` with the reason; `previous` is never changed.
 export function mergeEncoderRerun(previous, observations, { phases, sheetFile }) {
   const rerun = observations.results.encoder;
@@ -127,33 +151,64 @@ export function mergeEncoderRerun(previous, observations, { phases, sheetFile })
 
   const sheet = structuredClone(previous);
   const merged = sheet.results.encoder;
-  const takeFailures = (label) => {
-    const taken = (merged.failures ?? []).filter((failure) => failure.phase === label);
-    merged.failures = (merged.failures ?? []).filter((failure) => failure.phase !== label);
-    sheet.failures = (sheet.failures ?? []).filter((failure) => failure.step !== `encoder ${label}`);
+  const takeFailures = (labels) => {
+    const taken = (merged.failures ?? []).filter((failure) => labels.includes(failure.phase));
+    merged.failures = (merged.failures ?? []).filter((failure) => !labels.includes(failure.phase));
+    sheet.failures = (sheet.failures ?? []).filter((failure) => !labels.some((label) => failure.step === `encoder ${label}`));
     return taken;
   };
-  const supersede = (target, key, label) => {
-    const failures = takeFailures(label);
-    const value = target[key] ?? null;
-    if (value === null && failures.length === 0) return;
-    const record = { value, failures, supersededBy: sheetFile, supersededAt: observations.startedAt };
+  // The history entry for a value that stops being current, or null when there was nothing.
+  const retire = (value, labels) => {
+    const failures = takeFailures(labels);
+    return value === null && failures.length === 0 ? null : { value, failures, supersededBy: sheetFile, supersededAt: observations.startedAt };
+  };
+  const supersede = (target, key, labels) => {
+    const record = retire(target[key] ?? null, labels);
+    if (!record) return;
     target[`${key}Superseded`] = [...(target[`${key}Superseded`] ?? []), record];
     delete target[key];
   };
 
+  const staleWarm = new Set();
   for (const [device, runs] of Object.entries(rerun.backends)) {
     const kept = merged.backends[device] ?? {};
     // Naming a backend reruns all of its phases, so nothing of its earlier run stays current, a
     // failure that stopped it included. `constrained` alone replaces only what it measured.
     const replaced = Object.keys(phases.has(device) ? kept : runs).filter((key) => key !== "environment" && !key.endsWith("Superseded"));
-    for (const key of replaced) supersede(kept, key, failureLabel(device, key));
+    for (const key of replaced) supersede(kept, key, [failureLabel(device, key)]);
+    if (phases.has(device) || runs.warm) staleWarm.add(device);
     merged.backends[device] = { ...kept, ...runs };
   }
-  for (const key of ["hub", "node"]) {
-    if (rerun[key] === undefined) continue;
-    supersede(merged, key, key);
-    merged[key] = rerun[key];
+  if (rerun.hub !== undefined) {
+    supersede(merged, "hub", ["hub"]);
+    merged.hub = rerun.hub;
+  }
+  const previousNode = merged.node;
+  if (rerun.node !== undefined) {
+    supersede(merged, "node", ["node", ...Object.keys(previousNode?.comparisons ?? {}).map((device) => failureLabel("node", device))]);
+    merged.node = { ...rerun.node, comparisons: { ...rerun.node.comparisons } };
+    keepNodeComparisons(merged, previousNode, { staleWarm, measuredAt: lastNodeRun(previous) });
+  }
+  // A Node comparison belongs to the warm vectors it was computed from, and the sheet keeps no Node
+  // vectors to compute it again. A backend whose current warm vectors no Node check has seen says so.
+  for (const [device, { warm }] of merged.node?.comparisons ? Object.entries(merged.backends) : []) {
+    const { node } = merged;
+    const stale = staleWarm.has(device);
+    if (rerun.node?.comparisons?.[device] || (!stale && (node.comparisons[device] || !warm || warm.error))) continue;
+    const record = retire(node.comparisons[device] ?? null, [failureLabel("node", device)]);
+    if (record) {
+      const kept = node.kept?.[device];
+      const history = (node.comparisonsSuperseded ??= {});
+      history[device] = [...(history[device] ?? []), { ...record, ...(kept ? { kept } : {}) }];
+      if (kept) delete node.kept[device];
+    }
+    const cause = stale ? `${sheetFile} replaced the ${device} warm vectors without a Node check` : `no Node check compared with the current ${device} warm vectors`;
+    node.comparisons[device] = notComparable(`${cause}; rerun with --encoder-phases ${device},node`);
+  }
+  for (const failure of nodeFailures(merged.node)) {
+    if (merged.failures?.some(({ phase }) => phase === failure.phase)) continue;
+    merged.failures = [...(merged.failures ?? []), failure];
+    sheet.failures = [...(sheet.failures ?? []), { step: `encoder ${failure.phase}`, error: failure.error }];
   }
   const unverified = unverifiedResults(merged);
   if (unverified.length > 0) return { refusal: `the merged sheet would hold results that are not comparable (${unverified.join("; ")})` };
