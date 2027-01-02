@@ -47,7 +47,7 @@ import {
 import { getActions, getGardens } from "../../modules/data/greengoods";
 import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { confirmLastApprovedWorks, fetchListedApprovedWorks } from "./listedApprovedWorks";
-import { PublicRefreshError, publicData, publicPlaceholder } from "./publicRefresh";
+import { PublicRefreshError, publicData, publicPlaceholder, publicRead } from "./publicRefresh";
 import {
   createPublicImpactSlice,
   PUBLIC_IMPACT_CERTIFICATE_FETCH_CAP,
@@ -114,7 +114,7 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
 
   const query = useQuery({
     queryKey,
-    queryFn: async ({ signal }): Promise<PublicImpactSlice> => {
+    queryFn: publicRead<PublicImpactSlice>(queryClient, queryKey, async ({ signal }) => {
       const reporting = createPublicReportingRead(chainId);
       const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
       // Same predicate the archive and the proof counters use. A garden hidden
@@ -323,7 +323,7 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
         certificatesCapped: certCapped,
         partialData: easFailed || certFailed || read.partial,
       });
-    },
+    }),
     staleTime: STALE_TIME_RARE,
     placeholderData: publicPlaceholder,
   });

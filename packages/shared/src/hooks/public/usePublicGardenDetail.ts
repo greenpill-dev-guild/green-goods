@@ -62,7 +62,7 @@ import {
 } from "../../modules/data/graphql-client";
 import type { Address, Garden } from "../../types/domain";
 import { isZeroBytes32 } from "../../utils/blockchain/bytes";
-import { PublicRefreshError, publicData } from "./publicRefresh";
+import { PublicRefreshError, publicData, rejectRefresh } from "./publicRefresh";
 import { publicGardenHelpers } from "./usePublicGardens";
 
 export { PublicRefreshError };
@@ -143,9 +143,11 @@ export function usePublicGardenDetail(
       // Resolve against the reachable set. A garden hidden everywhere has no
       // page at all; one kept off the lists still opens by its own link, and
       // says it is unlisted (decision § 1 row 36 of the pooling QA plan).
-      const gardens = (await getGardens(cancellableReader(greenGoodsIndexer, signal))).filter(
-        isGardenPubliclyReachable
-      );
+      const gardens = (
+        await getGardens(cancellableReader(greenGoodsIndexer, signal)).catch(
+          rejectRefresh(queryClient, queryKey)
+        )
+      ).filter(isGardenPubliclyReachable);
       // Names are steward-editable, so a slug can collide. A listed garden
       // keeps its slug; an unlisted one answers to it only when no listed
       // garden does and no other unlisted one shares it.

@@ -7,6 +7,9 @@
  * would send that read three times. Going through the query cache sends it
  * once for all of them, and again only once it is stale.
  *
+ * Work is never withdrawn, so it can wait in that cache. Its approval can be
+ * withdrawn at any time, so a read that publishes records asks for it again.
+ *
  * @module hooks/public/listedApprovedWorks
  */
 
@@ -16,7 +19,8 @@ import { STALE_TIME_FAST, STALE_TIME_RARE } from "../../config/query-keys/consta
 import { publicKeys } from "../../config/query-keys/public";
 import { logger } from "../../modules/app/logger";
 import { getWorks } from "../../modules/data/eas";
-import type { ApprovedWorks } from "../../modules/work/work-list";
+import { readApprovedWorks, type ApprovedWorks } from "../../modules/work/work-list";
+import type { EASWork } from "../../types/eas-responses";
 import { readPublicApprovedWorks } from "./publicReportingRecords";
 import type { PublicReportingRead } from "../../modules/commitment-pooling/public-record-exclusions";
 
@@ -36,9 +40,9 @@ export interface ListedApprovedWorks extends ApprovedWorks {
  * decision is kept for a few seconds only, enough for the page's other
  * aggregates and their retries to share it.
  *
- * What is excluded is never taken from that cache: a caller that brings its own
- * `reporting` read has the shared work checked against it, and work that cannot
- * be checked counts as unread.
+ * What is excluded, and whether work is still approved, is never taken from that
+ * cache: a caller that brings its own `reporting` read has remembered work checked
+ * against both, and work that cannot be checked counts as unread.
  */
 export async function fetchListedApprovedWorks(
   queryClient: QueryClient,
@@ -46,22 +50,26 @@ export async function fetchListedApprovedWorks(
   chainId: number,
   reporting?: PublicReportingRead
 ): Promise<ListedApprovedWorks> {
+  const queryKey = publicKeys.approvedWorks(chainId, gardenIds);
+  const remembered = queryClient.getQueryData<ApprovedWorks>(queryKey);
   try {
     const approved = await queryClient.fetchQuery({
-      queryKey: publicKeys.approvedWorks(chainId, gardenIds),
+      queryKey,
       queryFn: async (): Promise<ApprovedWorks> => {
         if (gardenIds.length === 0) return { works: [], partial: false };
         return readPublicApprovedWorks(await getWorks(gardenIds, chainId), chainId, reporting);
       },
       retry: false,
       staleTime: ({ state }) => (state.data?.partial ? STALE_TIME_FAST : STALE_TIME_RARE),
+      // Every read is its own object, so the one already remembered is known by identity.
+      structuralSharing: false,
     });
     if (!reporting || approved.works.length === 0) return approved;
-    const { workUIDs } = await reporting.links();
-    return {
-      ...approved,
-      works: approved.works.filter((work) => !workUIDs.has(work.id.toLowerCase())),
-    };
+    if (approved === remembered) {
+      const confirmed = await confirmApproved(queryClient, approved.works, chainId, reporting);
+      return { works: confirmed.works, partial: confirmed.partial || approved.partial };
+    }
+    return { ...approved, works: withoutExcluded(approved.works, await reporting.links()) };
   } catch (error) {
     logger.warn("[fetchListedApprovedWorks] Approved work could not be read", { error });
     return { works: [], partial: true, error };
@@ -90,10 +98,46 @@ export async function confirmLastApprovedWorks(
   if (!last) return { works: [], partial: true };
 
   const listed = new Set(gardenIds.map((id) => id.toLowerCase()));
-  const confirmed = await readPublicApprovedWorks(
+  const confirmed = await confirmApproved(
+    queryClient,
     last.data.works.filter((work) => listed.has(work.gardenAddress.toLowerCase())),
     chainId,
     reporting
   );
   return { works: confirmed.works, partial: confirmed.partial || last.data.partial };
+}
+
+/**
+ * Of work approved when it was read, what its latest decision still approves and nothing excludes.
+ * The page's reads that ask at the same time share one request, and its answer is not kept: the
+ * next refresh asks again.
+ */
+async function confirmApproved(
+  queryClient: QueryClient,
+  works: EASWork[],
+  chainId: number,
+  reporting: PublicReportingRead
+): Promise<ApprovedWorks> {
+  if (works.length === 0) return { works: [], partial: false };
+  const [links, current] = await Promise.all([
+    reporting.links(),
+    queryClient.fetchQuery({
+      queryKey: publicKeys.currentApprovals(
+        chainId,
+        works.map((work) => work.id)
+      ),
+      queryFn: () => readApprovedWorks(works, chainId),
+      retry: false,
+      staleTime: 0,
+      gcTime: 0,
+    }),
+  ]);
+  return { ...current, works: withoutExcluded(current.works, links) };
+}
+
+function withoutExcluded(
+  works: EASWork[],
+  { workUIDs }: Awaited<ReturnType<PublicReportingRead["links"]>>
+): EASWork[] {
+  return works.filter((work) => !workUIDs.has(work.id.toLowerCase()));
 }

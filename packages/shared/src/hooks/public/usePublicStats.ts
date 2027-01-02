@@ -58,7 +58,7 @@ import { getPublicGardenAssessments } from "./publicReportingRecords";
 import { getGardens } from "../../modules/data/greengoods";
 import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { confirmLastApprovedWorks, fetchListedApprovedWorks } from "./listedApprovedWorks";
-import { PublicRefreshError, publicData, publicPlaceholder } from "./publicRefresh";
+import { PublicRefreshError, publicData, publicPlaceholder, publicRead } from "./publicRefresh";
 import type { Address } from "../../types/domain";
 import { publicGardenHelpers } from "./usePublicGardens";
 
@@ -84,7 +84,7 @@ export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
   const queryKey = publicKeys.stats(chainId);
   const query = useQuery({
     queryKey,
-    queryFn: async ({ signal }): Promise<PublicStats> => {
+    queryFn: publicRead<PublicStats>(queryClient, queryKey, async ({ signal }) => {
       const reporting = createPublicReportingRead(chainId);
       const [gardensResult, assessmentsResult] = await Promise.allSettled([
         getGardens(cancellableReader(greenGoodsIndexer, signal)),
@@ -146,7 +146,7 @@ export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
       const lost = read.error ?? (lostAssessments ? assessmentsResult.reason : undefined);
       if (lost) throw new PublicRefreshError(stats, lost);
       return stats;
-    },
+    }),
     staleTime: STALE_TIME_RARE,
     placeholderData: publicPlaceholder,
   });

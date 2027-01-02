@@ -90,6 +90,8 @@ let certificates: Record<string, Record<string, unknown>[]>;
 /** The records a rehearsal is linked to, which the website leaves out, and the works turned down. */
 let excluded: { works: string[]; assessments: string[] };
 let rejected: string[];
+/** A work whose decision cannot be read, with the batch it is asked for in. */
+let undecidable: string | undefined;
 let requests: Source[];
 
 const CERTIFICATE = `${DEFAULT_CHAIN_ID}-340282366920938463463374607431768211456`;
@@ -206,13 +208,14 @@ function readRequest({ query, variables }: RequestBody): { source: Source; data:
   return {
     source: "decisions",
     data: {
-      attestations: (where.OR ?? []).map(({ decodedDataJson: { contains } }, index) => ({
-        ...rows(GARDEN, 1, () => [
-          field("workUID", contains),
-          field("approved", !rejected.includes(contains)),
-        ])[0],
-        id: uid(PERSON, index + 1),
-      })),
+      // A work turned down keeps its first approval; the later decision is the one that stands.
+      attestations: (where.OR ?? []).flatMap(({ decodedDataJson: { contains } }, index) =>
+        (rejected.includes(contains) ? [true, false] : [true]).map((approved, later) => ({
+          ...rows(GARDEN, 1, () => [field("workUID", contains), field("approved", approved)])[0],
+          id: uid(PERSON, 2 * index + later + 1),
+          timeCreated: 1_760_001_000 + later,
+        }))
+      ),
     },
   };
 }
@@ -223,7 +226,7 @@ function answerFetch(_url: unknown, init?: RequestInit): Promise<Response> {
   if (!body.includes("query")) return Promise.resolve(new Response(null, { status: 204 }));
   const { source, data } = readRequest(JSON.parse(body) as RequestBody);
   requests.push(source);
-  const answer = answers[source];
+  const answer = undecidable && body.includes(undecidable) ? "refused" : answers[source];
   if (answer === "never") return new Promise(() => {});
   if (answer === "refused") return Promise.reject(new TypeError("Failed to fetch"));
   return new Promise((resolve) => {
@@ -299,6 +302,7 @@ describe("reads on a slow network", () => {
     certificates = {};
     excluded = { works: [], assessments: [] };
     rejected = [];
+    undecidable = undefined;
     mocks.hidden.clear();
     mocks.unlisted.clear();
     requests = [];
@@ -411,6 +415,26 @@ describe("reads on a slow network", () => {
         unavailableSources: { works: false, assessments: false },
       });
       expect(result.current.isError).toBe(true);
+    });
+
+    it("keeps a turned-down work off the page when the retry cannot read the garden list", async () => {
+      const { result } = open(() => usePublicGardenDetail(GARDEN));
+      await wait(50);
+      rejected = [uid(GARDEN, 2)];
+      answers.assessments = "refused";
+      await refresh(detailKey);
+      await wait(50);
+      expect(noteIds(result)).toEqual([uid(GARDEN, 1), uid(GARDEN, 3)]);
+
+      mocks.getGardens.mockRejectedValue(new TypeError("Failed to fetch"));
+      await wait(1_500);
+      expect(mocks.getGardens).toHaveBeenCalledTimes(3);
+      expect(result.current.isError).toBe(false);
+      expect(noteIds(result)).toEqual([uid(GARDEN, 1), uid(GARDEN, 3)]);
+
+      await wait(10_000);
+      expect(result.current.isError).toBe(true);
+      expect(result.current.data).toBeUndefined();
     });
 
     it("holds back entries whose approval cannot be read, and keeps the rest", async () => {
@@ -551,6 +575,23 @@ describe("reads on a slow network", () => {
       await act(async () => void result.current.refetch());
       await wait(60_000);
       expect(result.current.hypercerts).toHaveLength(count);
+      expect(result.current.hasError).toBe(true);
+    });
+
+    it("keeps an excluded one off the page when the retry cannot read what is excluded", async () => {
+      certificates = { [GARDEN]: [certified] };
+      const result = await openCertificates();
+      excluded = { works: [BUNDLED_WORK], assessments: [] };
+      answers.certificates = "refused";
+      await act(async () => void result.current.refetch());
+      await wait(50);
+      expect(result.current.hypercerts).toEqual([]);
+
+      answers.rehearsals = "refused";
+      for (let waited = 0; waited < 10_000; waited += 250) {
+        await wait(250);
+        expect(result.current.hypercerts).toEqual([]);
+      }
       expect(result.current.hasError).toBe(true);
     });
 
@@ -960,6 +1001,191 @@ describe("reads on a slow network", () => {
       await wait(60_000);
       expect(result.current.hypercert).toBeNull();
       expect(result.current.hasError).toBe(false);
+    });
+  });
+
+  // The approved work a page reads stays in the cache for minutes. These refreshes come while it is
+  // still fresh there, so what each knows of an approval is what it asked for itself.
+  describe("an approval that changed moments after the page read it", () => {
+    const pages = {
+      totals: {
+        key: publicKeys.stats(DEFAULT_CHAIN_ID),
+        use: () => usePublicStats(),
+      },
+      ledger: {
+        key: publicKeys.impactEvidence(DEFAULT_CHAIN_ID, 1, 50),
+        use: () => usePublicImpactEvidence({ pageSize: 50 }),
+      },
+    };
+    type Page = keyof typeof pages;
+    /** The public works a page shows: how many for the totals, which ones for the ledger. */
+    const shownWork = (data: object | undefined) => {
+      if (!data) return undefined;
+      if ("fieldNoteCount" in data) return data.fieldNoteCount;
+      const { records } = data as { records: { id: string; kind: string }[] };
+      return records
+        .filter((record) => record.kind === "work")
+        .map((record) => record.id)
+        .sort();
+    };
+    const everyWork = [uid(GARDEN, 1), uid(GARDEN, 2), uid(GARDEN, 3), uid(OTHER_GARDEN, 1)];
+    const expected = (page: Page, ids: string[]) =>
+      page === "totals" ? ids.length : ids.map((id) => `work:${id}`).sort();
+
+    const openPage = async (page: Page) => {
+      const { result } = open(pages[page].use as () => { data: object | undefined });
+      await wait(50);
+      expect(shownWork(result.current.data)).toEqual(expected(page, everyWork));
+      requests = [];
+      return result as { current: { data: object | undefined; isError: boolean } };
+    };
+    const refreshAtOnce = async (page: Page) => {
+      await refresh(pages[page].key);
+      await wait(60_000);
+    };
+
+    const lostSources: [Page, Source | "nothing"][] = [
+      ["totals", "nothing"],
+      ["totals", "assessments"],
+      ["ledger", "nothing"],
+      ["ledger", "assessments"],
+      ["ledger", "certificates"],
+    ];
+
+    it.each(
+      lostSources
+    )("leaves the %s at the next refresh when a work is turned down, with %s refused", async (page, lost) => {
+      const result = await openPage(page);
+      rejected = [uid(GARDEN, 2)];
+      if (lost !== "nothing") answers[lost] = "refused";
+      await refresh(pages[page].key);
+      // The first attempt is enough; it does not wait for the retries.
+      await wait(50);
+      const left = expected(
+        page,
+        everyWork.filter((id) => id !== uid(GARDEN, 2))
+      );
+      expect(shownWork(result.current.data)).toEqual(left);
+
+      await wait(60_000);
+      expect(shownWork(result.current.data)).toEqual(left);
+      expect(result.current.isError).toBe(lost !== "nothing");
+      // The works themselves cannot be withdrawn, so only their approvals are read again.
+      expect(sent("works")).toBe(0);
+    });
+
+    it.each(
+      lostSources
+    )("keeps every work of the %s that is still approved, with %s refused", async (page, lost) => {
+      const result = await openPage(page);
+      const held = result.current.data;
+      if (lost !== "nothing") answers[lost] = "refused";
+      await refreshAtOnce(page);
+
+      expect(result.current.data).toEqual(held);
+      expect(result.current.isError).toBe(lost !== "nothing");
+    });
+
+    it.each([
+      "totals",
+      "ledger",
+    ] as const)("brings a work back to the %s once it is approved again", async (page) => {
+      const result = await openPage(page);
+      rejected = [uid(GARDEN, 2)];
+      await refreshAtOnce(page);
+      expect(shownWork(result.current.data)).toEqual(
+        expected(
+          page,
+          everyWork.filter((id) => id !== uid(GARDEN, 2))
+        )
+      );
+
+      rejected = [];
+      await refreshAtOnce(page);
+      expect(shownWork(result.current.data)).toEqual(expected(page, everyWork));
+      expect(result.current.isError).toBe(false);
+    });
+
+    it.each([
+      "totals",
+      "ledger",
+    ] as const)("shows none of the %s when the approvals cannot be read again", async (page) => {
+      const result = await openPage(page);
+      answers.decisions = "refused";
+      await refreshAtOnce(page);
+      expect(result.current.data).toBeUndefined();
+      expect(result.current.isError).toBe(true);
+
+      answers.decisions = "fast";
+      await refreshAtOnce(page);
+      expect(shownWork(result.current.data)).toEqual(expected(page, everyWork));
+      expect(result.current.isError).toBe(false);
+    });
+
+    it("holds back only the ledger's entries whose approval cannot be read again", async () => {
+      // Approvals are asked for 50 works at a time, so these take two requests.
+      works = { [GARDEN]: 50, [OTHER_GARDEN]: 1 };
+      const { result } = open(() => usePublicImpactEvidence({ pageSize: 100 }));
+      await wait(50);
+      expect(shownWork(result.current.data)).toHaveLength(51);
+
+      undecidable = uid(OTHER_GARDEN, 1);
+      await refresh(publicKeys.impactEvidence(DEFAULT_CHAIN_ID, 1, 100));
+      await wait(60_000);
+      expect(shownWork(result.current.data)).toEqual(
+        Array.from({ length: 50 }, (_, index) => `work:${uid(GARDEN, index + 1)}`)
+      );
+      expect(result.current.isError).toBe(true);
+    });
+
+    it.each([
+      "totals",
+      "ledger",
+    ] as const)("keeps a turned-down work off the %s when the retry cannot read the approvals", async (page) => {
+      const result = await openPage(page);
+      rejected = [uid(GARDEN, 2)];
+      answers.assessments = "refused";
+      await refresh(pages[page].key);
+      await wait(50);
+      const left = everyWork.filter((id) => id !== uid(GARDEN, 2));
+      expect(shownWork(result.current.data)).toEqual(expected(page, left));
+
+      answers.decisions = "refused";
+      const shown: unknown[] = [];
+      for (let waited = 0; waited < 10_000; waited += 250) {
+        await wait(250);
+        shown.push(shownWork(result.current.data));
+      }
+      expect(shown).not.toContainEqual(expected(page, everyWork));
+      expect(shown.at(-1)).toBeUndefined();
+      expect(result.current.isError).toBe(true);
+    });
+
+    it("does not count, on a page opened next, a work turned down since the last page", async () => {
+      const gardens = open(() => usePublicGardens());
+      await wait(50);
+      expect(gardens.result.current.data).toHaveLength(2);
+
+      rejected = [uid(OTHER_GARDEN, 1)];
+      const { result } = open(() => usePublicStats());
+      await wait(50);
+      expect(result.current.data).toMatchObject({ gardenCount: 1, fieldNoteCount: 3 });
+    });
+
+    it.each([
+      ["the cached work", () => {}],
+      ["the work it last read, when it cannot read it again", leaveForAWhile],
+    ])("asks once for the approvals of %s, for every read on the page", async (_case, pass) => {
+      await openPage("totals");
+      await openPage("ledger");
+      pass();
+      answers.works = "refused";
+      answers.decisions = "slow";
+      requests = [];
+      await refresh(pages.totals.key);
+      await refresh(pages.ledger.key);
+      await wait(SLOW_MS - 100);
+      expect(sent("decisions")).toBe(1);
     });
   });
 

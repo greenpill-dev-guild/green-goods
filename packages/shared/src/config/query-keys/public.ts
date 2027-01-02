@@ -56,6 +56,19 @@ export const publicKeys = {
         .join(","),
     ] as const,
 
+  /** The decisions on works already read, as they are now. Shares a request, never an answer. */
+  currentApprovals: (chainId: number, workUIDs: readonly string[]) =>
+    [
+      "greengoods",
+      "public",
+      "currentApprovals",
+      chainId,
+      workUIDs
+        .map((uid) => uid.toLowerCase())
+        .sort()
+        .join(","),
+    ] as const,
+
   /** Visitor-safe public impact evidence slice. */
   impactEvidence: (chainId: number, page: number, pageSize: number) =>
     ["greengoods", "public", "impactEvidence", chainId, page, pageSize] as const,

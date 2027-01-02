@@ -5,7 +5,7 @@ import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 import { hydrateHypercertRecords } from "../../modules/data/hypercerts-fetch";
 import { createPublicReportingRead } from "../../modules/commitment-pooling/public-record-exclusions";
 import type { HypercertRecord } from "../../types/hypercerts";
-import { PublicRefreshError, publicData } from "./publicRefresh";
+import { PublicRefreshError, publicData, rejectRefresh } from "./publicRefresh";
 import {
   certificateBundle,
   getPublicGardenHypercerts,
@@ -36,7 +36,7 @@ export function usePublicGardenHypercerts({
       } catch (error) {
         const held = queryClient.getQueryData<HypercertRecord[]>(queryKey);
         if (!held) throw error;
-        const links = await reporting.links();
+        const links = await reporting.links().catch(rejectRefresh(queryClient, queryKey));
         throw new PublicRefreshError(
           held.filter((certificate) => isBundlePublic(certificateBundle(certificate), links)),
           error
